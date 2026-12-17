@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Game architecture
+- Keep deterministic game physics in src/game/engine.ts and canvas drawing in src/game/renderer.ts, separate from the React interface, so gameplay rules can be tested without a browser.

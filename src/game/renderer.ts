@@ -1,0 +1,140 @@
+import type { GameState, Level } from "./engine";
+const ink = "#101c26",
+  teal = "#63e6cf",
+  coral = "#ff7865";
+export function renderGame(
+  ctx: CanvasRenderingContext2D,
+  s: GameState,
+  level: Level,
+  width: number,
+  height: number,
+  zoom: number,
+  anchor: { x: number; y: number },
+) {
+  ctx.clearRect(0, 0, width, height);
+  const scale = width / 1100;
+  ctx.save();
+  ctx.scale(scale, height / 560);
+  const sky = ctx.createLinearGradient(0, 0, 0, 560);
+  sky.addColorStop(0, "#101c27");
+  sky.addColorStop(0.65, "#162c38");
+  sky.addColorStop(1, "#234451");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, 1100, 560);
+  const camera = Math.max(0, Math.min(level.length - 900, s.x - 260));
+  // Deterministic stars, moon and parallax skyline; no external artwork needed.
+  for (let i = 0; i < 60; i++) {
+    ctx.globalAlpha = 0.2 + (i % 4) * 0.15;
+    ctx.fillStyle = "#b9ded9";
+    ctx.fillRect((i * 137 + 35) % 1100, (i * 53 + 15) % 260, i % 7 === 0 ? 2 : 1, 1);
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#acc8be";
+  ctx.beginPath();
+  ctx.arc(895 - camera * 0.04, 110, 37, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#152630";
+  ctx.beginPath();
+  ctx.arc(880 - camera * 0.04, 98, 36, 0, Math.PI * 2);
+  ctx.fill();
+  for (let layer = 0; layer < 3; layer++) {
+    for (let i = -1; i < 20; i++) {
+      const bw = 60 + ((i * 31 + 500) % 65),
+        bh = 70 + (((i + 20) * 47 + layer * 57) % 160);
+      const bx = i * 95 - camera * (0.1 + layer * 0.14),
+        by = 485 - bh + layer * 25;
+      ctx.fillStyle = ["#1b3440", "#142b36", "#11242e"][layer]!;
+      ctx.fillRect(bx, by, bw, 560 - by);
+      if (i % 3 === 0) {
+        ctx.fillRect(bx + bw * 0.4, by - 20, 4, 20);
+      }
+      for (let r = 0; r < Math.floor(bh / 22); r++)
+        for (let c = 0; c < 4; c++) {
+          ctx.fillStyle = (i + r + c) % 4 === 0 ? "#44605c" : "#243f49";
+          ctx.fillRect(bx + 10 + c * 13, by + 15 + r * 22, 4, 6);
+        }
+    }
+  }
+  ctx.strokeStyle = "#41636a";
+  ctx.globalAlpha = 0.18;
+  ctx.lineWidth = 1;
+  for (let y = 475; y < 560; y += 20) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(1100, y);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.save();
+  ctx.translate(anchor.x, anchor.y);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-anchor.x, -anchor.y);
+  ctx.translate(-camera, 0);
+  level.platforms.forEach((p, i) => {
+    ctx.fillStyle = "#0d1b25";
+    ctx.fillRect(p.x, p.y, p.w, 560 - p.y);
+    ctx.fillStyle = "#203e48";
+    ctx.fillRect(p.x, p.y + 8, p.w, 12);
+    ctx.shadowColor = teal;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = teal;
+    ctx.fillRect(p.x, p.y, p.w, 3);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#36505a";
+    for (let x = p.x + 18; x < p.x + p.w - 8; x += 25) ctx.fillRect(x, p.y + 34, 9, 4);
+    ctx.fillStyle = "#739498";
+    ctx.font = "10px monospace";
+    ctx.fillText(String(i + 1).padStart(2, "0"), p.x + 12, p.y + 25);
+    if (p.checkpoint) {
+      const active = s.checkpoint >= i;
+      ctx.strokeStyle = active ? teal : "#719798";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 45, p.y);
+      ctx.lineTo(p.x + 45, p.y - 48);
+      ctx.stroke();
+      ctx.fillStyle = active ? teal : "#719798";
+      ctx.beginPath();
+      ctx.moveTo(p.x + 45, p.y - 48);
+      ctx.lineTo(p.x + 70, p.y - 40);
+      ctx.lineTo(p.x + 45, p.y - 31);
+      ctx.fill();
+    }
+  });
+  const last = level.platforms.at(-1)!;
+  ctx.strokeStyle = coral;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(level.length - 27, last.y - 65, 36, 65);
+  ctx.fillStyle = coral;
+  ctx.font = "bold 11px monospace";
+  ctx.fillText("GOAL", level.length - 24, last.y - 77);
+  s.trail.forEach((p, i) => {
+    ctx.globalAlpha = (1 - i / 12) * 0.13;
+    ctx.fillStyle = s.dash > 0 ? teal : coral;
+    ctx.fillRect(p.x, p.y, 24, 32);
+  });
+  ctx.globalAlpha = 1;
+  ctx.shadowColor = coral;
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = coral;
+  ctx.fillRect(s.x, s.y, 24, 26);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "#ffb49a";
+  ctx.fillRect(s.x + 3, s.y + 3, 18, 6);
+  ctx.fillStyle = ink;
+  ctx.fillRect(s.x + (s.facing > 0 ? 15 : 5), s.y + 10, 4, 4);
+  ctx.fillStyle = "#f9d1b5";
+  ctx.fillRect(s.x + 2, s.y + 27, 7, 5);
+  ctx.fillRect(s.x + 15, s.y + 27, 7, 5);
+  if (!s.grounded) {
+    ctx.strokeStyle = teal;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(s.x + 12, s.y + 16, 23, 0, Math.PI * 2);
+    ctx.globalAlpha = 0.25;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
+  ctx.restore();
+}

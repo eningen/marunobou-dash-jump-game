@@ -1,23 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import Parkour from "@/game/Parkour";
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "NIGHTHOP — 夜を駆ける2Dパルクール" },
+      {
+        name: "description",
+        content:
+          "二段ジャンプとダッシュで街の屋根を駆け抜ける、ブラウザで遊べる2Dパルクールゲーム。3つのステージに挑戦しよう。",
+      },
+      { property: "og:title", content: "NIGHTHOP — 夜を駆ける2Dパルクール" },
+      {
+        property: "og:description",
+        content: "跳んで、走って、もう一度。あなたのリズムで、街の向こうへ。",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Parkour,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
-  return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
-  );
-}

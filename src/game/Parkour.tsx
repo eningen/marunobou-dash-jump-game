@@ -1,0 +1,752 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  Flag,
+  Maximize2,
+  Pause,
+  Play,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from "lucide-react";
+import { createGame, formatTime, levels, step } from "./engine";
+import type { GameState, Input } from "./engine";
+import { renderGame } from "./renderer";
+type Status = "ready" | "playing" | "paused" | "won";
+export default function Parkour() {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const frame = useRef<HTMLDivElement>(null);
+  const game = useRef<GameState>(createGame());
+  const input = useRef<Input>({ left: false, right: false, jump: false, dash: false });
+  const statusRef = useRef<Status>("ready");
+  const levelRef = useRef(0);
+  const zoom = useRef(1);
+  const anchor = useRef({ x: 550, y: 280 });
+  const [status, setStatus] = useState<Status>("ready");
+  const [selected, setSelected] = useState(0);
+  const [stats, setStats] = useState({
+    time: 0,
+    deaths: 0,
+    progress: 0,
+    checkpoint: 0,
+    cooldown: 0,
+  });
+  const [completed, setCompleted] = useState<Record<number, number>>({});
+  const [help, setHelp] = useState(false);
+  const helpRef = useRef<HTMLElement>(null);
+  const helpOpen = useRef(false);
+  useEffect(() => {
+    helpOpen.current = help;
+    if (!help) return;
+    const previous = document.activeElement;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        setHelp(false);
+      }
+      if (e.code === "Tab") {
+        const buttons = helpRef.current?.querySelectorAll<HTMLButtonElement>("button");
+        const first = buttons?.[0],
+          last = buttons?.[buttons.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [help]);
+  const [sound, setSound] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const soundRef = useRef(false);
+  const level = levels[selected]!;
+  function tone(frequency: number) {
+    if (!soundRef.current) return;
+    try {
+      const context = audio.current ?? new AudioContext();
+      audio.current = context;
+      void context.resume();
+      const osc = context.createOscillator(),
+        gain = context.createGain();
+      osc.type = "sine";
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(0.035, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.12);
+      osc.connect(gain);
+      gain.connect(context.destination);
+      osc.start();
+      osc.stop(context.currentTime + 0.12);
+    } catch {
+      /* Sound is optional when audio is unavailable. */
+    }
+  }
+  function changeStatus(next: Status) {
+    statusRef.current = next;
+    setStatus(next);
+    input.current = { left: false, right: false, jump: false, dash: false };
+  }
+  function start() {
+    if (statusRef.current === "ready" || statusRef.current === "won") game.current = createGame();
+    changeStatus("playing");
+    canvas.current?.focus();
+    tone(660);
+  }
+  function retry() {
+    game.current = createGame();
+    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
+    changeStatus("playing");
+    canvas.current?.focus();
+  }
+  function select(index: number) {
+    levelRef.current = index;
+    setSelected(index);
+    game.current = createGame();
+    zoom.current = 1;
+    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
+    changeStatus("ready");
+  }
+  function pause() {
+    if (statusRef.current === "playing") changeStatus("paused");
+    else if (statusRef.current === "paused") start();
+  }
+  useEffect(() => {
+    setMounted(true);
+    const el = canvas.current;
+    if (!el) return;
+    let raf = 0,
+      last = 0,
+      accumulator = 0,
+      lastUI = 0;
+    const draw = (now: number) => {
+      const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
+      last = now;
+      const s = game.current,
+        l = levels[levelRef.current]!;
+      if (statusRef.current === "playing") {
+        accumulator += dt;
+        while (accumulator >= 1 / 120) {
+          const deaths = s.deaths;
+          step(s, input.current, l, 1 / 120);
+          input.current.jump = false;
+          input.current.dash = false;
+          accumulator -= 1 / 120;
+          if (s.deaths > deaths) tone(180);
+        }
+        if (s.won) {
+          setStats({
+            time: s.time,
+            deaths: s.deaths,
+            progress: 100,
+            checkpoint: s.checkpoint,
+            cooldown: s.cooldown,
+          });
+          changeStatus("won");
+          setCompleted((prev) => ({
+            ...prev,
+            [levelRef.current]: Math.min(prev[levelRef.current] ?? Infinity, s.time),
+          }));
+          tone(880);
+        }
+      } else accumulator = 0;
+      const rect = el.getBoundingClientRect(),
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (
+        el.width !== Math.round(rect.width * dpr) ||
+        el.height !== Math.round(rect.height * dpr)
+      ) {
+        el.width = Math.round(rect.width * dpr);
+        el.height = Math.round(rect.height * dpr);
+      }
+      const ctx = el.getContext("2d");
+      if (ctx) {
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current);
+      }
+      if (now - lastUI > 80) {
+        lastUI = now;
+        setStats({
+          time: s.time,
+          deaths: s.deaths,
+          progress: Math.min(100, Math.max(0, Math.round(((s.x - 90) / (l.length - 130)) * 100))),
+          checkpoint: s.checkpoint,
+          cooldown: s.cooldown,
+        });
+      }
+      raf = requestAnimationFrame(draw);
+    };
+    const down = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLButtonElement && (e.code === "Space" || e.code === "Enter"))
+        return;
+      if (helpOpen.current) return;
+      if (e.code === "Escape") {
+        pause();
+        return;
+      }
+      if (statusRef.current !== "playing") return;
+      if (
+        [
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "Space",
+          "KeyA",
+          "KeyD",
+          "KeyW",
+          "ShiftLeft",
+          "ShiftRight",
+          "KeyR",
+        ].includes(e.code)
+      )
+        e.preventDefault();
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.current.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = true;
+      if (!e.repeat && (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW")) {
+        input.current.jump = true;
+        tone(520);
+      }
+      if (!e.repeat && (e.code === "ShiftLeft" || e.code === "ShiftRight")) {
+        input.current.dash = true;
+        tone(320);
+      }
+      if (e.code === "KeyR" && !e.repeat) retry();
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") input.current.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = false;
+    };
+    const blur = () => {
+      if (statusRef.current === "playing") changeStatus("paused");
+    };
+    const visibility = () => {
+      if (document.hidden) blur();
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
+      const rect = el.getBoundingClientRect();
+      anchor.current = {
+        x: ((e.clientX - rect.left) / rect.width) * 1100,
+        y: ((e.clientY - rect.top) / rect.height) * 560,
+      };
+      zoom.current = Math.max(0.8, Math.min(1.5, zoom.current * Math.exp(-dy * 0.0015)));
+    };
+    const pointers = new Map<number, { x: number; y: number }>();
+    let distance = 0;
+    const pointerDown = (e: PointerEvent) => {
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      el.setPointerCapture(e.pointerId);
+      if (pointers.size === 2) {
+        const p = [...pointers.values()];
+        distance = Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y);
+      }
+    };
+    const pointerMove = (e: PointerEvent) => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const p = [...pointers.values()],
+          next = Math.hypot(p[0]!.x - p[1]!.x, p[0]!.y - p[1]!.y);
+        if (distance > 0) {
+          zoom.current = Math.max(0.8, Math.min(1.5, (zoom.current * next) / distance));
+          const rect = el.getBoundingClientRect();
+          anchor.current = {
+            x: (((p[0]!.x + p[1]!.x) / 2 - rect.left) / rect.width) * 1100,
+            y: (((p[0]!.y + p[1]!.y) / 2 - rect.top) / rect.height) * 560,
+          };
+        }
+        distance = next;
+      }
+    };
+    const pointerUp = (e: PointerEvent) => {
+      pointers.delete(e.pointerId);
+      distance = 0;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", blur);
+    document.addEventListener("visibilitychange", visibility);
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("pointerdown", pointerDown);
+    el.addEventListener("pointermove", pointerMove);
+    el.addEventListener("pointerup", pointerUp);
+    el.addEventListener("pointercancel", pointerUp);
+    raf = requestAnimationFrame(draw);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", blur);
+      document.removeEventListener("visibilitychange", visibility);
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("pointerdown", pointerDown);
+      el.removeEventListener("pointermove", pointerMove);
+      el.removeEventListener("pointerup", pointerUp);
+      el.removeEventListener("pointercancel", pointerUp);
+      void audio.current?.close();
+    };
+  }, []);
+  const touch = (key: keyof Input, value: boolean) => {
+    if (value || key === "left" || key === "right") input.current[key] = value;
+    if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
+  };
+  return (
+    <div className="app-shell">
+      <header className="site-header">
+        <a href="#" className="brand" aria-label="NIGHT HOP ホーム">
+          <span className="brand-mark">
+            <ArrowUpRight size={24} />
+          </span>
+          NIGHT<span className="brand-light">HOP</span>
+          <span className="brand-dot">.</span>
+        </a>
+        <nav aria-label="メイン">
+          <span className="nav-active">プレイ</span>
+          <button
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp(true);
+            }}
+          >
+            遊び方 <ArrowUpRight size={13} />
+          </button>
+        </nav>
+        <div className="header-end">
+          <span className="online-dot" /> LET’S MAKE THE LEAP{" "}
+          <button
+            className="icon-button"
+            aria-label={sound ? "サウンドをオフ" : "サウンドをオン"}
+            onClick={() => {
+              soundRef.current = !sound;
+              setSound(!sound);
+              tone(660);
+            }}
+          >
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+        </div>
+      </header>
+      <main>
+        <section className="intro">
+          <div>
+            <div className="eyebrow">
+              <span /> 2D PARKOUR / BROWSER GAME
+            </div>
+            <h1>
+              夜を駆ける。<span>自分を超える。</span>
+            </h1>
+            <p>跳んで、走って、もう一度。あなたのリズムで、街の向こうへ。</p>
+          </div>
+          <div className="intro-stamp">
+            <span>NO DOWNLOAD.</span>
+            <span>JUST JUMP.</span>
+            <ArrowUpRight size={34} />
+          </div>
+        </section>
+        <section className="play-layout" aria-label="ゲームエリア">
+          <div className="game-column">
+            <div className="game-toolbar">
+              <div>
+                <span className="live-dot" /> STAGE {String(selected + 1).padStart(2, "0")}
+                <span className="toolbar-divider" />
+                {level.name}
+              </div>
+              <div>
+                <button
+                  aria-label={status === "paused" ? "再開" : "一時停止"}
+                  className="icon-button"
+                  disabled={status === "ready" || status === "won"}
+                  onClick={pause}
+                >
+                  {status === "paused" ? <Play size={16} /> : <Pause size={16} />}
+                </button>
+                <button aria-label="最初からやり直す" className="icon-button" onClick={retry}>
+                  <RotateCcw size={16} />
+                </button>
+                <button
+                  aria-label="全画面表示"
+                  className="icon-button"
+                  onClick={() => {
+                    if (document.fullscreenElement) void document.exitFullscreen();
+                    else void frame.current?.requestFullscreen().catch(() => {});
+                  }}
+                >
+                  <Maximize2 size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="game-frame" ref={frame}>
+              <canvas
+                ref={canvas}
+                tabIndex={0}
+                aria-label="パルクールゲーム。矢印キーで移動、スペースで二段ジャンプ、Shiftでダッシュ。"
+                data-testid="game-canvas"
+              />
+              <div className="canvas-hud">
+                <span>
+                  <span className="player-dot" /> YOU
+                </span>
+                <span>
+                  CHECKPOINT{" "}
+                  {stats.checkpoint === 0
+                    ? "—"
+                    : levels[selected]!.platforms.filter(
+                        (p, i) => p.checkpoint && i <= stats.checkpoint,
+                      ).length}
+                </span>
+              </div>
+              <div className="scene-label">
+                NIGHT CITY <span>35° 41′ N / 139° 41′ E</span>
+              </div>
+              {status !== "playing" && (
+                <div className={`game-overlay ${status === "ready" ? "ready-overlay" : ""}`}>
+                  <div className="overlay-content">
+                    <div className="overlay-icon">
+                      {status === "won" ? (
+                        <Flag size={25} />
+                      ) : status === "paused" ? (
+                        <Pause size={25} />
+                      ) : (
+                        <ArrowUpRight size={28} />
+                      )}
+                    </div>
+                    <span className="eyebrow">
+                      {status === "won"
+                        ? "NICE RUN!"
+                        : status === "paused"
+                          ? "TAKE A BREATH"
+                          : "THE CITY IS YOUR PLAYGROUND"}
+                    </span>
+                    <h2>
+                      {status === "won"
+                        ? "ゴール、その先へ。"
+                        : status === "paused"
+                          ? "ひと休み。"
+                          : "街を、飛び越えよう。"}
+                    </h2>
+                    <p>
+                      {status === "won"
+                        ? `${formatTime(stats.time)} · ミス ${stats.deaths} 回`
+                        : status === "paused"
+                          ? "準備ができたら、続きを走ろう。"
+                          : "二段ジャンプとダッシュで、屋根から屋根へ。"}
+                    </p>
+                    <button className="primary-button" disabled={!mounted} onClick={start}>
+                      <Play size={16} fill="currentColor" />
+                      {status === "won"
+                        ? "もう一度プレイ"
+                        : status === "paused"
+                          ? "プレイを再開"
+                          : "プレイする"}
+                      <ArrowRight size={18} />
+                    </button>
+                    {status === "won" && selected < 2 && (
+                      <button className="next-button" onClick={() => select(selected + 1)}>
+                        次のステージへ <ArrowRight size={15} />
+                      </button>
+                    )}
+                    <span className="start-note">
+                      {status === "ready"
+                        ? "ブラウザですぐにプレイ · キーボード / タッチ対応"
+                        : status === "paused"
+                          ? "ESC でも再開できます"
+                          : "すべてのステージに挑戦しよう"}
+                    </span>
+                  </div>
+                </div>
+              )}
+              <div className="dash-indicator">
+                <Zap size={12} />
+                <div>
+                  <span style={{ width: `${(1 - stats.cooldown / 0.85) * 100}%` }} />
+                </div>
+                <span>DASH</span>
+              </div>
+            </div>
+            <div className="game-bottom">
+              <span>
+                <span className="online-dot" />
+                {status === "playing"
+                  ? "ランニング"
+                  : status === "paused"
+                    ? "一時停止中"
+                    : status === "won"
+                      ? "クリア！"
+                      : "スタンバイ"}
+              </span>
+              <span>
+                ホイール / ピンチでズーム{" "}
+                <button
+                  onClick={() => {
+                    zoom.current = 1;
+                    anchor.current = { x: 550, y: 280 };
+                  }}
+                >
+                  リセット
+                </button>
+              </span>
+            </div>
+            <div className="touch-controls" aria-label="タッチ操作">
+              {(
+                [
+                  { key: "left", label: "左へ移動", icon: <ChevronLeft /> },
+                  { key: "right", label: "右へ移動", icon: <ChevronRight /> },
+                  { key: "jump", label: "ジャンプ", icon: <ArrowUpRight /> },
+                  { key: "dash", label: "ダッシュ", icon: <Zap /> },
+                ] as const
+              ).map(({ key, label, icon }) => (
+                <button
+                  key={key}
+                  aria-label={label}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    touch(key, true);
+                  }}
+                  onPointerUp={() => touch(key, false)}
+                  onPointerCancel={() => touch(key, false)}
+                  disabled={status !== "playing"}
+                >
+                  {icon}
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <aside className="run-panel">
+            <div className="panel-title">
+              <span>YOUR RUN</span>
+              <span className="tiny-cross">＋</span>
+            </div>
+            <div className="time-stat">
+              <span>タイム</span>
+              <strong data-testid="timer">{formatTime(stats.time)}</strong>
+            </div>
+            <div className="small-stats">
+              <div>
+                <span>ミス</span>
+                <strong data-testid="deaths">
+                  {String(stats.deaths).padStart(2, "0")}
+                  <small>回</small>
+                </strong>
+              </div>
+              <div>
+                <span>ベストタイム</span>
+                <strong className="best-time">
+                  {completed[selected] !== undefined ? formatTime(completed[selected]!) : "—"}
+                </strong>
+              </div>
+            </div>
+            <div className="progress-label">
+              <span>コース進行度</span>
+              <strong>
+                {stats.progress}
+                <small>%</small>
+              </strong>
+            </div>
+            <div className="progress-track">
+              <span style={{ width: `${stats.progress}%` }} />
+            </div>
+            <div className="course-path">
+              <span className="path-dot active" />
+              <span />
+              <Flag size={14} />
+            </div>
+            <div className="tip-box">
+              <Zap size={17} />
+              <div>
+                <span>ONE LITTLE TIP</span>
+                <p>
+                  空中でも、もう一度ジャンプ。
+                  <br />
+                  ダッシュで距離を伸ばそう。
+                </p>
+              </div>
+            </div>
+            <div className="panel-footer">
+              <span className="mini-player" />
+              <span>
+                落ちても、大丈夫。
+                <br />
+                <strong>何度でも、飛び出そう。</strong>
+              </span>
+            </div>
+          </aside>
+        </section>
+        <section className="controls-strip" aria-label="キーボード操作">
+          <div className="controls-title">
+            <CircleHelp size={18} />
+            <span>
+              HOW TO PLAY<small>シンプルな操作、無限の挑戦。</small>
+            </span>
+          </div>
+          <div className="key-group">
+            <div>
+              <kbd>←</kbd>
+              <kbd>→</kbd>
+              <span className="or">/</span>
+              <kbd>A</kbd>
+              <kbd>D</kbd>
+            </div>
+            <span>移動</span>
+          </div>
+          <div className="key-group">
+            <kbd className="wide-key">SPACE</kbd>
+            <span>二段ジャンプ</span>
+          </div>
+          <div className="key-group">
+            <kbd className="wide-key">SHIFT</kbd>
+            <span>ダッシュ</span>
+          </div>
+          <div className="key-group">
+            <kbd>R</kbd>
+            <span>リトライ</span>
+          </div>
+          <div className="key-group">
+            <kbd className="wide-key">ESC</kbd>
+            <span>一時停止</span>
+          </div>
+        </section>
+        <section className="stages-section">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">CHOOSE YOUR NEXT LEAP</span>
+              <h2>
+                ステージを選ぶ<span> / 03</span>
+              </h2>
+            </div>
+            <span className="stage-count">{Object.keys(completed).length} / 3 COMPLETED</span>
+          </div>
+          <div className="stage-grid">
+            {levels.map((l, i) => (
+              <button
+                className={`stage-card ${selected === i ? "selected" : ""}`}
+                key={l.name}
+                onClick={() => select(i)}
+                aria-pressed={selected === i}
+              >
+                <div className={`stage-art art-${i}`} aria-hidden="true">
+                  <span className="art-moon" />
+                  {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
+                    <span
+                      key={n}
+                      className="art-building"
+                      style={{
+                        left: `${n * 14 - 4}%`,
+                        width: `${12 + (n % 3) * 3}%`,
+                        height: `${25 + ((n * 23 + i * 17) % 55)}%`,
+                      }}
+                    />
+                  ))}
+                  <span className="art-line" />
+                  <span className="art-player" />
+                  <span className="stage-number">0{i + 1}</span>
+                  <span className={`difficulty difficulty-${i}`}>{l.difficulty}</span>
+                </div>
+                <div className="stage-card-text">
+                  <div>
+                    <h3>{l.name}</h3>
+                    <p>{l.subtitle}</p>
+                  </div>
+                  <span className="stage-arrow">
+                    {completed[i] !== undefined ? (
+                      <Check size={18} />
+                    ) : selected === i ? (
+                      <ArrowUpRight size={19} />
+                    ) : (
+                      <ArrowRight size={19} />
+                    )}
+                  </span>
+                </div>
+                {selected === i && <span className="selected-label">SELECTED</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+        <section className="closing-note">
+          <span className="little-star">✳</span>
+          <p>大きな一歩も、最初は小さなジャンプから。</p>
+          <span>KEEP MOVING. KEEP HOPPING.</span>
+        </section>
+      </main>
+      <footer>
+        <a href="#" className="footer-brand">
+          NIGHTHOP.
+        </a>
+        <span>A LITTLE GAME. A BIG LEAP.</span>
+        <button
+          onClick={() => {
+            if (statusRef.current === "playing") changeStatus("paused");
+            setHelp(true);
+          }}
+        >
+          遊び方 <ArrowUpRight size={13} />
+        </button>
+      </footer>
+      {help && (
+        <div className="modal-backdrop" onClick={() => setHelp(false)}>
+          <section
+            ref={helpRef}
+            className="help-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="遊び方"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="modal-close icon-button"
+              aria-label="遊び方を閉じる"
+              autoFocus
+              onClick={() => setHelp(false)}
+            >
+              <X size={20} />
+            </button>
+            <span className="eyebrow">HOW TO PLAY</span>
+            <h2>
+              跳ぶ。それだけで、
+              <br />
+              世界が変わる。
+            </h2>
+            <p>
+              右端の光るゲートがゴール。屋根から落ちると、最後に通過した旗から再スタートします。
+            </p>
+            <ul>
+              <li>
+                <kbd>← →</kbd> または <kbd>A D</kbd> で左右に移動
+              </li>
+              <li>
+                <kbd>SPACE</kbd> 空中でもう一度押すと二段ジャンプ
+              </li>
+              <li>
+                <kbd>SHIFT</kbd> 向いている方向にダッシュ（再使用まで0.85秒）
+              </li>
+              <li>
+                <kbd>R</kbd> 最初からリトライ / <kbd>ESC</kbd> 一時停止
+              </li>
+            </ul>
+            <p>
+              スマートフォンではゲーム下のボタンを使えます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
+            </p>
+            <button className="primary-button" onClick={() => setHelp(false)}>
+              わかった <Check size={17} />
+            </button>
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}
