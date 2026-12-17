@@ -19,6 +19,7 @@ import {
 import { createGame, formatTime, levels, step } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
+import Joystick from "./Joystick";
 type Status = "ready" | "playing" | "paused" | "won";
 export default function Parkour() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -31,6 +32,8 @@ export default function Parkour() {
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
   const [selected, setSelected] = useState(0);
+  const [touchMode, setTouchMode] = useState<"buttons" | "stick">("buttons");
+  const [controlReset, setControlReset] = useState(0);
   const [stats, setStats] = useState({
     time: 0,
     deaths: 0,
@@ -98,6 +101,7 @@ export default function Parkour() {
   function changeStatus(next: Status) {
     statusRef.current = next;
     setStatus(next);
+    setControlReset((previous) => previous + 1);
     input.current = { left: false, right: false, jump: false, dash: false };
   }
   function start() {
@@ -500,7 +504,42 @@ export default function Parkour() {
                 </button>
               </span>
             </div>
-            <div className="touch-controls" aria-label="タッチ操作">
+            <div className="touch-mode-switch" role="group" aria-label="操作方法">
+              <span>操作方法</span>
+              {(
+                [
+                  { value: "buttons", label: "ボタン操作" },
+                  { value: "stick", label: "スティック操作" },
+                ] as const
+              ).map(({ value, label }) => (
+                <button
+                  key={value}
+                  aria-pressed={touchMode === value}
+                  onClick={() => {
+                    input.current.left = false;
+                    input.current.right = false;
+                    setControlReset((previous) => previous + 1);
+                    setTouchMode(value);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div
+              className={`touch-controls ${touchMode === "stick" ? "stick-mode" : ""}`}
+              aria-label="タッチ操作"
+            >
+              {touchMode === "stick" && (
+                <Joystick
+                  key={controlReset}
+                  disabled={status !== "playing"}
+                  onMove={(left, right) => {
+                    input.current.left = left;
+                    input.current.right = right;
+                  }}
+                />
+              )}
               {(
                 [
                   { key: "left", label: "左へ移動", icon: <ChevronLeft /> },
@@ -508,23 +547,26 @@ export default function Parkour() {
                   { key: "jump", label: "ジャンプ", icon: <ArrowUpRight /> },
                   { key: "dash", label: "ダッシュ", icon: <Zap /> },
                 ] as const
-              ).map(({ key, label, icon }) => (
-                <button
-                  key={key}
-                  aria-label={label}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    touch(key, true);
-                  }}
-                  onPointerUp={() => touch(key, false)}
-                  onPointerCancel={() => touch(key, false)}
-                  disabled={status !== "playing"}
-                >
-                  {icon}
-                  <span>{label}</span>
-                </button>
-              ))}
+              )
+                .filter(({ key }) => touchMode === "buttons" || key === "jump" || key === "dash")
+                .map(({ key, label, icon }) => (
+                  <button
+                    key={key}
+                    aria-label={label}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      touch(key, true);
+                    }}
+                    onPointerUp={() => touch(key, false)}
+                    onPointerCancel={() => touch(key, false)}
+                    onLostPointerCapture={() => touch(key, false)}
+                    disabled={status !== "playing"}
+                  >
+                    {icon}
+                    <span>{label}</span>
+                  </button>
+                ))}
             </div>
           </div>
           <aside className="run-panel">
@@ -739,7 +781,7 @@ export default function Parkour() {
               </li>
             </ul>
             <p>
-              スマートフォンではゲーム下のボタンを使えます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
+              スマートフォンでは「ボタン操作」と「スティック操作」を選べます。スティックを指で左右に動かして移動し、離すと止まります。移動しながらジャンプ・ダッシュボタンも押せます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
             </p>
             <button className="primary-button" onClick={() => setHelp(false)}>
               わかった <Check size={17} />
