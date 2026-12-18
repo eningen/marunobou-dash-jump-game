@@ -212,7 +212,7 @@ a {
   align-items: center;
   border-bottom: 1px solid var(--line);
   margin: 0 56px;
-  gap: 72px;
+  gap: 48px;
 }
 .brand {
   display: flex;
@@ -239,9 +239,25 @@ a {
 .site-header nav {
   height: 100%;
   display: flex;
-  gap: 30px;
+  gap: 32px;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
+  margin-left: auto;
+  min-width: 0;
+}
+.site-header nav button {
+  min-height: 44px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  justify-content: center;
+}
+.site-header nav .nav-active {
+  color: var(--ink);
+}
+.site-header nav .nav-sound {
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 .site-header nav button,
 footer button {
@@ -1169,12 +1185,16 @@ footer button {
 }
 @media (max-width: 760px) {
   .site-header {
-    height: 74px;
+    height: auto;
     margin: 0 20px;
-    gap: 25px;
+    gap: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
   .brand {
     font-size: 19px;
+    min-height: 56px;
+    justify-self: start;
   }
   .brand-mark {
     width: 29px;
@@ -1182,7 +1202,17 @@ footer button {
     margin-right: 8px;
   }
   .site-header nav {
-    gap: 15px;
+    grid-row: 1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
+    gap: 10px;
+    width: 100%;
+    height: 56px;
+    margin-left: 0;
+    font-size: 12px;
+  }
+  .site-header nav button {
+    padding: 0;
   }
   .header-end {
     font-size: 0;

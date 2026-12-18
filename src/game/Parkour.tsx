@@ -42,17 +42,17 @@ export default function Parkour() {
     cooldown: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
-  const [help, setHelp] = useState(false);
+  const [help, setHelp] = useState<"help" | "ranking" | null>(null);
   const helpRef = useRef<HTMLElement>(null);
   const helpOpen = useRef(false);
   useEffect(() => {
-    helpOpen.current = help;
+    helpOpen.current = help !== null;
     if (!help) return;
     const previous = document.activeElement;
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Escape") {
         e.preventDefault();
-        setHelp(false);
+        setHelp(null);
       }
       if (e.code === "Tab") {
         const buttons = helpRef.current?.querySelectorAll<HTMLButtonElement>("button");
@@ -319,20 +319,39 @@ export default function Parkour() {
           <span className="brand-dot">.</span>
         </a>
         <nav aria-label="メイン">
-          <span className="nav-active">プレイ</span>
           <button
+            className={!help ? "nav-active" : ""}
+            aria-current={!help ? "page" : undefined}
             onClick={() => {
-              if (statusRef.current === "playing") changeStatus("paused");
-              setHelp(true);
+              setHelp(null);
+              frame.current?.scrollIntoView({ block: "center" });
             }}
           >
-            遊び方 <ArrowUpRight size={13} />
+            プレイ
           </button>
-        </nav>
-        <div className="header-end">
-          <span className="online-dot" /> LET’S MAKE THE LEAP{" "}
           <button
-            className="icon-button"
+            className={help === "ranking" ? "nav-active" : ""}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp("ranking");
+            }}
+          >
+            ランキング
+          </button>
+          <button
+            className={help === "help" ? "nav-active" : ""}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp("help");
+            }}
+          >
+            遊び方
+          </button>
+          <button
+            className="icon-button nav-sound"
+            aria-pressed={sound}
             aria-label={sound ? "サウンドをオフ" : "サウンドをオン"}
             onClick={() => {
               soundRef.current = !sound;
@@ -342,7 +361,7 @@ export default function Parkour() {
           >
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
-        </div>
+        </nav>
       </header>
       <main>
         <section className="intro">
@@ -733,59 +752,75 @@ export default function Parkour() {
         <button
           onClick={() => {
             if (statusRef.current === "playing") changeStatus("paused");
-            setHelp(true);
+            setHelp("help");
           }}
         >
           遊び方 <ArrowUpRight size={13} />
         </button>
       </footer>
       {help && (
-        <div className="modal-backdrop" onClick={() => setHelp(false)}>
+        <div className="modal-backdrop" onClick={() => setHelp(null)}>
           <section
             ref={helpRef}
             className="help-modal"
             role="dialog"
             aria-modal="true"
-            aria-label="遊び方"
+            aria-label={help === "ranking" ? "RTAランキング" : "遊び方"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close icon-button"
-              aria-label="遊び方を閉じる"
+              aria-label={help === "ranking" ? "ランキングを閉じる" : "遊び方を閉じる"}
               autoFocus
-              onClick={() => setHelp(false)}
+              onClick={() => setHelp(null)}
             >
               <X size={20} />
             </button>
-            <span className="eyebrow">HOW TO PLAY</span>
-            <h2>
-              跳ぶ。それだけで、
-              <br />
-              世界が変わる。
-            </h2>
-            <p>
-              右端の光るゲートがゴール。屋根から落ちると、最後に通過した旗から再スタートします。
-            </p>
-            <ul>
-              <li>
-                <kbd>← →</kbd> または <kbd>A D</kbd> で左右に移動
-              </li>
-              <li>
-                <kbd>SPACE</kbd> 空中でもう一度押すと二段ジャンプ
-              </li>
-              <li>
-                <kbd>SHIFT</kbd> 向いている方向にダッシュ（再使用まで0.85秒）
-              </li>
-              <li>
-                <kbd>R</kbd> 最初からリトライ / <kbd>ESC</kbd> 一時停止
-              </li>
-            </ul>
-            <p>
-              スマートフォンでは「ボタン操作」と「スティック操作」を選べます。スティックを指で左右に動かして移動し、離すと止まります。移動しながらジャンプ・ダッシュボタンも押せます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
-            </p>
-            <button className="primary-button" onClick={() => setHelp(false)}>
-              わかった <Check size={17} />
-            </button>
+            {help === "ranking" ? (
+              <>
+                <span className="eyebrow">TIME ATTACK</span>
+                <h2>RTAランキング</h2>
+                <p>Googleでログインするとランキングに挑戦できます。</p>
+                <p>
+                  現在、ランキングとGoogleログインは準備中です。ゲームは登録・ログインなしで自由に遊べます。
+                </p>
+                <button className="primary-button" onClick={() => setHelp(null)}>
+                  ゲームに戻る <ArrowRight size={17} />
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="eyebrow">HOW TO PLAY</span>
+                <h2>
+                  跳ぶ。それだけで、
+                  <br />
+                  世界が変わる。
+                </h2>
+                <p>
+                  右端の光るゲートがゴール。屋根から落ちると、最後に通過した旗から再スタートします。
+                </p>
+                <ul>
+                  <li>
+                    <kbd>← →</kbd> または <kbd>A D</kbd> で左右に移動
+                  </li>
+                  <li>
+                    <kbd>SPACE</kbd> 空中でもう一度押すと二段ジャンプ
+                  </li>
+                  <li>
+                    <kbd>SHIFT</kbd> 向いている方向にダッシュ（再使用まで0.85秒）
+                  </li>
+                  <li>
+                    <kbd>R</kbd> 最初からリトライ / <kbd>ESC</kbd> 一時停止
+                  </li>
+                </ul>
+                <p>
+                  スマートフォンでは「ボタン操作」と「スティック操作」を選べます。スティックを指で左右に動かして移動し、離すと止まります。移動しながらジャンプ・ダッシュボタンも押せます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
+                </p>
+                <button className="primary-button" onClick={() => setHelp(null)}>
+                  わかった <Check size={17} />
+                </button>
+              </>
+            )}
           </section>
         </div>
       )}
