@@ -31,3 +31,7 @@ use the editor.
 
 ## Game architecture
 - Keep deterministic game physics in src/game/engine.ts and canvas drawing in src/game/renderer.ts, separate from the React interface, so gameplay rules can be tested without a browser.
+
+## RTA and accounts
+- Keep app accounts in Lovable Cloud and subscribe to identity changes once in AccountProvider at the root, so guest play remains public.
+- Verify ranked input replays against the shared deterministic engine on the server; only server-verified submissions may write scores, so clients cannot post arbitrary times.

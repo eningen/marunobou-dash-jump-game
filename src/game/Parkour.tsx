@@ -1,4 +1,10 @@
 import { useEffect, useRef, useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { beginRun, finishRun } from "@/lib/ranking.functions";
+import { encodeInput, MAX_TICKS } from "./rta";
+import Ranking from "./Ranking";
+import { useAccount } from "./Account";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -22,6 +28,31 @@ import { renderGame } from "./renderer";
 import Joystick from "./Joystick";
 type Status = "ready" | "playing" | "paused" | "won";
 export default function Parkour() {
+  const { user } = useAccount();
+  const queryClient = useQueryClient();
+  const begin = useServerFn(beginRun);
+  const finish = useServerFn(finishRun);
+  const attempt = useRef<{ id: string; frames: number[]; userId: string } | null>(null);
+  const [rankingMessage, setRankingMessage] = useState("");
+  const [rankingStage, setRankingStage] = useState(0);
+  const beginMutation = useMutation({ mutationFn: begin });
+  const finishMutation = useMutation({
+    mutationFn: finish,
+    onSuccess: () => {
+      setRankingMessage("ランキングにベストタイムを登録しました。");
+      void queryClient.invalidateQueries({ queryKey: ["rankings"] });
+    },
+    onError: () =>
+      setRankingMessage("記録を保存できませんでした。ランキングから再挑戦してください。"),
+  });
+  const submitRef = useRef(finishMutation.mutate);
+  submitRef.current = finishMutation.mutate;
+  useEffect(() => {
+    if (attempt.current && attempt.current.userId !== user?.id) {
+      attempt.current = null;
+      setRankingMessage("ログイン状態が変わったため、通常プレイに切り替えました。");
+    }
+  }, [user?.id]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const game = useRef<GameState>(createGame());
@@ -105,24 +136,50 @@ export default function Parkour() {
     input.current = { left: false, right: false, jump: false, dash: false };
   }
   function start() {
-    if (statusRef.current === "ready" || statusRef.current === "won") game.current = createGame();
+    if (statusRef.current === "ready" || statusRef.current === "won") {
+      attempt.current = null;
+      game.current = createGame();
+    }
     changeStatus("playing");
     canvas.current?.focus();
     tone(660);
   }
   function retry() {
+    if (attempt.current)
+      setRankingMessage("リトライで通常プレイに切り替わりました。ランキングから再挑戦できます。");
+    attempt.current = null;
     game.current = createGame();
     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
     changeStatus("playing");
     canvas.current?.focus();
   }
   function select(index: number) {
+    if (attempt.current) setRankingMessage("コース変更で通常プレイに切り替わりました。");
+    attempt.current = null;
     levelRef.current = index;
     setSelected(index);
     game.current = createGame();
     zoom.current = 1;
     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
     changeStatus("ready");
+  }
+  async function challenge() {
+    if (!user || beginMutation.isPending || finishMutation.isPending) return;
+    setRankingMessage("");
+    try {
+      const run = await beginMutation.mutateAsync({ data: { stage: rankingStage } });
+      select(rankingStage);
+      attempt.current = { id: run.id, frames: [], userId: user.id };
+      setHelp(null);
+      changeStatus("playing");
+      canvas.current?.focus();
+      frame.current?.scrollIntoView({ block: "center" });
+      setRankingMessage("ランキング挑戦中 · ゴールで自動登録");
+    } catch {
+      setRankingMessage(
+        "挑戦を開始できませんでした。ニックネームとログイン状態を確認して再度お試しください。",
+      );
+    }
   }
   function pause() {
     if (statusRef.current === "playing") changeStatus("paused");
@@ -145,13 +202,26 @@ export default function Parkour() {
         accumulator += dt;
         while (accumulator >= 1 / 120) {
           const deaths = s.deaths;
+          if (attempt.current) {
+            if (attempt.current.frames.length >= MAX_TICKS) {
+              attempt.current = null;
+              setRankingMessage("10分を超えたため通常プレイに切り替わりました。");
+            } else attempt.current.frames.push(encodeInput(input.current));
+          }
           step(s, input.current, l, 1 / 120);
           input.current.jump = false;
           input.current.dash = false;
           accumulator -= 1 / 120;
           if (s.deaths > deaths) tone(180);
+          if (s.won) break;
         }
         if (s.won) {
+          const recorded = attempt.current;
+          attempt.current = null;
+          if (recorded) {
+            setRankingMessage("ゴール！ 記録を検証・保存しています…");
+            submitRef.current({ data: { runId: recorded.id, frames: recorded.frames } });
+          }
           setStats({
             time: s.time,
             deaths: s.deaths,
@@ -364,6 +434,22 @@ export default function Parkour() {
         </nav>
       </header>
       <main>
+        <div className="ranking-notice" aria-live="polite">
+          <span>
+            {rankingMessage ||
+              (user
+                ? "ランキングからニックネームを登録して、タイムアタックに挑戦できます。"
+                : "Googleでログインするとランキングに挑戦できます。ゲームは登録不要です。")}
+          </span>
+          <button
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp("ranking");
+            }}
+          >
+            ランキングを見る
+          </button>
+        </div>
         <section className="intro">
           <div>
             <div className="eyebrow">
@@ -777,17 +863,13 @@ export default function Parkour() {
               <X size={20} />
             </button>
             {help === "ranking" ? (
-              <>
-                <span className="eyebrow">TIME ATTACK</span>
-                <h2>RTAランキング</h2>
-                <p>Googleでログインするとランキングに挑戦できます。</p>
-                <p>
-                  現在、ランキングとGoogleログインは準備中です。ゲームは登録・ログインなしで自由に遊べます。
-                </p>
-                <button className="primary-button" onClick={() => setHelp(null)}>
-                  ゲームに戻る <ArrowRight size={17} />
-                </button>
-              </>
+              <Ranking
+                stage={rankingStage}
+                onStage={setRankingStage}
+                onChallenge={() => void challenge()}
+                busy={beginMutation.isPending || finishMutation.isPending}
+                error={beginMutation.isError ? rankingMessage : ""}
+              />
             ) : (
               <>
                 <span className="eyebrow">HOW TO PLAY</span>

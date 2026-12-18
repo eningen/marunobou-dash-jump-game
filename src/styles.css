@@ -1556,3 +1556,130 @@ footer button {
     display: none;
   }
 }
+
+/* RTA participation is optional and never interrupts the initial game screen. */
+.ranking-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--soft-ink);
+  line-height: 1.8;
+}
+.ranking-notice button,
+.ranking-text-button {
+  background: none;
+  border: 0;
+  color: var(--ink);
+  text-decoration: underline;
+  min-height: 44px;
+  font-size: 11px;
+}
+.ranking-course {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+}
+.ranking-course select,
+.nickname-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px;
+  font: inherit;
+}
+.ranking-account {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin: 16px 0;
+}
+.ranking-account label {
+  font-size: 12px;
+  font-weight: 700;
+}
+.nickname-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.nickname-row button {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  padding: 0 16px;
+}
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px;
+  min-height: 44px;
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #747775;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+.google-button svg {
+  flex-shrink: 0;
+}
+.leaderboard ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.leaderboard li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+  font-size: 12px;
+}
+.rank-place {
+  color: var(--coral);
+  font-weight: 700;
+}
+.rank-player {
+  overflow-wrap: anywhere;
+}
+.rank-player small {
+  display: block;
+  margin-top: 5px;
+  font-size: 10px;
+  color: var(--soft-ink);
+}
+.leaderboard strong {
+  font-variant-numeric: tabular-nums;
+}
+.ranking-empty {
+  padding: 18px;
+  background: var(--line);
+  border-radius: 6px;
+}
+@media (max-width: 760px) {
+  .ranking-notice {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ranking-notice button {
+    justify-self: start;
+    padding: 0;
+  }
+  .ranking-account .primary-button {
+    width: 100%;
+    font-size: 11px;
+  }
+}
