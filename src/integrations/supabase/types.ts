@@ -14,6 +14,126 @@ export type Database = {
   }
   public: {
     Tables: {
+      player_actions: {
+        Row: {
+          created_at: string
+          item_id: string
+          kind: string
+          request_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          item_id: string
+          kind: string
+          request_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          item_id?: string
+          kind?: string
+          request_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_actions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_items: {
+        Row: {
+          item_id: string
+          quantity: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          item_id: string
+          quantity?: number
+          user_id: string
+        }
+        Update: {
+          item_id?: string
+          quantity?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_items_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_records: {
+        Row: {
+          stage: number
+          time_ms: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          stage: number
+          time_ms: number
+          user_id: string
+        }
+        Update: {
+          stage?: number
+          time_ms?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_records_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      player_wallets: {
+        Row: {
+          coins: number
+          equipped_skin: string
+          last_bonus_date: string | null
+          login_days: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          coins?: number
+          equipped_skin?: string
+          last_bonus_date?: string | null
+          login_days?: number
+          user_id: string
+        }
+        Update: {
+          coins?: number
+          equipped_skin?: string
+          last_bonus_date?: string | null
+          login_days?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       profiles: {
         Row: {
           id: string
@@ -101,8 +221,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_login_bonus: { Args: Record<PropertyKey, never>; Returns: Json }
+      consume_player_wing: { Args: { p_request: string }; Returns: undefined }
+      draw_player_gacha: { Args: { p_request: string }; Returns: string }
+      equip_player_skin: { Args: { p_skin: string }; Returns: undefined }
       record_verified_score: {
         Args: { p_run: string; p_time: number; p_user: string }
+        Returns: undefined
+      }
+      save_player_record: {
+        Args: { p_stage: number; p_time: number }
         Returns: undefined
       }
     }

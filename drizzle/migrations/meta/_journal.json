@@ -8,6 +8,13 @@
       "when": 1797574889234,
       "tag": "0000_rta_rankings",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797649525389,
+      "tag": "0001_player_rewards_and_gacha",
+      "breakpoints": true
     }
   ]
 }
