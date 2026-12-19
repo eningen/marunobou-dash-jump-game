@@ -149,11 +149,11 @@ function Leaderboard({ stage }: { stage: number }) {
 import { Component } from "react";
 import type { ReactNode } from "react";
 class ReadBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
+  override state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
   }
-  render() {
+  override render() {
     return this.state.failed ? (
       <p role="alert">読み込めませんでした。閉じてからもう一度お試しください。</p>
     ) : (
