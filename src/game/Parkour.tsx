@@ -104,27 +104,33 @@ export default function Parkour() {
       if (previous instanceof HTMLElement) previous.focus();
     };
   }, [help]);
-  const [sound, setSound] = useState(false);
+  const [sound, setSound] = useState(true);
   const [mounted, setMounted] = useState(false);
   const audio = useRef<AudioContext | null>(null);
-  const soundRef = useRef(false);
+  const soundRef = useRef(true);
   const level = levels[selected]!;
-  function tone(frequency: number) {
+  function tone(frequency: number, delay = 0, duration = 0.18) {
     if (!soundRef.current) return;
     try {
-      const context = audio.current ?? new AudioContext();
+      const context = audio.current?.state !== "closed" && audio.current
+        ? audio.current
+        : new AudioContext();
       audio.current = context;
-      void context.resume();
+      void context.resume().catch(() => {});
       const osc = context.createOscillator(),
         gain = context.createGain();
-      osc.type = "sine";
-      osc.frequency.value = frequency;
-      gain.gain.setValueAtTime(0.035, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, context.currentTime + 0.12);
+      const at = context.currentTime + delay;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(frequency, at);
+      osc.frequency.exponentialRampToValueAtTime(frequency * (frequency < 250 ? 0.45 : 1.25), at + duration);
+      gain.gain.setValueAtTime(0.001, at);
+      gain.gain.exponentialRampToValueAtTime(0.12, at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
       osc.connect(gain);
       gain.connect(context.destination);
-      osc.start();
-      osc.stop(context.currentTime + 0.12);
+      osc.start(at);
+      osc.stop(at + duration);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
     } catch {
       /* Sound is optional when audio is unavailable. */
     }
@@ -202,6 +208,8 @@ export default function Parkour() {
         accumulator += dt;
         while (accumulator >= 1 / 120) {
           const deaths = s.deaths;
+          const checkpoint = s.checkpoint;
+          const grounded = s.grounded;
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
               attempt.current = null;
@@ -213,6 +221,10 @@ export default function Parkour() {
           input.current.dash = false;
           accumulator -= 1 / 120;
           if (s.deaths > deaths) tone(180);
+          else if (s.checkpoint !== checkpoint) {
+            tone(660);
+            tone(990, 0.12);
+          } else if (!grounded && s.grounded) tone(240, 0, 0.08);
           if (s.won) break;
         }
         if (s.won) {
@@ -235,6 +247,8 @@ export default function Parkour() {
             [levelRef.current]: Math.min(prev[levelRef.current] ?? Infinity, s.time),
           }));
           tone(880);
+          tone(1100, 0.15);
+          tone(1320, 0.3, 0.35);
         }
       } else accumulator = 0;
       const rect = el.getBoundingClientRect(),
@@ -372,6 +386,7 @@ export default function Parkour() {
       el.removeEventListener("pointerup", pointerUp);
       el.removeEventListener("pointercancel", pointerUp);
       void audio.current?.close();
+      audio.current = null;
     };
   }, []);
   const touch = (key: keyof Input, value: boolean) => {
