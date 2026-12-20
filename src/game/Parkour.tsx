@@ -91,7 +91,7 @@ function ParkourGame() {
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
   const [selected, setSelected] = useState(0);
-  const STAGES_PER_PAGE = 8;
+  const STAGES_PER_PAGE = 20;
   const [stagePage, setStagePage] = useState(0);
   const stagePageCount = Math.max(1, Math.ceil(levels.length / STAGES_PER_PAGE));
   const visibleStages = levels.slice(stagePage * STAGES_PER_PAGE, (stagePage + 1) * STAGES_PER_PAGE);
@@ -905,51 +905,21 @@ function ParkourGame() {
             </div>
             <span className="stage-count">{Object.keys(completed).length} / {levels.length} COMPLETED</span>
           </div>
-          <div className="stage-grid">
+          <div className="stage-grid stage-number-grid">
             {visibleStages.map((l, pageIndex) => {
               const i = stagePage * STAGES_PER_PAGE + pageIndex;
               return (
-              <button
-                className={`stage-card ${selected === i ? "selected" : ""}`}
-                key={l.name}
-                onClick={() => select(i)}
-                aria-pressed={selected === i}
-              >
-                <div className={`stage-art art-${i}`} aria-hidden="true">
-                  <span className="art-moon" />
-                  {[0, 1, 2, 3, 4, 5, 6, 7].map((n) => (
-                    <span
-                      key={n}
-                      className="art-building"
-                      style={{
-                        left: `${n * 14 - 4}%`,
-                        width: `${12 + (n % 3) * 3}%`,
-                        height: `${25 + ((n * 23 + i * 17) % 55)}%`,
-                      }}
-                    />
-                  ))}
-                  <span className="art-line" />
-                  <span className="art-player" />
-                  <span className="stage-number">0{i + 1}</span>
-                  <span className={`difficulty difficulty-${i}`}>{l.difficulty}</span>
-                </div>
-                <div className="stage-card-text">
-                  <div>
-                    <h3>{l.name}</h3>
-                    <p>{l.subtitle}</p>
-                  </div>
-                  <span className="stage-arrow">
-                    {completed[i] !== undefined ? (
-                      <Check size={18} />
-                    ) : selected === i ? (
-                      <ArrowUpRight size={19} />
-                    ) : (
-                      <ArrowRight size={19} />
-                    )}
-                  </span>
-                </div>
-                {selected === i && <span className="selected-label">SELECTED</span>}
-              </button>
+                <button
+                  className={`stage-number-card ${selected === i ? "selected" : ""} ${completed[i] !== undefined ? "completed" : ""}`}
+                  key={l.name}
+                  onClick={() => select(i)}
+                  aria-pressed={selected === i}
+                  aria-label={`ステージ ${i + 1} ${l.name}`}
+                  title={l.name}
+                >
+                  <span>{i + 1}</span>
+                  {completed[i] !== undefined && <Check size={14} aria-label="クリア済み" />}
+                </button>
               );
             })}
           </div>
