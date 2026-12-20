@@ -1,3 +1,4 @@
+import { PLATFORM_TIMER, SPIKE_H } from "./engine";
 import type { GameState, Level } from "./engine";
 const ink = "#101c26",
   teal = "#63e6cf",
@@ -73,6 +74,20 @@ export function renderGame(
   ctx.translate(-camera, 0);
   const kickGold = "#ffd16b";
   (level.walls ?? []).forEach((wall) => {
+    if (wall.spikes) {
+      const body = ctx.createLinearGradient(wall.x, 0, wall.x + wall.w, 0);
+      body.addColorStop(0, "#4a1a24"); body.addColorStop(0.5, "#240f16"); body.addColorStop(1, "#4a1a24");
+      ctx.fillStyle = body; ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.shadowColor = coral; ctx.shadowBlur = 14; ctx.fillStyle = coral;
+      ctx.fillRect(wall.x, wall.y, wall.w, 3); ctx.fillRect(wall.x, wall.y + wall.h - 3, wall.w, 3);
+      ctx.beginPath();
+      for (let y = wall.y + 7; y + 10 <= wall.y + wall.h - 6; y += 14) {
+        ctx.moveTo(wall.x + 1, y); ctx.lineTo(wall.x + 10, y + 5); ctx.lineTo(wall.x + 1, y + 10);
+        ctx.moveTo(wall.x + wall.w - 1, y); ctx.lineTo(wall.x + wall.w - 10, y + 5); ctx.lineTo(wall.x + wall.w - 1, y + 10);
+      }
+      ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = coral; ctx.font = "bold 9px monospace";
+      ctx.fillText("SPIKE", wall.x - 11, wall.y - 7); return;
+    }
     const touching =
       s.wallSide !== 0 &&
       s.y + 32 > wall.y &&
@@ -114,13 +129,24 @@ export function renderGame(
     ctx.fillText("WALL KICK", wall.x - 8, wall.y - 7);
   });
   level.platforms.forEach((p, i) => {
+    const timer = p.timer ? s.timers[i] : undefined;
+    if (p.timer && timer?.phase === "gone") {
+      const left = Math.max(0, timer.remaining); const color = left <= 1 ? coral : "#8fd8ff";
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.globalAlpha = 0.45 + 0.2 * Math.sin(s.time * 7);
+      ctx.setLineDash([7, 7]); ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, 16); ctx.setLineDash([]);
+      ctx.fillStyle = color; ctx.globalAlpha = 0.5;
+      for (let x = p.x + 10; x < p.x + p.w - 6; x += 18) ctx.fillRect(x, p.y + 8, 3, 3);
+      ctx.globalAlpha = 1; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
+      ctx.fillText(left.toFixed(1), p.x + p.w / 2, p.y + 36); ctx.textAlign = "start"; ctx.restore(); return;
+    }
+    const spike = p.spikes === true; const edge = spike ? coral : teal;
     ctx.fillStyle = "#0d1b25";
     ctx.fillRect(p.x, p.y, p.w, 560 - p.y);
     ctx.fillStyle = "#203e48";
     ctx.fillRect(p.x, p.y + 8, p.w, 12);
-    ctx.shadowColor = teal;
+    ctx.shadowColor = edge;
     ctx.shadowBlur = 12;
-    ctx.fillStyle = teal;
+    ctx.fillStyle = edge;
     ctx.fillRect(p.x, p.y, p.w, 3);
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#36505a";
@@ -128,6 +154,24 @@ export function renderGame(
     ctx.fillStyle = "#739498";
     ctx.font = "10px monospace";
     ctx.fillText(String(i + 1).padStart(2, "0"), p.x + 12, p.y + 25);
+    if (spike) {
+      ctx.fillStyle = "#5a1a22"; ctx.fillRect(p.x, p.y - 2, p.w, 3);
+      ctx.shadowColor = coral; ctx.shadowBlur = 8; ctx.fillStyle = coral; ctx.beginPath();
+      for (let x = p.x + 2; x + 10 <= p.x + p.w; x += 12) { ctx.moveTo(x, p.y); ctx.lineTo(x + 5, p.y - SPIKE_H); ctx.lineTo(x + 10, p.y); }
+      ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = "#ffd0c4"; ctx.beginPath();
+      for (let x = p.x + 2; x + 10 <= p.x + p.w; x += 12) { ctx.moveTo(x + 3.5, p.y - 2); ctx.lineTo(x + 5, p.y - SPIKE_H + 2); ctx.lineTo(x + 6.5, p.y - 2); }
+      ctx.fill();
+    }
+    if (p.timer) {
+      const remaining = timer ? Math.max(0, timer.remaining) : PLATFORM_TIMER;
+      const shown = Math.min(PLATFORM_TIMER, Math.ceil(remaining * 10 - 1e-6) / 10);
+      const counting = timer?.phase === "counting";
+      const color = shown <= 1 ? coral : shown <= 2.5 ? "#ffd16b" : "#8fd8ff";
+      ctx.globalAlpha = counting ? 1 : 0.75; ctx.fillStyle = "rgba(8, 16, 24, 0.72)";
+      ctx.fillRect(p.x + p.w / 2 - 20, p.y + 13, 40, 14); ctx.fillStyle = color;
+      ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(shown.toFixed(1), p.x + p.w / 2, p.y + 24);
+      ctx.textAlign = "start"; ctx.globalAlpha = 1;
+    }
     if (p.checkpoint) {
       const active = s.checkpoint >= i;
       ctx.strokeStyle = active ? teal : "#719798";
