@@ -174,6 +174,13 @@ export function renderGame(
   ctx.shadowBlur = s.wallKick > 0 ? 24 : 16;
   ctx.fillStyle = activePlayerColor;
   ctx.fillRect(s.x, s.y, 24, 26);
+  if (s.wallKick > 0) {
+    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = "#ffd16b";
+    ctx.fillRect(s.x - s.wallDir * 16, s.y + 2, 8, 28);
+    ctx.fillRect(s.x - s.wallDir * 26, s.y + 8, 5, 16);
+    ctx.globalAlpha = 1;
+  }
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";
   ctx.fillRect(s.x + 3, s.y + 3, 18, 6);
