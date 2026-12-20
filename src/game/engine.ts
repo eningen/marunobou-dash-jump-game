@@ -1,5 +1,21 @@
-export type Platform = { x: number; y: number; w: number; checkpoint?: boolean };
-export type Wall = { x: number; y: number; w: number; h: number };
+export type Platform = {
+  x: number;
+  y: number;
+  w: number;
+  checkpoint?: boolean;
+  /** タイマー足場: 触れると5秒後に3秒間消える（ステージ5以降でも再利用可能） */
+  timer?: boolean;
+  /** トゲ床: 上面のトゲに触れるとミス */
+  spikes?: boolean;
+};
+export type Wall = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** トゲ壁: 側面に触れるとミス（壁キック不可） */
+  spikes?: boolean;
+};
 export type Level = {
   name: string;
   subtitle: string;
@@ -64,90 +80,142 @@ export const levels: Level[] = [
     ],
   },
   {
-    name: "ウォールクライム", subtitle: "壁を蹴って、空へ。", difficulty: "EXPERT", length: 2930,
+    name: "ウォールクライム",
+    subtitle: "壁を蹴って、空へ。",
+    difficulty: "EXPERT",
+    length: 2930,
     walls: [
-      { x: 1000, y: 110, w: 24, h: 220 }, { x: 1116, y: 190, w: 24, h: 190 },
-      { x: 1700, y: 215, w: 24, h: 225 }, { x: 2560, y: 90, w: 24, h: 270 },
+      { x: 1000, y: 110, w: 24, h: 220 },
+      { x: 1116, y: 190, w: 24, h: 190 },
+      { x: 1700, y: 215, w: 24, h: 225 },
+      { x: 2560, y: 90, w: 24, h: 270 },
       { x: 2664, y: 170, w: 24, h: 270 },
     ],
     platforms: [
-      { x: 0, y: 430, w: 230 }, { x: 390, y: 365, w: 110 }, { x: 620, y: 295, w: 100 },
-      { x: 830, y: 380, w: 310, checkpoint: true }, { x: 1140, y: 190, w: 170 },
-      { x: 1440, y: 250, w: 100 }, { x: 1724, y: 440, w: 220 },
-      { x: 1960, y: 220, w: 190, checkpoint: true }, { x: 2380, y: 440, w: 308 },
+      { x: 0, y: 430, w: 230 },
+      { x: 390, y: 365, w: 110 },
+      { x: 620, y: 295, w: 100 },
+      { x: 830, y: 380, w: 310, checkpoint: true },
+      { x: 1140, y: 190, w: 170 },
+      { x: 1440, y: 250, w: 100 },
+      { x: 1724, y: 440, w: 220 },
+      { x: 1960, y: 220, w: 190, checkpoint: true },
+      { x: 2380, y: 440, w: 308 },
       { x: 2688, y: 180, w: 280 },
     ],
   },
- ];
+  // ---- ステージ5: 消える足場とトゲの罠 ----
+  {
+    name: "バニッシュ・スパイク",
+    subtitle: "消える足場、迫るトゲ。",
+    difficulty: "MASTER",
+    length: 4220,
+    walls: [
+      { x: 2206, y: 320, w: 24, h: 70, spikes: true },
+      { x: 3680, y: 285, w: 24, h: 70, spikes: true },
+    ],
+    platforms: [
+      { x: 0, y: 430, w: 240 },
+      { x: 300, y: 430, w: 110, spikes: true },
+      { x: 450, y: 415, w: 200 },
+      { x: 730, y: 365, w: 130 },
+      { x: 930, y: 395, w: 200, checkpoint: true },
+      { x: 1180, y: 385, w: 160, timer: true },
+      { x: 1400, y: 375, w: 160, timer: true },
+      { x: 1620, y: 360, w: 160, timer: true },
+      { x: 1840, y: 390, w: 510, checkpoint: true },
+      { x: 2370, y: 320, w: 280 },
+      { x: 2700, y: 300, w: 150, timer: true },
+      { x: 2920, y: 315, w: 320, timer: true },
+      { x: 3280, y: 375, w: 120, spikes: true },
+      { x: 3420, y: 355, w: 440, checkpoint: true },
+      { x: 3860, y: 285, w: 360 },
+    ],
+  },
+];
+export type TimerPhase = "idle" | "counting" | "gone";
+export type PlatformTimer = { phase: TimerPhase; remaining: number };
 export type GameState = {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  jumps: number;
-  grounded: boolean;
-  coyote: number;
-  dash: number;
-  cooldown: number;
-  flight: number;
-  facing: number;
-  time: number;
-  deaths: number;
-  checkpoint: number;
-  won: boolean;
+  x: number; y: number; vx: number; vy: number; jumps: number; grounded: boolean;
+  coyote: number; dash: number; cooldown: number; flight: number; facing: number;
+  time: number; deaths: number; checkpoint: number; won: boolean;
   trail: { x: number; y: number }[];
   wallKick: number; wallDir: number; wallSide: number; wallKicks: number;
+  /** タイマー足場の状態（足場インデックスごとに独立）。createGame / respawn で初期化。 */
+  timers: Record<number, PlatformTimer>;
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
+export const WALL_KICK_VX = 440;
+export const WALL_KICK_VY = -520;
+export const WALL_KICK_LOCK = 0.16;
+export const PLATFORM_TIMER = 5;
+export const PLATFORM_RESPAWN = 3;
+export const SPIKE_H = 14;
 export function createGame(): GameState {
   return {
-    x: 90,
-    y: 398,
-    vx: 0,
-    vy: 0,
-    jumps: 0,
-    grounded: true,
-    coyote: 0.1,
-    dash: 0,
-    cooldown: 0,
-    flight: 0,
-    facing: 1,
-    time: 0,
-    deaths: 0,
-    checkpoint: 0,
-    won: false,
-    trail: [], wallKick: 0, wallDir: 0, wallSide: 0, wallKicks: 0,
+    x: 90, y: 398, vx: 0, vy: 0, jumps: 0, grounded: true, coyote: 0.1,
+    dash: 0, cooldown: 0, flight: 0, facing: 1, time: 0, deaths: 0,
+    checkpoint: 0, won: false, trail: [], wallKick: 0, wallDir: 0,
+    wallSide: 0, wallKicks: 0, timers: {},
   };
 }
 export function respawn(s: GameState, level: Level) {
   const p = level.platforms[s.checkpoint] ?? level.platforms[0]!;
-  s.x = p.x + 50;
-  s.y = p.y - 32;
-  s.vx = 0;
-  s.vy = 0;
-  s.jumps = 0;
-  s.dash = 0;
-  s.cooldown = 0;
-  s.flight = 0;
-  s.grounded = true;
-  s.trail = [];
-  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0;
-  s.deaths++;
+  s.x = p.x + 50; s.y = p.y - 32; s.vx = 0; s.vy = 0; s.jumps = 0;
+  s.dash = 0; s.cooldown = 0; s.flight = 0; s.grounded = true; s.trail = [];
+  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.deaths++;
 }
-export const WALL_KICK_VX = 440, WALL_KICK_VY = -520, WALL_KICK_LOCK = 0.16;
+export function timerPhase(s: GameState, index: number): TimerPhase {
+  return s.timers[index]?.phase ?? "idle";
+}
+export function timerRemaining(s: GameState, index: number): number {
+  return s.timers[index]?.remaining ?? PLATFORM_TIMER;
+}
+function timerOf(s: GameState, index: number): PlatformTimer {
+  let t = s.timers[index];
+  if (!t) { t = { phase: "idle", remaining: PLATFORM_TIMER }; s.timers[index] = t; }
+  return t;
+}
+// 壁キック専用の壁（金色）。トゲ壁は壁キック対象外。
 function wallContact(s: GameState, walls: Wall[]) {
   for (const w of walls) {
+    if (w.spikes) continue;
     if (s.y + 32 <= w.y || s.y >= w.y + w.h) continue;
     if (Math.abs(s.x - (w.x + w.w)) <= 1.5) return -1;
     if (Math.abs(s.x + 24 - w.x) <= 1.5) return 1;
   }
   return 0;
 }
+function touchesSpikes(s: GameState, level: Level) {
+  for (const p of level.platforms) {
+    if (!p.spikes) continue;
+    if (s.x + 24 > p.x && s.x < p.x + p.w && s.y + 32 > p.y - SPIKE_H && s.y < p.y) return true;
+  }
+  for (const w of level.walls ?? []) {
+    if (!w.spikes) continue;
+    if (s.x + 24 > w.x - 0.5 && s.x < w.x + w.w + 0.5 &&
+      s.y + 32 > w.y + 0.5 && s.y < w.y + w.h - 0.5) return true;
+  }
+  return false;
+}
 export function step(s: GameState, input: Input, level: Level, dt: number) {
   if (s.won) return;
-  s.time += dt; const walls = level.walls ?? [];
+  s.time += dt;
+  const walls = level.walls ?? [];
   s.cooldown = Math.max(0, s.cooldown - dt);
   s.coyote = s.grounded ? 0.1 : Math.max(0, s.coyote - dt);
+  // Timer runs by game dt, independent of frame rate.
+  level.platforms.forEach((p, i) => {
+    if (!p.timer) return;
+    const t = timerOf(s, i);
+    if (t.phase === "idle") return;
+    t.remaining -= dt;
+    if (t.phase === "counting" && t.remaining <= 1e-9) {
+      t.phase = "gone"; t.remaining = PLATFORM_RESPAWN;
+    } else if (t.phase === "gone" && t.remaining <= 1e-9) {
+      t.phase = "idle"; t.remaining = PLATFORM_TIMER;
+    }
+  });
   const contact = wallContact(s, walls);
   if (input.jump) {
     if (contact && !s.grounded) {
@@ -162,8 +230,9 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   if (input.dash && s.cooldown === 0) { s.dash = 0.16; s.cooldown = 0.85; s.wallKick = 0; }
   const direction = Number(input.right) - Number(input.left);
   if (direction && s.wallKick === 0) s.facing = direction;
-  if (s.wallKick > 0) { s.wallKick = Math.max(0, s.wallKick - dt); s.vx = s.wallDir * WALL_KICK_VX; s.dash = 0; }
-  else s.vx = s.dash > 0 ? s.facing * 780 : direction * 265;
+  if (s.wallKick > 0) {
+    s.wallKick = Math.max(0, s.wallKick - dt); s.vx = s.wallDir * WALL_KICK_VX; s.dash = 0;
+  } else s.vx = s.dash > 0 ? s.facing * 780 : direction * 265;
   if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
   else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
   else s.vy = Math.min(s.vy + 1350 * dt, 850);
@@ -181,21 +250,31 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
     if (s.x + 24 <= w.x || s.x >= w.x + w.w) continue;
     if (s.vy >= 0 && oldBottom <= w.y + 1 && s.y + 32 >= w.y) {
       s.y = w.y - 32; s.vy = 0; s.grounded = true; s.jumps = 0; s.wallKick = 0;
-    } else if (s.vy < 0 && oldTop >= w.y + w.h - 1 && s.y <= w.y + w.h) { s.y = w.y + w.h; s.vy = 0; }
+    } else if (s.vy < 0 && oldTop >= w.y + w.h - 1 && s.y <= w.y + w.h) {
+      s.y = w.y + w.h; s.vy = 0;
+    }
   }
   level.platforms.forEach((p, i) => {
+    if (p.timer && timerPhase(s, i) === "gone") return;
     if (s.vy >= 0 && oldBottom <= p.y + 1 && s.y + 32 >= p.y && s.x + 24 > p.x && s.x < p.x + p.w) {
       s.y = p.y - 32; s.vy = 0; s.grounded = true; s.jumps = 0; s.wallKick = 0;
       if (p.checkpoint) s.checkpoint = i;
     }
   });
-  if (s.y > 660) respawn(s, level);
+  level.platforms.forEach((p, i) => {
+    if (!p.timer) return;
+    const t = timerOf(s, i);
+    if (t.phase !== "idle") return;
+    if (s.grounded && Math.abs(s.y + 32 - p.y) < 0.5 && s.x + 24 > p.x && s.x < p.x + p.w) {
+      t.phase = "counting"; t.remaining = PLATFORM_TIMER;
+    }
+  });
+  if (touchesSpikes(s, level) || s.y > 660) respawn(s, level);
   if (s.x > level.length - 40 && s.grounded) s.won = true;
-  s.wallSide = wallContact(s, walls); s.trail.unshift({ x: s.x, y: s.y });
+  s.wallSide = wallContact(s, walls);
+  s.trail.unshift({ x: s.x, y: s.y });
   if (s.trail.length > 12) s.trail.pop();
 }
 export function formatTime(time: number) {
-  return `${Math.floor(time / 60)
-    .toString()
-    .padStart(2, "0")}:${(time % 60).toFixed(2).padStart(5, "0")}`;
+  return `${Math.floor(time / 60).toString().padStart(2, "0")}:${(time % 60).toFixed(2).padStart(5, "0")}`;
 }
