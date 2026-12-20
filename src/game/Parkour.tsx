@@ -47,7 +47,7 @@ function ParkourGame() {
   const saveNormal = useServerFn(saveRecord);
   const consume = useServerFn(useWing);
   const reportMission = useServerFn(reportActivity);
-  const missionActivityMutation = useMutation({ mutationFn: reportMission, onError: () => setItemMessage("ミッション進捗を保存できませんでした。ログイン状態を確認してください。") });
+  const missionActivityMutation = useMutation({ mutationFn: reportMission, onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["player_missions", userRef.current?.id] }); }, onError: () => setItemMessage("ミッション進捗を保存できませんでした。ログイン状態を確認してください。") });
   const wingBusy = useRef(false);
   const wingRequest = useRef<string | null>(null);
   const jumpsCountRef = useRef(0);
