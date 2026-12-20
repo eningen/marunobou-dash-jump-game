@@ -45,9 +45,13 @@ function ParkourGame() {
   const wingCountRef = useRef(wingCount); wingCountRef.current = wingCount;
   const queryClient = useQueryClient();
   const saveNormal = useServerFn(saveRecord);
-  const consume = useServerFn(useWing);\n  const reportMission = useServerFn(reportActivity);\n  const missionActivityMutation = useMutation({ mutationFn: reportMission, onError: () => setItemMessage("ミッション進捗を保存できませんでした。ログイン状態を確認してください。") });
+  const consume = useServerFn(useWing);
+  const reportMission = useServerFn(reportActivity);
+  const missionActivityMutation = useMutation({ mutationFn: reportMission, onError: () => setItemMessage("ミッション進捗を保存できませんでした。ログイン状態を確認してください。") });
   const wingBusy = useRef(false);
-  const wingRequest = useRef<string | null>(null);\n  const jumpsCountRef = useRef(0);\n  const dashesCountRef = useRef(0);
+  const wingRequest = useRef<string | null>(null);
+  const jumpsCountRef = useRef(0);
+  const dashesCountRef = useRef(0);
   const [itemMessage, setItemMessage] = useState("");
   const wingMutation = useMutation({ mutationFn: consume });
   const recordMutation = useMutation({ mutationFn: saveNormal,
@@ -452,7 +456,9 @@ function ParkourGame() {
   const isXmas = isSantaEventActive();
   const touch = (key: keyof Input, value: boolean) => {
     if (value || key === "left" || key === "right") input.current[key] = value;
-    if (value && key === "jump") jumpsCountRef.current += 1;\n    if (value && key === "dash") dashesCountRef.current += 1;\n    if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
+    if (value && key === "jump") jumpsCountRef.current += 1;
+    if (value && key === "dash") dashesCountRef.current += 1;
+    if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
   };
   return (
     <div className={`app-shell ${isXmas ? "xmas-theme" : ""}`}>
