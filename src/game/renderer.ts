@@ -71,15 +71,47 @@ export function renderGame(
   ctx.scale(zoom, zoom);
   ctx.translate(-anchor.x, -anchor.y);
   ctx.translate(-camera, 0);
-  (level.walls ?? []).forEach((w) => {
-    ctx.fillStyle = "#493b20";
-    ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 14;
-    ctx.fillStyle = "#ffd166"; ctx.fillRect(w.x, w.y, w.w, 3);
-    ctx.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+  const kickGold = "#ffd16b";
+  (level.walls ?? []).forEach((wall) => {
+    const touching =
+      s.wallSide !== 0 &&
+      s.y + 32 > wall.y &&
+      s.y < wall.y + wall.h &&
+      ((s.wallSide < 0 && Math.abs(s.x - (wall.x + wall.w)) <= 1.5) ||
+        (s.wallSide > 0 && Math.abs(s.x + 24 - wall.x) <= 1.5));
+    const body = ctx.createLinearGradient(wall.x, 0, wall.x + wall.w, 0);
+    body.addColorStop(0, "#2a2f55");
+    body.addColorStop(0.5, "#141a30");
+    body.addColorStop(1, "#2a2f55");
+    ctx.fillStyle = body;
+    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+    ctx.shadowColor = kickGold;
+    ctx.shadowBlur = touching ? 24 : 10;
+    ctx.fillStyle = kickGold;
+    ctx.fillRect(wall.x, wall.y, 3, wall.h);
+    ctx.fillRect(wall.x + wall.w - 3, wall.y, 3, wall.h);
+    ctx.fillRect(wall.x, wall.y, wall.w, 3);
+    ctx.fillRect(wall.x, wall.y + wall.h - 3, wall.w, 3);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = "#b98c39";
-    for (let yy = w.y + 12; yy < w.y + w.h - 8; yy += 22) ctx.fillRect(w.x + 7, yy, 10, 4);
+    ctx.strokeStyle = kickGold;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = touching ? 0.95 : 0.5;
+    const scroll = (s.time * 46) % 34;
+    for (let y = wall.y + 22 - scroll; y < wall.y + wall.h - 12; y += 34) {
+      if (y < wall.y + 8) continue;
+      ctx.beginPath();
+      ctx.moveTo(wall.x + 8, y);
+      ctx.lineTo(wall.x + 16, y + 7);
+      ctx.lineTo(wall.x + 8, y + 14);
+      ctx.moveTo(wall.x + wall.w - 8, y);
+      ctx.lineTo(wall.x + wall.w - 16, y + 7);
+      ctx.lineTo(wall.x + wall.w - 8, y + 14);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = kickGold;
+    ctx.font = "bold 9px monospace";
+    ctx.fillText("WALL KICK", wall.x - 8, wall.y - 7);
   });
   level.platforms.forEach((p, i) => {
     ctx.fillStyle = "#0d1b25";
