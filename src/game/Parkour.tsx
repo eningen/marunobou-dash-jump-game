@@ -463,8 +463,6 @@ function ParkourGame() {
     if (value || key === "left" || key === "right") input.current[key] = value;
     if (value && key === "jump") jumpsCountRef.current += 1;
     if (value && key === "dash") dashesCountRef.current += 1;
-    if (value && key === "jump") jumpsCountRef.current += 1;
-    if (value && key === "dash") dashesCountRef.current += 1;
     if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
   };
   return (
