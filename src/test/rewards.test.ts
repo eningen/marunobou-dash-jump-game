@@ -10,9 +10,19 @@ describe("login rewards", () => {
   });
 });
 describe("gacha rules", () => {
-  it("uses the agreed rarity probabilities and exact boundaries", () => {
-    expect(prizes.map(p => p.chance)).toEqual([55,30,12,3]);
-    for (const [roll,id] of [[0,"mint"],[.54999,"mint"],[.55,"sky"],[.84999,"sky"],[.85,"wing"],[.96999,"wing"],[.97,"aurora"],[.99999,"aurora"]] as const) expect(prizeForRoll(roll).id).toBe(id);
+  const afterEvent = Date.parse("2027-01-01T00:00:00+09:00");
+  it("uses the standard rates after the event and restores sky to 30%", () => {
+    expect(prizes.map(p => p.chance)).toEqual([55,29.5,12,3,0.5]);
+    expect(isSantaEventActive(afterEvent - 1)).toBe(true);
+    expect(isSantaEventActive(afterEvent)).toBe(false);
+    expect(prizeChance("sky", afterEvent)).toBe(30);
+    expect(prizeChance("santa", afterEvent)).toBe(0);
+    for (const [roll,id] of [[0,"mint"],[.54999,"mint"],[.55,"sky"],[.84999,"sky"],[.85,"wing"],[.96999,"wing"],[.97,"aurora"],[.99999,"aurora"]] as const) expect(prizeForRoll(roll, afterEvent).id).toBe(id);
+  });
+  it("includes Santa at the 0.5% tail only during the JST event", () => {
+    const beforeEnd = Date.parse("2026-12-31T23:59:59+09:00");
+    expect(prizeForRoll(.995, beforeEnd).id).toBe("santa");
+    expect(prizeForRoll(.995, afterEvent).id).toBe("aurora");
   });
   it("only permits owned wings in ordinary active play", () => {
     expect(canUseWing(true,false,1,0)).toBe(true);
