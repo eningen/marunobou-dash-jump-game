@@ -237,13 +237,16 @@ a {
   color: var(--coral);
 }
 .site-header nav {
-  height: 100%;
+  height: auto;
   display: flex;
-  gap: 32px;
+  flex-wrap: wrap;
+  gap: 10px 20px;
   align-items: center;
+  justify-content: flex-end;
   font-size: 13px;
   margin-left: auto;
   min-width: 0;
+  max-width: 760px;
 }
 .site-header nav button {
   min-height: 44px;
@@ -1231,15 +1234,27 @@ footer button {
   .site-header nav {
     grid-row: 1;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) 44px;
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 10px;
     width: 100%;
-    height: 56px;
+    height: auto;
     margin-left: 0;
+    padding: 8px 0 12px;
     font-size: 12px;
   }
   .site-header nav button {
-    padding: 0;
+    padding: 0 6px;
+    min-width: 0;
+    width: 100%;
+  }
+  .site-header nav .nav-sound {
+    width: 100%;
+    height: 44px;
+  }
+  .site-header nav .xmas-gacha-badge {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: fit-content;
   }
   .header-end {
     font-size: 0;
