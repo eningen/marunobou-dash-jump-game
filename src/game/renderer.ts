@@ -169,9 +169,10 @@ export function renderGame(
     ctx.beginPath(); ctx.moveTo(s.x, s.y + 16); ctx.lineTo(s.x - 23, s.y - 4); ctx.lineTo(s.x - 14, s.y + 28); ctx.fill();
     ctx.beginPath(); ctx.moveTo(s.x + 24, s.y + 16); ctx.lineTo(s.x + 47, s.y - 4); ctx.lineTo(s.x + 38, s.y + 28); ctx.fill();
   }
-  ctx.shadowColor = playerColor;
-  ctx.shadowBlur = 16;
-  ctx.fillStyle = playerColor;
+  const activePlayerColor = s.wallKick > 0 ? "#ffd16b" : s.dash > 0 ? teal : playerColor;
+  ctx.shadowColor = activePlayerColor;
+  ctx.shadowBlur = s.wallKick > 0 ? 24 : 16;
+  ctx.fillStyle = activePlayerColor;
   ctx.fillRect(s.x, s.y, 24, 26);
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";
