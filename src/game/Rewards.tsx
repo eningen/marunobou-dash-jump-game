@@ -39,7 +39,8 @@ export default function Rewards() {
       <div className={`gacha-machine ${gacha.isPending ? "gacha-spinning" : ""}`}>
         <span className="gacha-label">NIGHT CAPSULE</span><div className="capsule-orb" aria-hidden="true"><Sparkles size={42} /></div>
         <button className="primary-button" disabled={gacha.isPending || Boolean(result) || (wallet?.coins ?? 0) < 1} onClick={spin}>{gacha.isPending ? "抽選中…" : "タップでガチャ · 1コイン"}</button>
-        {(wallet?.coins ?? 0) < 1 && <p>コインがありません。次のログインボーナスをお楽しみに。</p>}\n        {isSantaEventActive() && <p className="santa-event-note">🎄 期間限定UR「ホーリーサンタ」開催中！12月31日 23:59（日本時間）まで · 排出率0.5%</p>}
+        {(wallet?.coins ?? 0) < 1 && <p>コインがありません。次のログインボーナスをお楽しみに。</p>}
+        {isSantaEventActive() && <p className="santa-event-note">🎄 期間限定UR「ホーリーサンタ」開催中！12月31日 23:59（日本時間）まで · 排出率0.5%</p>}
       </div>
       {gacha.isError && <div role="alert"><p>通信を確認してもう一度タップしてください。同じ抽選を再確認するため、二重にコインは減りません。</p><button disabled={gacha.isPending} onClick={spin}>同じ抽選を再確認</button></div>}
       {result && <div className={`gacha-result rarity-${result.rarity} ${revealed ? "revealed" : "sealed"}`} key={result.id}>
