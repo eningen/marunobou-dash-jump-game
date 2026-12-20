@@ -671,7 +671,7 @@ function ParkourGame() {
                           : "プレイする"}
                       <ArrowRight size={18} />
                     </button>
-                    {status === "won" && selected < 2 && (
+                    {status === "won" && selected < levels.length - 1 && (
                       <button className="next-button" onClick={() => select(selected + 1)}>
                         次のステージへ <ArrowRight size={15} />
                       </button>
@@ -876,7 +876,7 @@ function ParkourGame() {
           </div>
           <div className="key-group">
             <kbd className="wide-key">SPACE</kbd>
-            <span>二段ジャンプ</span>
+            <span>二段ジャンプ / 壁キック</span>
           </div>
           <div className="key-group">
             <kbd className="wide-key">SHIFT</kbd>
@@ -896,7 +896,7 @@ function ParkourGame() {
             <div>
               <span className="eyebrow">CHOOSE YOUR NEXT LEAP</span>
               <h2>
-                ステージを選ぶ<span> / {String(levels.length).padStart(2, '0')}</span>
+                ステージを選ぶ<span> / {String(levels.length).padStart(2, "0")}</span>
               </h2>
             </div>
             <span className="stage-count">{Object.keys(completed).length} / {levels.length} COMPLETED</span>
