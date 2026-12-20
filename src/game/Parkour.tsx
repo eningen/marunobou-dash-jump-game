@@ -187,6 +187,7 @@ function ParkourGame() {
       game.current = createGame();
     }
     changeStatus("playing");
+    reportMissionActivity(undefined, undefined, true);
     canvas.current?.focus();
     tone(660);
   }
@@ -249,7 +250,7 @@ function ParkourGame() {
     }
   }
   function pause() {
-    if (statusRef.current === "playing") changeStatus("paused");
+    if (statusRef.current === "playing") { reportMissionActivity(); changeStatus("paused"); }
     else if (statusRef.current === "paused") start();
   }
   useEffect(() => {
@@ -283,6 +284,7 @@ function ParkourGame() {
           accumulator -= 1 / 120;
           if (s.deaths > deaths) tone(180);
           else if (s.checkpoint !== checkpoint) {
+            reportMissionActivity();
             tone(660);
             tone(990, 0.12);
           } else if (!grounded && s.grounded) tone(240, 0, 0.08);
@@ -290,6 +292,7 @@ function ParkourGame() {
         }
         if (s.won) {
           const recorded = attempt.current;
+          reportMissionActivity(levelRef.current, recorded && levelRef.current === 0 ? Math.round(s.time * 1000) : undefined, true);
           attempt.current = null;
           if (recorded) {
             setRankingMessage("ゴール！ 記録を検証・保存しています…");
@@ -368,10 +371,12 @@ function ParkourGame() {
       if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = true;
       if (!e.repeat && (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW")) {
         input.current.jump = true;
+        jumpsCountRef.current += 1;
         tone(520);
       }
       if (!e.repeat && (e.code === "ShiftLeft" || e.code === "ShiftRight")) {
         input.current.dash = true;
+        dashesCountRef.current += 1;
         tone(320);
       }
       if (e.code === "KeyR" && !e.repeat) retry();
@@ -382,7 +387,7 @@ function ParkourGame() {
       if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = false;
     };
     const blur = () => {
-      if (statusRef.current === "playing") changeStatus("paused");
+      if (statusRef.current === "playing") { reportMissionActivity(); changeStatus("paused"); }
     };
     const visibility = () => {
       if (document.hidden) blur();
@@ -456,6 +461,8 @@ function ParkourGame() {
   const isXmas = isSantaEventActive();
   const touch = (key: keyof Input, value: boolean) => {
     if (value || key === "left" || key === "right") input.current[key] = value;
+    if (value && key === "jump") jumpsCountRef.current += 1;
+    if (value && key === "dash") dashesCountRef.current += 1;
     if (value && key === "jump") jumpsCountRef.current += 1;
     if (value && key === "dash") dashesCountRef.current += 1;
     if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
