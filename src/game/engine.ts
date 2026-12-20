@@ -120,7 +120,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   s.time += dt;
   s.cooldown = Math.max(0, s.cooldown - dt);
   s.coyote = s.grounded ? 0.1 : Math.max(0, s.coyote - dt);
-  const wallContact = (level.walls ?? []).find((wall) =>
+  let wallJumpDirection = 0;\n  const wallContact = (level.walls ?? []).find((wall) =>
     s.y + 32 > wall.y && s.y < wall.y + wall.h &&
     (Math.abs(s.x + 24 - wall.x) < 3 || Math.abs(s.x - wall.x) < 3)
   );
@@ -145,7 +145,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   }
   const direction = Number(input.right) - Number(input.left);
   if (direction) s.facing = direction;
-  s.vx = s.dash > 0 ? s.facing * 780 : direction * 265;
+  s.vx = wallJumpDirection ? wallJumpDirection * 365 : s.dash > 0 ? s.facing * 780 : direction * 265;
   if (s.flight > 0) {
     s.flight = s.flight - dt < 1e-9 ? 0 : s.flight - dt;
     s.dash = 0;
