@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, levels, step, respawn, formatTime } from "../game/engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, PLATFORM_TIMER } from "../game/engine";
 import type { GameState, Level } from "../game/engine";
 const idle = { left: false, right: false, jump: false, dash: false };
 describe("parkour physics", () => {
@@ -105,6 +105,124 @@ describe("parkour physics", () => {
     expect(stage4.walls?.length).toBeGreaterThanOrEqual(4);
     expect(stage4.platforms.filter((p) => p.checkpoint)).toHaveLength(2);
   });
+  it("stage 5 adds timer platforms, spike floors, spike walls and checkpoints", () => {
+    const stage5 = levels[4]!;
+    expect(stage5.platforms.filter((p) => p.timer).length).toBeGreaterThanOrEqual(3);
+    expect(stage5.platforms.filter((p) => p.spikes).length).toBeGreaterThanOrEqual(2);
+    expect(stage5.walls?.filter((w) => w.spikes).length).toBeGreaterThanOrEqual(2);
+    expect(stage5.platforms.filter((p) => p.checkpoint).length).toBeGreaterThanOrEqual(2);
+  });
+  it("timer platforms count down in game time, vanish for 3 seconds and revive", () => {
+    const level: Level = {
+      name: "timer-test",
+      subtitle: "",
+      difficulty: "TEST",
+      length: 1200,
+      platforms: [
+        { x: 0, y: 500, w: 400 },
+        { x: 200, y: 380, w: 120, timer: true },
+        { x: 360, y: 380, w: 120, timer: true },
+      ],
+    };
+    const s = createGame();
+    s.x = 210;
+    s.y = 348;
+    s.grounded = true;
+    s.vy = 0;
+    step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(timerRemaining(s, 1)).toBeCloseTo(PLATFORM_TIMER, 5);
+    for (let i = 0; i < 590; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(s.grounded).toBe(true);
+    // 5秒で消えて、乗っていたプレイヤーは落ちる
+    for (let i = 0; i < 20; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("gone");
+    expect(s.grounded).toBe(false);
+    // 別のタイマー足場は独立していて、まだ動いていない
+    expect(timerPhase(s, 2)).toBe("idle");
+    for (let i = 0; i < 80; i++) step(s, idle, level, 1 / 120);
+    expect(s.y).toBe(468); // 下の床（y=500）に着地
+    expect(s.grounded).toBe(true);
+    // 3秒後に復活し、タイマーも5.0秒へ戻る
+    for (let i = 0; i < 300; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("idle");
+    expect(timerRemaining(s, 1)).toBe(PLATFORM_TIMER);
+    // 復活後に触れると再びカウントダウン
+    s.x = 210;
+    s.y = 348;
+    s.vy = 0;
+    s.grounded = false;
+    step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(timerRemaining(s, 1)).toBeCloseTo(PLATFORM_TIMER, 5);
+  });
+  it("spike floors kill on contact and respawn at the checkpoint", () => {
+    const level: Level = {
+      name: "spike-floor-test",
+      subtitle: "",
+      difficulty: "TEST",
+      length: 1200,
+      platforms: [
+        { x: 0, y: 430, w: 200, checkpoint: true },
+        { x: 230, y: 430, w: 150, spikes: true },
+        { x: 430, y: 430, w: 200 },
+      ],
+    };
+    const s = createGame();
+    s.x = 260;
+    s.y = 380;
+    s.vy = 100;
+    s.grounded = false;
+    for (let i = 0; i < 30; i++) step(s, idle, level, 1 / 120);
+    expect(s.deaths).toBe(1);
+    expect(s.x).toBe(50);
+    expect(s.y).toBe(398);
+  });
+  it("spike walls kill on side contact, cannot be wall kicked and can be jumped over", () => {
+    const level: Level = {
+      name: "spike-wall-test",
+      subtitle: "",
+      difficulty: "TEST",
+      length: 1200,
+      platforms: [{ x: 300, y: 430, w: 330 }],
+      walls: [{ x: 500, y: 360, w: 24, h: 70, spikes: true }],
+    };
+    // 正面から接触するとミス → チェックポイント（platforms[0]）から再開
+    const a = createGame();
+    a.x = 440;
+    a.y = 398;
+    a.grounded = true;
+    let ticks = 0;
+    while (a.deaths === 0 && ticks < 120) {
+      step(a, { ...idle, right: true }, level, 1 / 120);
+      ticks++;
+    }
+    expect(a.deaths).toBe(1);
+    expect(a.x).toBe(350);
+    expect(a.y).toBe(398);
+    // トゲ壁は壁キックできない（通常の二段ジャンプになる）
+    const b = createGame();
+    b.x = 475;
+    b.y = 370;
+    b.grounded = false;
+    b.jumps = 1;
+    step(b, { ...idle, jump: true }, level, 1 / 120);
+    expect(b.wallKicks).toBe(0);
+    expect(b.jumps).toBe(2);
+    expect(b.deaths).toBe(0);
+    // ジャンプで上を越えられる
+    const c = createGame();
+    c.x = 390;
+    c.y = 398;
+    c.grounded = true;
+    for (let i = 0; i < 140; i++) step(c, { ...idle, right: i < 70, jump: i === 0 }, level, 1 / 120);
+    expect(c.deaths).toBe(0);
+    expect(c.wallKicks).toBe(0);
+    expect(c.x).toBeGreaterThan(524);
+    expect(c.grounded).toBe(true);
+  });
+
   it("wall kick walls work only in the air and bounce to the opposite side", () => {
     const walled: Level = {
       name: "wall-test",
