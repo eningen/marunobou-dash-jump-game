@@ -6,7 +6,7 @@ import { encodeInput, MAX_TICKS } from "./rta";
 import Ranking from "./Ranking";
 import Rewards from "./Rewards";
 import { PlayerProvider, usePlayer } from "./Player";
-import { canUseWing, registrationNotice } from "./rewards";
+import { canUseWing, registrationNotice, isSantaEventActive } from "./rewards";
 import { saveRecord, useWing } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import {
@@ -440,12 +440,14 @@ function ParkourGame() {
       audio.current = null;
     };
   }, []);
+  const isXmas = isSantaEventActive();
   const touch = (key: keyof Input, value: boolean) => {
     if (value || key === "left" || key === "right") input.current[key] = value;
     if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
   };
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isXmas ? "xmas-theme" : ""}`}>
+      {isXmas && <div className="xmas-snow-layer" aria-hidden="true" />}
       <header className="site-header">
         <a href="#" className="brand" aria-label="NIGHT HOP ホーム">
           <span className="brand-mark">
@@ -497,6 +499,18 @@ function ParkourGame() {
           >
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
           </button>
+          {isXmas && (
+            <button
+              className="xmas-gacha-badge"
+              onClick={() => {
+                if (statusRef.current === "playing") changeStatus("paused");
+                setHelp("rewards");
+              }}
+              title="クリスマス限定ガチャを見る"
+            >
+              🎄 限定ガチャ
+            </button>
+          )}
         </nav>
       </header>
       <main>
