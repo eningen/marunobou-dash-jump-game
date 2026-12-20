@@ -6,13 +6,18 @@ import { drawGacha, equipSkin, getMissionsData, claimMission } from "@/lib/rewar
 import { useAccount } from "./Account";
 import { usePlayer } from "./Player";
 import { GoogleButton } from "./Ranking";
-import { prizes, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance } from "./rewards";\nimport { getMissionsList } from "./missions";
+import { prizes, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance } from "./rewards";
+import { getMissionsList } from "./missions";
 export default function Rewards() {
   const { user, ready } = useAccount();
   const { player } = usePlayer();
   const qc = useQueryClient();
   const draw = useServerFn(drawGacha);
-  const equip = useServerFn(equipSkin);\n  const missionsRead = useServerFn(getMissionsData);\n  const missionClaim = useServerFn(claimMission);\n  const missionsQuery = useQuery({ queryKey: ["player_missions", user?.id], queryFn: () => missionsRead(), enabled: Boolean(user) });\n  const missionClaimMut = useMutation({ mutationFn: missionClaim, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["player", user?.id] }); void qc.invalidateQueries({ queryKey: ["player_missions", user?.id] }); } });
+  const equip = useServerFn(equipSkin);
+  const missionsRead = useServerFn(getMissionsData);
+  const missionClaim = useServerFn(claimMission);
+  const missionsQuery = useQuery({ queryKey: ["player_missions", user?.id], queryFn: () => missionsRead(), enabled: Boolean(user) });
+  const missionClaimMut = useMutation({ mutationFn: missionClaim, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["player", user?.id] }); void qc.invalidateQueries({ queryKey: ["player_missions", user?.id] }); } });
   const request = useRef<string | null>(null);
   const [result, setResult] = useState<(typeof prizes)[number] | null>(null);
   const [revealed, setRevealed] = useState(false);
