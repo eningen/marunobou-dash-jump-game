@@ -2187,3 +2187,170 @@ footer button {
   .stage-number-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   .stage-number-card { border-radius: 6px; }
 }
+
+
+/* =========================================
+   Original Christmas BGM player
+   ========================================= */
+.bgm-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+}
+.bgm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.bgm-label > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.bgm-label small {
+  color: var(--soft-ink);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.bgm-label svg {
+  color: var(--coral);
+}
+.bgm-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--coral);
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bgm-toggle[aria-checked="false"] {
+  background: transparent;
+  color: var(--soft-ink);
+  border-color: var(--line);
+}
+.bgm-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: var(--soft-ink);
+  white-space: nowrap;
+}
+.bgm-slider input[type="range"] {
+  width: 110px;
+  height: 28px;
+  accent-color: var(--coral);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bgm-slider output {
+  min-width: 34px;
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .bgm-bar {
+    gap: 6px 10px;
+    padding: 10px 12px;
+  }
+  .bgm-label small {
+    display: none;
+  }
+  .bgm-slider {
+    flex: 1 1 100%;
+  }
+  .bgm-slider input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+  .bgm-slider > span {
+    min-width: 52px;
+  }
+}
+
+/* Christmas limited design (active only while .xmas-theme is on the shell) */
+.app-shell.xmas-theme .bgm-bar {
+  position: relative;
+  overflow: hidden;
+  border-color: #2d6a4f;
+  background:
+    radial-gradient(120px 60px at 12% -20%, rgba(250, 204, 21, 0.18), transparent 70%),
+    radial-gradient(160px 80px at 88% 120%, rgba(230, 57, 70, 0.22), transparent 70%),
+    linear-gradient(120deg, #12301f, #1b4332 52%, #12301f);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #f1faee;
+}
+.app-shell.xmas-theme .bgm-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 30%, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 34% 70%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 58% 24%, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 78% 64%, #fde68a, transparent),
+    radial-gradient(1.5px 1.5px at 92% 34%, #ffffff, transparent);
+}
+.app-shell.xmas-theme .bgm-bar > * {
+  position: relative;
+  z-index: 1;
+}
+.app-shell.xmas-theme .bgm-label svg {
+  color: #facc15;
+}
+.app-shell.xmas-theme .bgm-label small {
+  color: #b7e4c7;
+}
+.app-shell.xmas-theme .bgm-slider {
+  color: #c3d8ca;
+}
+.app-shell.xmas-theme .bgm-slider output {
+  color: #f1faee;
+}
+.app-shell.xmas-theme .bgm-slider input[type="range"] {
+  accent-color: #facc15;
+}
+.app-shell.xmas-theme .bgm-toggle {
+  border-color: #ffccd5;
+  background: linear-gradient(135deg, #e63946, #c1121f);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(230, 57, 70, 0.55);
+}
+.app-shell.xmas-theme .bgm-toggle[aria-checked="false"] {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: #52765e;
+  color: #c3d8ca;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bgm-toggle {
+    transition: none;
+  }
+}
