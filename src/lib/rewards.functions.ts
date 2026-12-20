@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { getMissionsList } from "@/game/missions";
 export const getPlayer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -92,11 +93,22 @@ export const reportActivity = createServerFn({ method: "POST" })
 
 export const claimMission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ missionId: z.string().min(1).max(100), rewardCoins: z.number().int().min(1).max(100) }))
+  .inputValidator(z.object({ missionId: z.string().min(1).max(100) }))
   .handler(async ({ context, data }) => {
+    const mission = getMissionsList().find((m) => m.id === data.missionId);
+    if (!mission) throw new Error("存在しないミッションです。");
+    const [claimed, stat] = await Promise.all([
+      context.supabase.from("player_missions").select("mission_id").eq("user_id", context.userId).eq("mission_id", mission.id).maybeSingle(),
+      context.supabase.from("player_mission_stats").select("val").eq("user_id", context.userId).eq("stat_key", mission.statKey).maybeSingle(),
+    ]);
+    if (claimed.error || stat.error) throw new Error("達成状況を確認できませんでした。");
+    if (claimed.data) throw new Error("このミッションの報酬は受取済みです。");
+    const value = stat.data?.val ?? 0;
+    const complete = mission.id === "rta_stage_0_15s" ? value > 0 && value <= mission.target : value >= mission.target;
+    if (!complete) throw new Error("ミッションを達成してから受け取ってください。");
     const { data: coins, error } = await context.supabase.rpc("claim_mission_reward", {
-      p_mission_id: data.missionId,
-      p_reward_coins: data.rewardCoins,
+      p_mission_id: mission.id,
+      p_reward_coins: mission.reward,
     });
     if (error) throw new Error("報酬を受け取れませんでした。");
     return { coins: z.number().int().parse(coins) };
