@@ -1002,6 +1002,9 @@ function ParkourGame() {
                     <kbd>SPACE</kbd> 空中でもう一度押すと二段ジャンプ
                   </li>
                   <li>
+                    <kbd>SPACE</kbd> 金色の壁に触れた瞬間に押すと壁キック（反対側へ飛ぶ）
+                  </li>
+                  <li>
                     <kbd>SHIFT</kbd> 向いている方向にダッシュ（再使用まで0.85秒）
                   </li>
                   <li>
