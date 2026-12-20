@@ -91,6 +91,10 @@ function ParkourGame() {
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
   const [selected, setSelected] = useState(0);
+  const STAGES_PER_PAGE = 8;
+  const [stagePage, setStagePage] = useState(0);
+  const stagePageCount = Math.max(1, Math.ceil(levels.length / STAGES_PER_PAGE));
+  const visibleStages = levels.slice(stagePage * STAGES_PER_PAGE, (stagePage + 1) * STAGES_PER_PAGE);
   const [touchMode, setTouchMode] = useState<"buttons" | "stick">("buttons");
   const [controlReset, setControlReset] = useState(0);
   const [stats, setStats] = useState({
@@ -902,7 +906,9 @@ function ParkourGame() {
             <span className="stage-count">{Object.keys(completed).length} / {levels.length} COMPLETED</span>
           </div>
           <div className="stage-grid">
-            {levels.map((l, i) => (
+            {visibleStages.map((l, pageIndex) => {
+              const i = stagePage * STAGES_PER_PAGE + pageIndex;
+              return (
               <button
                 className={`stage-card ${selected === i ? "selected" : ""}`}
                 key={l.name}
@@ -944,8 +950,20 @@ function ParkourGame() {
                 </div>
                 {selected === i && <span className="selected-label">SELECTED</span>}
               </button>
-            ))}
+              );
+            })}
           </div>
+          {stagePageCount > 1 && (
+            <nav className="stage-pagination" aria-label="ステージ一覧ページ">
+              <button type="button" onClick={() => setStagePage((p) => Math.max(0, p - 1))} disabled={stagePage === 0}>
+                <ChevronLeft size={17} /> 前へ
+              </button>
+              <span>{stagePage + 1} / {stagePageCount}<small>PAGE</small></span>
+              <button type="button" onClick={() => setStagePage((p) => Math.min(stagePageCount - 1, p + 1))} disabled={stagePage >= stagePageCount - 1}>
+                次へ <ChevronRight size={17} />
+              </button>
+            </nav>
+          )}
         </section>
         <section className="closing-note">
           <span className="little-star">✳</span>
