@@ -526,6 +526,7 @@ function ParkourGame() {
       el.removeEventListener("pointercancel", pointerUp);
       void audio.current?.close();
       audio.current = null;
+      sfxGain.current = null;
     };
   }, []);
   const isXmas = isSantaEventActive();
