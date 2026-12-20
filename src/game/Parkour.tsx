@@ -156,6 +156,12 @@ function ParkourGame() {
         : new AudioContext();
       audio.current = context;
       void context.resume().catch(() => {});
+      if (!sfxGain.current || sfxGain.current.context !== context) {
+        const master = context.createGain();
+        master.gain.value = sfxVolumeRef.current;
+        master.connect(context.destination);
+        sfxGain.current = master;
+      }
       const osc = context.createOscillator(),
         gain = context.createGain();
       const at = context.currentTime + delay;
