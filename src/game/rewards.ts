@@ -1,14 +1,24 @@
 export const registrationNotice = "新規登録するとログインボーナス・ガチャ・ランキングに挑戦できます。ゲームは登録不要です。";
+export const santaEventEndsAt = Date.parse("2026-12-31T15:00:00.000Z"); // 2027-01-01 00:00 JST
+export function isSantaEventActive(now = Date.now()) { return now < santaEventEndsAt; }
 export const prizes = [
   { id: "mint", name: "ミントランナー", rarity: "N", chance: 55, kind: "skin", color: "#63e6cf", description: "夜景に映えるミントの着せ替え。" },
-  { id: "sky", name: "スカイブルー", rarity: "R", chance: 30, kind: "skin", color: "#69baff", description: "青い光をまとって屋根を駆ける。" },
+  { id: "sky", name: "スカイブルー", rarity: "R", chance: 29.5, kind: "skin", color: "#69baff", description: "青い光をまとって屋根を駆ける。" },
   { id: "wing", name: "スカイウィング", rarity: "SR", chance: 12, kind: "helper", color: "#b391ff", description: "通常プレイで4秒間飛行。1回使うと1個消費。" },
   { id: "aurora", name: "オーロラランナー", rarity: "SSR", chance: 3, kind: "skin", color: "#ffd16b", description: "虹色のオーラをまとった特別な着せ替え。" },
+  { id: "santa", name: "ホーリーサンタ", rarity: "UR", chance: 0.5, kind: "skin", color: "#facc15", description: "12月31日までの限定UR！水色ボディにサンタ帽子と白・黄色の光るドット粒子。" },
 ] as const;
+export function prizeChance(id: (typeof prizes)[number]["id"], now = Date.now()) {
+  if (!isSantaEventActive(now)) return id === "sky" ? 30 : id === "santa" ? 0 : prizes.find(p => p.id === id)!.chance;
+  return prizes.find(p => p.id === id)!.chance;
+}
 export function loginReward(day: number) { return day > 0 && day % 10 === 0 ? 6 : 3; }
 export function japanDate(now: Date) { return new Date(now.getTime() + 9 * 3600000).toISOString().slice(0, 10); }
-export function prizeForRoll(roll: number) {
+export function prizeForRoll(roll: number, now = Date.now()) {
   if (roll < 0 || roll >= 1 || !Number.isFinite(roll)) throw new Error("Invalid roll");
+  if (isSantaEventActive(now)) {
+    return prizes[roll < .55 ? 0 : roll < .845 ? 1 : roll < .965 ? 2 : roll < .995 ? 3 : 4]!;
+  }
   return prizes[roll < .55 ? 0 : roll < .85 ? 1 : roll < .97 ? 2 : 3]!;
 }
 export function canUseWing(playing: boolean, ranked: boolean, quantity: number, flight: number) {

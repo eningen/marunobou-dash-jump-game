@@ -8,7 +8,7 @@ export const getPlayer = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     const [wallet, items, records] = await Promise.all([
       context.supabase.from("player_wallets").select("coins,login_days,last_bonus_date,equipped_skin").eq("user_id", context.userId).maybeSingle(),
-      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(4),
+      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(5),
       context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(3),
     ]);
     if (wallet.error || items.error || records.error) throw new Error("持ち物を読み込めませんでした。");
@@ -27,11 +27,11 @@ export const drawGacha = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const result = await context.supabase.rpc("draw_player_gacha", { p_request: data.requestId });
     if (result.error) throw new Error("ガチャを回せませんでした。残高を確認して再度お試しください。");
-    return z.enum(["mint", "sky", "wing", "aurora"]).parse(result.data);
+    return z.enum(["mint", "sky", "wing", "aurora", "santa"]).parse(result.data);
   });
 export const equipSkin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ skin: z.enum(["default", "mint", "sky", "aurora"]) }))
+  .inputValidator(z.object({ skin: z.enum(["default", "mint", "sky", "aurora", "santa"]) }))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("equip_player_skin", { p_skin: data.skin });
     if (error) throw new Error("着せ替えを保存できませんでした。");
