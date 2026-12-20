@@ -1732,3 +1732,85 @@ footer button {
 .santa-event-note { color:#facc15 !important; font-size:11px; line-height:1.8; }
 @keyframes ur-pulse { from { filter:drop-shadow(0 0 5px #f59e0b); transform:scale(1); } to { filter:drop-shadow(0 0 13px #ec4899); transform:scale(1.04); } }
 @media(prefers-reduced-motion:reduce) { .rarity-UR .rarity-badge { animation:none; } }
+
+
+/* =========================================
+   Christmas limited event UI (through Dec 31 JST)
+   ========================================= */
+.app-shell.xmas-theme {
+  background-color: #0d2818;
+  color: #f1faee;
+  transition: background-color 0.5s ease;
+  position: relative;
+  overflow-x: hidden;
+}
+.app-shell.xmas-theme .site-header {
+  border-bottom: 1px solid rgba(241, 250, 238, 0.15);
+}
+.app-shell.xmas-theme .brand { color: #f1faee; }
+.app-shell.xmas-theme .site-header nav button { color: #e2f0d9; }
+.app-shell.xmas-theme .site-header nav button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+.app-shell.xmas-theme .site-header nav .nav-active {
+  background: #1b4332;
+  color: #52b788;
+}
+.xmas-gacha-badge {
+  background: linear-gradient(135deg, #e63946, #c1121f) !important;
+  color: #ffffff !important;
+  font-weight: bold;
+  font-size: 13px;
+  padding: 6px 12px !important;
+  border-radius: 9999px;
+  border: 1px solid #ffccd5;
+  box-shadow: 0 0 10px rgba(230, 57, 70, 0.6);
+  cursor: pointer;
+  white-space: nowrap;
+  animation: xmas-badge-glow 2s infinite alternate;
+}
+.xmas-gacha-badge:hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 16px rgba(230, 57, 70, 0.9);
+}
+@keyframes xmas-badge-glow {
+  0% { box-shadow: 0 0 8px rgba(230, 57, 70, 0.5); }
+  100% { box-shadow: 0 0 16px rgba(255, 204, 213, 0.9), 0 0 24px rgba(230, 57, 70, 0.6); }
+}
+.xmas-snow-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.45;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 40px 70px, #facc15, rgba(0,0,0,0)),
+    radial-gradient(3px 3px at 90px 40px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 160px 120px, #fde047, rgba(0,0,0,0)),
+    radial-gradient(3px 3px at 230px 80px, #ffffff, rgba(0,0,0,0)),
+    radial-gradient(2px 2px at 290px 160px, #facc15, rgba(0,0,0,0));
+  background-size: 320px 240px;
+  animation: snow-drift 20s linear infinite;
+}
+@keyframes snow-drift {
+  0% { background-position: 0 0; }
+  100% { background-position: 40px 240px; }
+}
+.app-shell.xmas-theme > header,
+.app-shell.xmas-theme > main,
+.app-shell.xmas-theme > footer {
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 600px) {
+  .xmas-gacha-badge { font-size: 11px; padding: 4px 8px !important; }
+  .app-shell.xmas-theme .site-header nav { gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-gacha-badge, .xmas-snow-layer { animation: none; }
+}
