@@ -73,7 +73,7 @@ export default function Rewards() {
               </div>
               <div className="mission-action">
                 <span className="mission-reward">+{m.reward} コイン</span>
-                {isClaimed ? <span className="claimed-label"><CheckCircle size={16} /> 受取済</span> : <button disabled={!isComplete || missionClaimMut.isPending} onClick={() => missionClaimMut.mutate({ data: { missionId: m.id, rewardCoins: m.reward } })} className="mission-claim-btn">受け取る</button>}
+                {isClaimed ? <span className="claimed-label"><CheckCircle size={16} /> 受取済</span> : <button disabled={!isComplete || missionClaimMut.isPending} onClick={() => missionClaimMut.mutate({ data: { missionId: m.id } })} className="mission-claim-btn">受け取る</button>}
               </div>
             </article>;
           })}
