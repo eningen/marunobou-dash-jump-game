@@ -6,7 +6,7 @@ import { drawGacha, equipSkin } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import { usePlayer } from "./Player";
 import { GoogleButton } from "./Ranking";
-import { prizes, registrationNotice, loginReward, japanDate } from "./rewards";
+import { prizes, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance } from "./rewards";
 export default function Rewards() {
   const { user, ready } = useAccount();
   const { player } = usePlayer();
@@ -39,7 +39,7 @@ export default function Rewards() {
       <div className={`gacha-machine ${gacha.isPending ? "gacha-spinning" : ""}`}>
         <span className="gacha-label">NIGHT CAPSULE</span><div className="capsule-orb" aria-hidden="true"><Sparkles size={42} /></div>
         <button className="primary-button" disabled={gacha.isPending || Boolean(result) || (wallet?.coins ?? 0) < 1} onClick={spin}>{gacha.isPending ? "抽選中…" : "タップでガチャ · 1コイン"}</button>
-        {(wallet?.coins ?? 0) < 1 && <p>コインがありません。次のログインボーナスをお楽しみに。</p>}
+        {(wallet?.coins ?? 0) < 1 && <p>コインがありません。次のログインボーナスをお楽しみに。</p>}\n        {isSantaEventActive() && <p className="santa-event-note">🎄 期間限定UR「ホーリーサンタ」開催中！12月31日 23:59（日本時間）まで · 排出率0.5%</p>}
       </div>
       {gacha.isError && <div role="alert"><p>通信を確認してもう一度タップしてください。同じ抽選を再確認するため、二重にコインは減りません。</p><button disabled={gacha.isPending} onClick={spin}>同じ抽選を再確認</button></div>}
       {result && <div className={`gacha-result rarity-${result.rarity} ${revealed ? "revealed" : "sealed"}`} key={result.id}>
@@ -53,6 +53,6 @@ export default function Rewards() {
       })}</div>
       {wear.isError && <p role="alert">着せ替えを保存できませんでした。もう一度お試しください。</p>}
     </>}
-    <details className="gacha-odds"><summary>排出確率・アイテムのルール</summary><p>{prizes.map(p => `${p.rarity} ${p.name} ${p.chance}％`).join(" / ")}<br />着せ替えは何度でも使用できます。スカイウィングは1回につき1個消費、通常プレイ専用です。コイン・持ち物・記録はアカウントに保存されます。</p></details>
+    <details className="gacha-odds"><summary>排出確率・アイテムのルール</summary><p>{prizes.map(p => `${p.rarity} ${p.name} ${prizeChance(p.id)}％`).join(" / ")}<br />サンタURは2026年12月31日 23:59（日本時間）まで排出。終了後は排出されませんが、所持済みなら着せ替え可能です。着せ替えは何度でも使用できます。スカイウィングは1回につき1個消費、通常プレイ専用です。コイン・持ち物・記録はアカウントに保存されます。</p></details>
   </>;
 }
