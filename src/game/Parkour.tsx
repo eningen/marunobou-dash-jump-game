@@ -883,10 +883,10 @@ function ParkourGame() {
             <div>
               <span className="eyebrow">CHOOSE YOUR NEXT LEAP</span>
               <h2>
-                ステージを選ぶ<span> / 03</span>
+                ステージを選ぶ<span> / {String(levels.length).padStart(2, '0')}</span>
               </h2>
             </div>
-            <span className="stage-count">{Object.keys(completed).length} / 3 COMPLETED</span>
+            <span className="stage-count">{Object.keys(completed).length} / {levels.length} COMPLETED</span>
           </div>
           <div className="stage-grid">
             {levels.map((l, i) => (
