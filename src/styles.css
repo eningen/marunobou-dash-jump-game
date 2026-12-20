@@ -1720,3 +1720,15 @@ footer button {
 @keyframes prize-spin { from { transform:rotate(-180deg) scale(.3); } to { transform:rotate(0) scale(1); } }
 @media(max-width:600px) { .rewards-bar { align-items:stretch; }.rewards-bar button { width:100%; }.reward-summary > div { gap:6px; }.reward-summary strong { font-size:24px; }.helper-bar { flex-direction:column; align-items:stretch; }.inventory-grid { gap:8px; }.inventory-item { padding:12px 9px; } }
 @media(prefers-reduced-motion:reduce) { .gacha-spinning .capsule-orb, .gacha-result.revealed, .gacha-result.revealed > svg { animation:none; } }
+
+
+/* Limited Christmas UR skin */
+.rarity-UR { --rarity: #facc15; }
+.rarity-UR .rarity-badge { background: linear-gradient(135deg,#f59e0b,#ef4444,#ec4899,#8b5cf6); color:#fff; box-shadow:0 0 12px #f59e0b99; animation:ur-pulse 1.5s ease-in-out infinite alternate; }
+.gacha-result.rarity-UR.revealed { border:2px solid #facc15; background:radial-gradient(circle,#facc1526 0%,#0f172acc 100%); box-shadow:0 0 25px #facc1566; }
+.gacha-result.rarity-UR.revealed > svg { color:#facc15; animation:prize-spin 1s ease-out; }
+.skin-santa { background:#69baff; box-shadow:0 0 15px #facc1580,0 0 22px #ffffff50; }
+.skin-santa:before { content:""; position:absolute; top:-6px; left:3px; width:18px; height:5px; background:#ef4444; box-shadow:4px -5px 0 #ef4444,9px -9px 0 #ef4444,14px -12px 0 #ef4444,14px -16px 0 #fff; }
+.santa-event-note { color:#facc15 !important; font-size:11px; line-height:1.8; }
+@keyframes ur-pulse { from { filter:drop-shadow(0 0 5px #f59e0b); transform:scale(1); } to { filter:drop-shadow(0 0 13px #ec4899); transform:scale(1.04); } }
+@media(prefers-reduced-motion:reduce) { .rarity-UR .rarity-badge { animation:none; } }
