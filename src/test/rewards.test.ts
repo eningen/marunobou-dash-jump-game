@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loginReward, japanDate, prizes, prizeForRoll, canUseWing, isSantaEventActive, prizeChance } from "../game/rewards";
 import { createGame, levels, step } from "../game/engine";
+import { getMissionsList } from "../game/missions";
 describe("login rewards", () => {
   it("grants 3 coins on ordinary cumulative days", () => { for (const day of [1,2,9,11,19,51]) expect(loginReward(day)).toBe(3); });
   it("grants 6 coins on each multiple of ten", () => { for (const day of [10,20,30,40,50,100]) expect(loginReward(day)).toBe(6); });
@@ -38,5 +39,19 @@ describe("gacha rules", () => {
     expect(s.flight).toBeGreaterThan(0); expect(s.vy).toBe(-80);
     step(s,idle,levels[0]!,1/120); expect(s.flight).toBe(0);
     step(s,idle,levels[0]!,1/120); expect(s.vy).toBeGreaterThan(-80);
+  });
+});
+
+describe("daily and achievement missions", () => {
+  it("contains one-time starter missions and daily tasks keyed to Japan's date", () => {
+    const missions = getMissionsList();
+    const today = japanDate(new Date());
+    expect(missions.map((m) => m.id)).toContain("play_first");
+    expect(missions.map((m) => m.id)).toContain("rta_stage_0_15s");
+    expect(missions.map((m) => m.id)).toContain(`daily_clear_${today}`);
+    expect(missions.map((m) => m.id)).toContain(`daily_jump_${today}`);
+    expect(missions.map((m) => m.id)).toContain(`daily_dash_${today}`);
+    expect(missions.find((m) => m.id === "jump_50")?.reward).toBe(3);
+    expect(missions.find((m) => m.id === "rta_stage_0_15s")?.target).toBe(15000);
   });
 });
