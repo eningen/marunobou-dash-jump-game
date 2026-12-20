@@ -7,7 +7,7 @@ import Ranking from "./Ranking";
 import Rewards from "./Rewards";
 import { PlayerProvider, usePlayer } from "./Player";
 import { canUseWing, registrationNotice, isSantaEventActive } from "./rewards";
-import { saveRecord, useWing } from "@/lib/rewards.functions";
+import { saveRecord, useWing, reportActivity } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import {
   ArrowRight,
@@ -45,9 +45,9 @@ function ParkourGame() {
   const wingCountRef = useRef(wingCount); wingCountRef.current = wingCount;
   const queryClient = useQueryClient();
   const saveNormal = useServerFn(saveRecord);
-  const consume = useServerFn(useWing);
+  const consume = useServerFn(useWing);\n  const reportMission = useServerFn(reportActivity);\n  const missionActivityMutation = useMutation({ mutationFn: reportMission, onError: () => setItemMessage("ミッション進捗を保存できませんでした。ログイン状態を確認してください。") });
   const wingBusy = useRef(false);
-  const wingRequest = useRef<string | null>(null);
+  const wingRequest = useRef<string | null>(null);\n  const jumpsCountRef = useRef(0);\n  const dashesCountRef = useRef(0);
   const [itemMessage, setItemMessage] = useState("");
   const wingMutation = useMutation({ mutationFn: consume });
   const recordMutation = useMutation({ mutationFn: saveNormal,
@@ -160,6 +160,15 @@ function ParkourGame() {
     } catch {
       /* Sound is optional when audio is unavailable. */
     }
+  }
+  function reportMissionActivity(clearedStage?: number, rtaStage0Ms?: number, force = false) {
+    if (!userRef.current) return;
+    const jumps = jumpsCountRef.current;
+    const dashes = dashesCountRef.current;
+    if (!force && jumps === 0 && dashes === 0 && clearedStage === undefined && rtaStage0Ms === undefined) return;
+    jumpsCountRef.current = 0;
+    dashesCountRef.current = 0;
+    missionActivityMutation.mutate({ data: { jumps, dashes, clearedStage, rtaStage0Ms } });
   }
   function changeStatus(next: Status) {
     statusRef.current = next;
@@ -443,7 +452,7 @@ function ParkourGame() {
   const isXmas = isSantaEventActive();
   const touch = (key: keyof Input, value: boolean) => {
     if (value || key === "left" || key === "right") input.current[key] = value;
-    if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
+    if (value && key === "jump") jumpsCountRef.current += 1;\n    if (value && key === "dash") dashesCountRef.current += 1;\n    if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
   };
   return (
     <div className={`app-shell ${isXmas ? "xmas-theme" : ""}`}>
