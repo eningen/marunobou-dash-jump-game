@@ -172,7 +172,7 @@ function ParkourGame() {
       gain.gain.exponentialRampToValueAtTime(0.12, at + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
       osc.connect(gain);
-      gain.connect(context.destination);
+      gain.connect(sfxGain.current ?? context.destination);
       osc.start(at);
       osc.stop(at + duration);
       osc.onended = () => { osc.disconnect(); gain.disconnect(); };
