@@ -109,7 +109,7 @@ export function renderGame(
   ctx.fillStyle = coral;
   ctx.font = "bold 11px monospace";
   ctx.fillText("GOAL", level.length - 24, last.y - 77);
-  const playerColor = skin === "mint" ? teal : skin === "sky" ? "#69baff" : skin === "aurora" ? "#ffd16b" : coral;
+  const playerColor = skin === "mint" ? teal : skin === "sky" ? "#69baff" : skin === "aurora" ? "#ffd16b" : skin === "santa" ? "#69baff" : coral;
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
@@ -139,6 +139,27 @@ export function renderGame(
   ctx.fillStyle = "#f9d1b5";
   ctx.fillRect(s.x + 2, s.y + 27, 7, 5);
   ctx.fillRect(s.x + 15, s.y + 27, 7, 5);
+  if (skin === "santa") {
+    // Pixel-art Santa hat: snowy brim, stepped red cap, and a square pom-pom.
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(s.x - 2, s.y - 3, 28, 5);
+    ctx.fillStyle = "#ef4444";
+    ctx.fillRect(s.x + 2, s.y - 8, 19, 5);
+    ctx.fillRect(s.x + 6, s.y - 13, 13, 5);
+    ctx.fillRect(s.x + 11, s.y - 18, 7, 5);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(s.x + 16, s.y - 22, 5, 5);
+    // White and gold pixel sparkles orbit the runner.
+    const t = s.time * 2.4;
+    for (let i = 0; i < 8; i++) {
+      const angle = t + i * Math.PI / 4;
+      const radius = 31 + Math.sin(t * 1.7 + i) * 5;
+      const px = Math.floor(s.x + 12 + Math.cos(angle) * radius);
+      const py = Math.floor(s.y + 14 + Math.sin(angle) * radius);
+      ctx.fillStyle = i % 2 ? "#facc15" : "#ffffff";
+      ctx.fillRect(px, py, i % 3 === 0 ? 4 : 3, i % 3 === 0 ? 4 : 3);
+    }
+  }
   if (!s.grounded) {
     ctx.strokeStyle = teal;
     ctx.lineWidth = 2;
