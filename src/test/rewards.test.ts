@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginReward, japanDate, prizes, prizeForRoll, canUseWing } from "../game/rewards";
+import { loginReward, japanDate, prizes, prizeForRoll, canUseWing, isSantaEventActive, prizeChance } from "../game/rewards";
 import { createGame, levels, step } from "../game/engine";
 describe("login rewards", () => {
   it("grants 3 coins on ordinary cumulative days", () => { for (const day of [1,2,9,11,19,51]) expect(loginReward(day)).toBe(3); });
