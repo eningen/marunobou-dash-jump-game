@@ -20,6 +20,7 @@ import {
   Gift,
   Wind,
   Maximize2,
+  Music,
   Pause,
   Play,
   RotateCcw,
@@ -605,6 +606,50 @@ function ParkourGame() {
         </nav>
       </header>
       <main>
+        <div className="bgm-bar" role="group" aria-label="サウンド設定">
+          <span className="bgm-label">
+            <Music size={15} aria-hidden="true" />
+            <span>
+              BGM<small>オリジナル・クリスマス・ミックス</small>
+            </span>
+          </span>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={bgmOn}
+            aria-label={bgmOn ? "BGMをオフにする" : "BGMをオンにする"}
+            className="bgm-toggle"
+            onClick={toggleBgm}
+          >
+            {bgmOn ? "ON" : "OFF"}
+          </button>
+          <label className="bgm-slider">
+            <span>BGM音量</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(bgmVolume * 100)}
+              aria-label="BGMの音量"
+              onChange={(event) => changeBgmVolume(Number(event.target.value) / 100)}
+            />
+            <output>{Math.round(bgmVolume * 100)}%</output>
+          </label>
+          <label className="bgm-slider">
+            <span>効果音</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(sfxVolume * 100)}
+              aria-label="効果音の音量"
+              onChange={(event) => changeSfxVolume(Number(event.target.value) / 100)}
+            />
+            <output>{Math.round(sfxVolume * 100)}%</output>
+          </label>
+        </div>
         <div className="ranking-notice" aria-live="polite">
           <span>
             {rankingMessage ||
