@@ -2082,3 +2082,52 @@ footer button {
     font-size: 13px;
   }
 }
+
+
+.stage-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  margin-top: 22px;
+  padding: 12px 0 4px;
+}
+.stage-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+}
+.stage-pagination button:hover:not(:disabled) {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+.stage-pagination button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.stage-pagination > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stage-pagination small {
+  color: var(--soft-ink);
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+@media (max-width: 480px) {
+  .stage-pagination { gap: 12px; }
+  .stage-pagination button { padding: 0 10px; min-height: 38px; }
+}
