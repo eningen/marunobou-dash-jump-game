@@ -10,7 +10,7 @@ export const getPlayer = createServerFn({ method: "GET" })
     const [wallet, items, records] = await Promise.all([
       context.supabase.from("player_wallets").select("coins,login_days,last_bonus_date,equipped_skin").eq("user_id", context.userId).maybeSingle(),
       context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(5),
-      context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(4),
+      context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(5),
     ]);
     if (wallet.error || items.error || records.error) throw new Error("持ち物を読み込めませんでした。");
     return { userId: context.userId, wallet: wallet.data, items: items.data ?? [], records: records.data ?? [] };
@@ -48,7 +48,7 @@ export const useWing = createServerFn({ method: "POST" })
   });
 export const saveRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ stage: z.number().int().min(0).max(3), timeMs: z.number().int().min(1).max(3600000) }))
+  .inputValidator(z.object({ stage: z.number().int().min(0).max(4), timeMs: z.number().int().min(1).max(3600000) }))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("save_player_record", { p_stage: data.stage, p_time: data.timeMs });
     if (error) throw new Error("通常プレイの記録を保存できませんでした。");
@@ -76,7 +76,7 @@ export const reportActivity = createServerFn({ method: "POST" })
     z.object({
       jumps: z.number().int().min(0).max(10000).default(0),
       dashes: z.number().int().min(0).max(10000).default(0),
-      clearedStage: z.number().int().min(0).max(3).optional(),
+      clearedStage: z.number().int().min(0).max(4).optional(),
       rtaStage0Ms: z.number().int().min(1).max(3600000).optional(),
     }),
   )
