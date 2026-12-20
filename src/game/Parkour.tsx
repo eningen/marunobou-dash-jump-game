@@ -845,7 +845,13 @@ function ParkourGame() {
               <div>
                 <span>ONE LITTLE TIP</span>
                 <p>
-                  {level.walls?.length ? (
+                  {level.platforms.some((p) => p.timer || p.spikes) ? (
+                    <>
+                      数字が0になると足場は3秒間消える。
+                      <br />
+                      赤いトゲに触れず、タイミングよく跳ぼう。
+                    </>
+                  ) : level.walls?.length ? (
                     <>
                       金色の壁に触れたら、すぐジャンプ。
                       <br />
