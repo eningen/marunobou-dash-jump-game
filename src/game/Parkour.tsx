@@ -28,7 +28,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, formatTime, levels, step } from "./engine";
+import { createGame, formatTime, levels, step, timerPhase } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import Joystick from "./Joystick";
@@ -277,6 +277,7 @@ function ParkourGame() {
           const checkpoint = s.checkpoint;
           const grounded = s.grounded;
           const wallKicks = s.wallKicks;
+          const timers = l.platforms.map((p, i) => (p.timer ? timerPhase(s, i) : ""));
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
               attempt.current = null;
@@ -286,6 +287,15 @@ function ParkourGame() {
           step(s, input.current, l, 1 / 120);
           input.current.jump = false;
           input.current.dash = false;
+          for (let i = 0; i < timers.length; i++) {
+            const before = timers[i];
+            if (!before) continue;
+            const after = timerPhase(s, i);
+            if (after === before) continue;
+            if (after === "counting") tone(980, 0, 0.06);
+            else if (after === "gone") tone(300, 0, 0.16);
+            else tone(720, 0, 0.1);
+          }
           accumulator -= 1 / 120;
           if (s.deaths > deaths) tone(180);
           else if (s.checkpoint !== checkpoint) {
