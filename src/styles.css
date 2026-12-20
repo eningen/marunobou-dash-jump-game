@@ -968,6 +968,9 @@ kbd {
   color: oklch(0.82 0.16 300);
   border-color: oklch(0.82 0.16 300 / 0.35);
 }
+.art-3 {
+  background: oklch(0.24 0.05 300);
+}
 .stage-card-text {
   display: flex;
   justify-content: space-between;
