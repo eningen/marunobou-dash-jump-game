@@ -1814,3 +1814,53 @@ footer button {
 @media (prefers-reduced-motion: reduce) {
   .xmas-gacha-badge, .xmas-snow-layer { animation: none; }
 }
+
+/* Daily and achievement missions */
+.missions-container {
+  margin-top: 24px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 12px;
+  padding: 16px;
+}
+.missions-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  margin: 0 0 12px;
+  color: #fca311;
+}
+.missions-list { display: flex; flex-direction: column; gap: 8px; }
+.mission-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 8px;
+  border-left: 3px solid #555;
+}
+.mission-item.ready { border-left-color: #52b788; background: rgba(82, 183, 136, 0.1); }
+.mission-item.claimed { opacity: 0.6; }
+.mission-info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mission-info strong { overflow-wrap: anywhere; }
+.mission-progress { color: var(--soft-ink); font-size: 11px; font-variant-numeric: tabular-nums; }
+.mission-badge { width: fit-content; font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+.mission-badge.daily { background: #e63946; color: #fff; }
+.mission-badge.starter { background: #457b9d; color: #fff; }
+.mission-action { display: flex; flex-direction: column; align-items: flex-end; gap: 7px; flex-shrink: 0; }
+.mission-reward { font-size: 11px; color: #fca311; font-weight: 700; white-space: nowrap; }
+.mission-claim-btn {
+  background: #52b788; color: #000; font-weight: bold; border: none;
+  padding: 7px 12px; min-height: 36px; border-radius: 6px; cursor: pointer;
+}
+.mission-claim-btn:disabled { background: #444; color: #888; cursor: not-allowed; }
+.claimed-label { display: inline-flex; align-items: center; gap: 5px; color: #52b788; font-size: 11px; white-space: nowrap; }
+@media (max-width: 600px) {
+  .missions-container { padding: 12px; }
+  .mission-item { align-items: flex-start; padding: 10px; gap: 8px; }
+  .mission-action { max-width: 100px; }
+  .mission-claim-btn { padding: 6px 8px; font-size: 11px; }
+}
