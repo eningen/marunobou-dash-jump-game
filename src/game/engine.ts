@@ -120,7 +120,19 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   s.time += dt;
   s.cooldown = Math.max(0, s.cooldown - dt);
   s.coyote = s.grounded ? 0.1 : Math.max(0, s.coyote - dt);
-  if (input.jump && (s.jumps < 2 || s.coyote > 0)) {
+  const wallContact = (level.walls ?? []).find((wall) =>
+    s.y + 32 > wall.y && s.y < wall.y + wall.h &&
+    (Math.abs(s.x + 24 - wall.x) < 3 || Math.abs(s.x - wall.x) < 3)
+  );
+  if (input.jump && wallContact && !s.grounded) {
+    const side = s.x + 12 < wallContact.x ? -1 : 1;
+    s.vy = -535;
+    s.vx = side * 365;
+    s.facing = side;
+    s.jumps = 1;
+    s.coyote = 0;
+    s.dash = 0;
+  } else if (input.jump && (s.jumps < 2 || s.coyote > 0)) {
     s.vy = -510;
     s.jumps = s.grounded || s.coyote > 0 ? 1 : s.jumps + 1;
     s.grounded = false;
@@ -143,7 +155,19 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
     s.vy = 0;
   } else s.vy = Math.min(s.vy + 1350 * dt, 850);
   const oldBottom = s.y + 32;
-  s.x = Math.max(0, s.x + s.vx * dt);
+  const nextX = Math.max(0, s.x + s.vx * dt);
+  const activeWalls = level.walls ?? [];
+  let blockedX = nextX;
+  for (const wall of activeWalls) {
+    const verticalOverlap = s.y + 32 > wall.y && s.y < wall.y + wall.h;
+    if (!verticalOverlap) continue;
+    if (s.vx > 0 && s.x + 24 <= wall.x && nextX + 24 > wall.x) blockedX = Math.min(blockedX, wall.x - 24);
+    if (s.vx < 0 && s.x >= wall.x && nextX < wall.x) blockedX = Math.max(blockedX, wall.x);
+    if (Math.abs(blockedX + 24 - wall.x) < 2 || Math.abs(blockedX - wall.x) < 2) {
+      s.vx = 0;
+    }
+  }
+  s.x = blockedX;
   s.y += s.vy * dt;
   s.grounded = false;
   level.platforms.forEach((p, index) => {
