@@ -108,7 +108,7 @@ function ParkourGame() {
     cooldown: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
-  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | null>(null);
+  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | null>(null);
   const [flight, setFlight] = useState(0);
   useEffect(() => { setCompleted({}); game.current.flight = 0; wingRequest.current = null; }, [user?.id]);
   const helpRef = useRef<HTMLElement>(null);
@@ -582,7 +582,8 @@ function ParkourGame() {
           <button
             className="icon-button nav-sound"
             aria-pressed={sound}
-            aria-label={sound ? "サウンドをオフ" : "サウンドをオン"}
+            aria-label={sound ? "効果音をオフ" : "効果音をオン"}
+            title={sound ? "効果音をオフ" : "効果音をオン"}
             onClick={() => {
               soundRef.current = !sound;
               setSound(!sound);
@@ -590,6 +591,16 @@ function ParkourGame() {
             }}
           >
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
+          <button
+            className={`nav-hints ${help === "hints" ? "nav-active" : ""}`}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp("hints");
+            }}
+          >
+            🔈 ヒント
           </button>
           {isXmas && (
             <button
@@ -1077,12 +1088,12 @@ function ParkourGame() {
             className="help-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : "遊び方"}
+            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : help === "hints" ? "ゲームのヒント" : "遊び方"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close icon-button"
-              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : "遊び方を閉じる"}
+              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : help === "hints" ? "ヒントを閉じる" : "遊び方を閉じる"}
               autoFocus
               onClick={() => setHelp(null)}
             >
@@ -1096,7 +1107,20 @@ function ParkourGame() {
                 busy={beginMutation.isPending || finishMutation.isPending}
                 error={beginMutation.isError ? rankingMessage : ""}
               />
-            ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : (
+            ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : help === "hints" ? (
+              <>
+                <span className="eyebrow">QUICK TIPS</span>
+                <h2>ちょっとしたヒント</h2>
+                <ul>
+                  <li><kbd>🔈 BGM</kbd> スマホのマナーモードを解除し、端末の音量を上げてからBGMをONにすると、クリスマスBGMが聞こえやすくなります。</li>
+                  <li><kbd>ステージ4</kbd> 金色の壁に触れたらすぐジャンプ。壁キックで反対側へ飛ぼう！</li>
+                  <li><kbd>ステージ5</kbd> 数字の足場は触れてから5秒で消え、3秒後に復活。赤いトゲの床や壁は触れるとミス！</li>
+                  <li><kbd>チェックポイント</kbd> 旗を通過すると、落下しても最後に通過した旗から再スタート。</li>
+                  <li><kbd>ダッシュ</kbd> SHIFTで向いている方向へ加速。ジャンプと組み合わせると遠くへ届きやすいよ。</li>
+                </ul>
+                <button className="primary-button" onClick={() => setHelp(null)}>わかった <Check size={17} /></button>
+              </>
+            ) : (
               <>
                 <span className="eyebrow">HOW TO PLAY</span>
                 <h2>
