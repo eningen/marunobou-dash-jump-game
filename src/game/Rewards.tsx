@@ -26,7 +26,7 @@ export default function Rewards() {
   const wear = useMutation({ mutationFn: equip, onSuccess: refresh });
   const wallet = player?.wallet;
   function spin() {
-    if (gacha.isPending || result || !wallet || wallet.coins < 1) return;
+    if (gacha.isPending || result || !wallet || (wallet.coins < 1 && !request.current)) return;
     request.current ??= crypto.randomUUID();
     gacha.mutate({ data: { requestId: request.current } });
   }

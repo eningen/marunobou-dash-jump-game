@@ -10,6 +10,7 @@ export function renderGame(
   height: number,
   zoom: number,
   anchor: { x: number; y: number },
+  skin = "default",
 ) {
   ctx.clearRect(0, 0, width, height);
   const scale = width / 1100;
@@ -108,15 +109,27 @@ export function renderGame(
   ctx.fillStyle = coral;
   ctx.font = "bold 11px monospace";
   ctx.fillText("GOAL", level.length - 24, last.y - 77);
+  const playerColor = skin === "mint" ? teal : skin === "sky" ? "#69baff" : skin === "aurora" ? "#ffd16b" : coral;
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
-    ctx.fillStyle = s.dash > 0 ? teal : coral;
+    ctx.fillStyle = s.dash > 0 ? teal : playerColor;
     ctx.fillRect(p.x, p.y, 24, 32);
   });
   ctx.globalAlpha = 1;
-  ctx.shadowColor = coral;
+  if (skin === "aurora") {
+    const halo = ctx.createLinearGradient(s.x - 16, s.y, s.x + 40, s.y + 32);
+    halo.addColorStop(0, coral); halo.addColorStop(0.5, teal); halo.addColorStop(1, "#b391ff");
+    ctx.strokeStyle = halo; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(s.x + 12, s.y + 16, 26, 0, Math.PI * 2); ctx.stroke();
+  }
+  if (s.flight > 0) {
+    ctx.fillStyle = "#b391ff";
+    ctx.beginPath(); ctx.moveTo(s.x, s.y + 16); ctx.lineTo(s.x - 23, s.y - 4); ctx.lineTo(s.x - 14, s.y + 28); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(s.x + 24, s.y + 16); ctx.lineTo(s.x + 47, s.y - 4); ctx.lineTo(s.x + 38, s.y + 28); ctx.fill();
+  }
+  ctx.shadowColor = playerColor;
   ctx.shadowBlur = 16;
-  ctx.fillStyle = coral;
+  ctx.fillStyle = playerColor;
   ctx.fillRect(s.x, s.y, 24, 26);
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";

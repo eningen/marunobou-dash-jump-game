@@ -37,7 +37,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const { user } = useAccount();
   const [data, setData] = useState<Player | null>(null);
   const [bonus, setBonus] = useState<Bonus | null>(null);
-  useEffect(() => { setData(null); setBonus(null); }, [user?.id]);
+  useEffect(() => { setBonus(null); }, [user?.id]);
   const player = user && data?.userId === user.id ? data : null;
   return <Context.Provider value={{ player, bonus: player ? bonus : null }}>
     {user && <PlayerReadBoundary key={user.id}><Suspense fallback={null}><Sync onPlayer={setData} onBonus={setBonus} /></Suspense></PlayerReadBoundary>}

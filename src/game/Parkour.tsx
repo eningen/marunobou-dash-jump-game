@@ -4,6 +4,10 @@ import { useServerFn } from "@tanstack/react-start";
 import { beginRun, finishRun } from "@/lib/ranking.functions";
 import { encodeInput, MAX_TICKS } from "./rta";
 import Ranking from "./Ranking";
+import Rewards from "./Rewards";
+import { PlayerProvider, usePlayer } from "./Player";
+import { canUseWing, registrationNotice } from "./rewards";
+import { saveRecord, useWing } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import {
   ArrowRight,
@@ -13,6 +17,8 @@ import {
   ChevronRight,
   CircleHelp,
   Flag,
+  Gift,
+  Wind,
   Maximize2,
   Pause,
   Play,
@@ -28,8 +34,26 @@ import { renderGame } from "./renderer";
 import Joystick from "./Joystick";
 type Status = "ready" | "playing" | "paused" | "won";
 export default function Parkour() {
+  return <PlayerProvider><ParkourGame /></PlayerProvider>;
+}
+function ParkourGame() {
   const { user } = useAccount();
+  const { player, bonus } = usePlayer();
+  const userRef = useRef(user); userRef.current = user;
+  const skinRef = useRef("default"); skinRef.current = player?.wallet?.equipped_skin ?? "default";
+  const wingCount = player?.items.find(i => i.item_id === "wing")?.quantity ?? 0;
+  const wingCountRef = useRef(wingCount); wingCountRef.current = wingCount;
   const queryClient = useQueryClient();
+  const saveNormal = useServerFn(saveRecord);
+  const consume = useServerFn(useWing);
+  const wingBusy = useRef(false);
+  const wingRequest = useRef<string | null>(null);
+  const [itemMessage, setItemMessage] = useState("");
+  const wingMutation = useMutation({ mutationFn: consume });
+  const recordMutation = useMutation({ mutationFn: saveNormal,
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["player"] }); },
+    onError: () => setItemMessage("通常プレイの記録を保存できませんでした。") });
+  const saveRef = useRef(recordMutation.mutate); saveRef.current = recordMutation.mutate;
   const begin = useServerFn(beginRun);
   const finish = useServerFn(finishRun);
   const attempt = useRef<{ id: string; frames: number[]; userId: string } | null>(null);
@@ -73,7 +97,9 @@ export default function Parkour() {
     cooldown: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
-  const [help, setHelp] = useState<"help" | "ranking" | null>(null);
+  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | null>(null);
+  const [flight, setFlight] = useState(0);
+  useEffect(() => { setCompleted({}); game.current.flight = 0; wingRequest.current = null; }, [user?.id]);
   const helpRef = useRef<HTMLElement>(null);
   const helpOpen = useRef(false);
   useEffect(() => {
@@ -86,7 +112,7 @@ export default function Parkour() {
         setHelp(null);
       }
       if (e.code === "Tab") {
-        const buttons = helpRef.current?.querySelectorAll<HTMLButtonElement>("button");
+        const buttons = helpRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), input, select, summary");
         const first = buttons?.[0],
           last = buttons?.[buttons.length - 1];
         if (e.shiftKey && document.activeElement === first) {
@@ -142,6 +168,7 @@ export default function Parkour() {
     input.current = { left: false, right: false, jump: false, dash: false };
   }
   function start() {
+    if (wingBusy.current) return;
     if (statusRef.current === "ready" || statusRef.current === "won") {
       attempt.current = null;
       game.current = createGame();
@@ -151,6 +178,7 @@ export default function Parkour() {
     tone(660);
   }
   function retry() {
+    if (wingBusy.current) return;
     if (attempt.current)
       setRankingMessage("リトライで通常プレイに切り替わりました。ランキングから再挑戦できます。");
     attempt.current = null;
@@ -160,6 +188,7 @@ export default function Parkour() {
     canvas.current?.focus();
   }
   function select(index: number) {
+    if (wingBusy.current) return;
     if (attempt.current) setRankingMessage("コース変更で通常プレイに切り替わりました。");
     attempt.current = null;
     levelRef.current = index;
@@ -169,7 +198,26 @@ export default function Parkour() {
     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
     changeStatus("ready");
   }
+  async function activateWing() {
+    if (!userRef.current || wingBusy.current || attempt.current || statusRef.current !== "playing") return;
+    if (!wingRequest.current && !canUseWing(true, false, wingCountRef.current, game.current.flight)) return;
+    const currentGame = game.current, currentUser = userRef.current.id;
+    wingBusy.current = true;
+    changeStatus("paused");
+    wingRequest.current ??= crypto.randomUUID();
+    try {
+      await wingMutation.mutateAsync({ data: { requestId: wingRequest.current } });
+      wingRequest.current = null;
+      if (game.current === currentGame && userRef.current?.id === currentUser && !attempt.current) {
+        currentGame.flight = 4; setFlight(4); changeStatus("playing");
+        setItemMessage("スカイウィング発動！ 4秒間飛行します。"); tone(990);
+      }
+    } catch { setItemMessage("アイテムを確認できませんでした。再開してもう一度使うと、同じ使用を再確認できます。"); }
+    finally { wingBusy.current = false; void queryClient.invalidateQueries({ queryKey: ["player", currentUser] }); }
+  }
+  const activateRef = useRef(activateWing); activateRef.current = activateWing;
   async function challenge() {
+    if (wingBusy.current) return;
     if (!user || beginMutation.isPending || finishMutation.isPending) return;
     setRankingMessage("");
     try {
@@ -234,6 +282,7 @@ export default function Parkour() {
             setRankingMessage("ゴール！ 記録を検証・保存しています…");
             submitRef.current({ data: { runId: recorded.id, frames: recorded.frames } });
           }
+          if (userRef.current && !recorded) saveRef.current({ data: { stage: levelRef.current, timeMs: Math.round(s.time * 1000) } });
           setStats({
             time: s.time,
             deaths: s.deaths,
@@ -263,10 +312,11 @@ export default function Parkour() {
       const ctx = el.getContext("2d");
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current);
+        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current);
       }
       if (now - lastUI > 80) {
         lastUI = now;
+        setFlight(s.flight);
         setStats({
           time: s.time,
           deaths: s.deaths,
@@ -312,6 +362,7 @@ export default function Parkour() {
         tone(320);
       }
       if (e.code === "KeyR" && !e.repeat) retry();
+      if (e.code === "KeyF" && !e.repeat) { e.preventDefault(); void activateRef.current(); }
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === "ArrowLeft" || e.code === "KeyA") input.current.left = false;
@@ -454,7 +505,7 @@ export default function Parkour() {
             {rankingMessage ||
               (user
                 ? "ランキングからニックネームを登録して、タイムアタックに挑戦できます。"
-                : "Googleでログインするとランキングに挑戦できます。ゲームは登録不要です。")}
+                : registrationNotice)}
           </span>
           <button
             onClick={() => {
@@ -465,6 +516,11 @@ export default function Parkour() {
             ランキングを見る
           </button>
         </div>
+        <div className="rewards-bar">
+          <span>{user ? `通算 ${player?.wallet?.login_days ?? 0}日 · ${player?.wallet?.coins ?? 0} コイン` : "毎日ログインで3コイン · 10日ごとに6コイン"}</span>
+          <button onClick={() => { if (statusRef.current === "playing") changeStatus("paused"); setHelp("rewards"); }}><Gift size={17} /> ボーナス・ガチャ</button>
+        </div>
+        {bonus && <p className="bonus-banner" role="status">ログインボーナス！ 通算{bonus.days}日目 · {bonus.reward}コインを受け取りました。</p>}
         <section className="intro">
           <div>
             <div className="eyebrow">
@@ -688,6 +744,11 @@ export default function Parkour() {
                   </button>
                 ))}
             </div>
+            {user && <div className="helper-bar">
+              <button disabled={wingMutation.isPending || (!wingRequest.current && !canUseWing(status === "playing", Boolean(attempt.current), wingCount, flight))} onClick={() => void activateWing()}><Wind size={18} /> {wingMutation.isPending ? "確認中…" : "4秒飛行を使う"} · {wingCount}個 <kbd>F</kbd></button>
+              <span data-testid="flight-status">{flight > 0 ? `飛行中 · 残り${flight.toFixed(1)}秒` : attempt.current ? "ランキングではお助けアイテムは使えません" : "通常プレイ専用 · 1回1個消費"}</span>
+            </div>}
+            {itemMessage && <p className="item-message" role="status">{itemMessage}</p>}
           </div>
           <aside className="run-panel">
             <div className="panel-title">
@@ -709,7 +770,7 @@ export default function Parkour() {
               <div>
                 <span>ベストタイム</span>
                 <strong className="best-time">
-                  {completed[selected] !== undefined ? formatTime(completed[selected]!) : "—"}
+                  {(() => { const saved = player?.records.find(r => r.stage === selected)?.time_ms; const best = Math.min(completed[selected] ?? Infinity, saved ? saved / 1000 : Infinity); return Number.isFinite(best) ? formatTime(best) : "—"; })()}
                 </strong>
               </div>
             </div>
@@ -866,12 +927,12 @@ export default function Parkour() {
             className="help-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={help === "ranking" ? "RTAランキング" : "遊び方"}
+            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : "遊び方"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close icon-button"
-              aria-label={help === "ranking" ? "ランキングを閉じる" : "遊び方を閉じる"}
+              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : "遊び方を閉じる"}
               autoFocus
               onClick={() => setHelp(null)}
             >
@@ -885,7 +946,7 @@ export default function Parkour() {
                 busy={beginMutation.isPending || finishMutation.isPending}
                 error={beginMutation.isError ? rankingMessage : ""}
               />
-            ) : (
+            ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : (
               <>
                 <span className="eyebrow">HOW TO PLAY</span>
                 <h2>
@@ -911,7 +972,7 @@ export default function Parkour() {
                   </li>
                 </ul>
                 <p>
-                  スマートフォンでは「ボタン操作」と「スティック操作」を選べます。スティックを指で左右に動かして移動し、離すと止まります。移動しながらジャンプ・ダッシュボタンも押せます。ステージは自由に選択できます。ベストタイムはこのプレイ中に記録されます。
+                  スマートフォンでは「ボタン操作」と「スティック操作」を選べます。スティックを指で左右に動かして移動し、離すと止まります。移動しながらジャンプ・ダッシュボタンも押せます。ステージは自由に選択できます。ログインすると通常プレイのベストタイムもアカウントに保存されます。ガチャで獲得したスカイウィングは「4秒飛行を使う」かFキーで使用できます。ランキング挑戦中は使えません。
                 </p>
                 <button className="primary-button" onClick={() => setHelp(null)}>
                   わかった <Check size={17} />

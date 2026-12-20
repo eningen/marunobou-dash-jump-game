@@ -27,6 +27,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       }
       if (event === "SIGNED_OUT") {
         queryClient.removeQueries({ queryKey: ["profile"] });
+        queryClient.removeQueries({ queryKey: ["player"] });
         void router.invalidate();
       }
     });

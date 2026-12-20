@@ -5,6 +5,7 @@ import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { getProfile, getRankings, saveNickname } from "@/lib/ranking.functions";
 import { useAccount } from "./Account";
+import { registrationNotice } from "./rewards";
 import { levels, formatTime } from "./engine";
 export function GoogleButton() {
   const [busy, setBusy] = useState(false);
@@ -207,7 +208,7 @@ export default function Ranking({
         </ReadBoundary>
       ) : (
         <div className="ranking-account">
-          <p>Googleでログインするとランキングに挑戦できます。</p>
+          <p>{registrationNotice}</p>
           <GoogleButton />
           <p>ゲームは登録・ログインなしで自由に遊べます。</p>
         </div>

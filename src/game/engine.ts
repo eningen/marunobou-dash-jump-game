@@ -72,6 +72,7 @@ export type GameState = {
   coyote: number;
   dash: number;
   cooldown: number;
+  flight: number;
   facing: number;
   time: number;
   deaths: number;
@@ -91,6 +92,7 @@ export function createGame(): GameState {
     coyote: 0.1,
     dash: 0,
     cooldown: 0,
+    flight: 0,
     facing: 1,
     time: 0,
     deaths: 0,
@@ -108,6 +110,7 @@ export function respawn(s: GameState, level: Level) {
   s.jumps = 0;
   s.dash = 0;
   s.cooldown = 0;
+  s.flight = 0;
   s.grounded = true;
   s.trail = [];
   s.deaths++;
@@ -131,7 +134,11 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   const direction = Number(input.right) - Number(input.left);
   if (direction) s.facing = direction;
   s.vx = s.dash > 0 ? s.facing * 780 : direction * 265;
-  if (s.dash > 0) {
+  if (s.flight > 0) {
+    s.flight = s.flight - dt < 1e-9 ? 0 : s.flight - dt;
+    s.dash = 0;
+    s.vy = -80;
+  } else if (s.dash > 0) {
     s.dash = Math.max(0, s.dash - dt);
     s.vy = 0;
   } else s.vy = Math.min(s.vy + 1350 * dt, 850);
