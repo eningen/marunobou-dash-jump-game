@@ -272,6 +272,7 @@ function ParkourGame() {
           const deaths = s.deaths;
           const checkpoint = s.checkpoint;
           const grounded = s.grounded;
+          const wallKicks = s.wallKicks;
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
               attempt.current = null;
@@ -287,6 +288,8 @@ function ParkourGame() {
             reportMissionActivity();
             tone(660);
             tone(990, 0.12);
+          } else if (s.wallKicks > wallKicks) {
+            tone(760, 0, 0.12);
           } else if (!grounded && s.grounded) tone(240, 0, 0.08);
           if (s.won) break;
         }
