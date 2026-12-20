@@ -31,8 +31,10 @@ import {
 import { createGame, formatTime, levels, step, timerPhase } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
+import { bgm } from "./bgm";
 import Joystick from "./Joystick";
 type Status = "ready" | "playing" | "paused" | "won";
+const SFX_VOLUME_KEY = "nighthop.sfx.volume.v1";
 export default function Parkour() {
   return <PlayerProvider><ParkourGame /></PlayerProvider>;
 }
@@ -147,6 +149,46 @@ function ParkourGame() {
   const sfxGain = useRef<GainNode | null>(null);
   const sfxVolumeRef = useRef(0.8);
   const soundRef = useRef(true);
+  useEffect(() => {
+    const detach = bgm.attach();
+    const settings = bgm.settings;
+    setBgmOn(settings.enabled);
+    setBgmVolume(settings.volume);
+    try {
+      const raw = window.localStorage.getItem(SFX_VOLUME_KEY);
+      if (raw !== null) {
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) {
+          const clamped = Math.min(1, Math.max(0, parsed));
+          setSfxVolume(clamped);
+          sfxVolumeRef.current = clamped;
+        }
+      }
+    } catch {
+      /* localStorage が使えない環境では既定値のまま */
+    }
+    return detach;
+  }, []);
+  function toggleBgm() {
+    const next = !bgmOn;
+    setBgmOn(next);
+    bgm.setEnabled(next);
+  }
+  function changeBgmVolume(value: number) {
+    setBgmVolume(value);
+    bgm.setVolume(value);
+  }
+  function changeSfxVolume(value: number) {
+    setSfxVolume(value);
+    sfxVolumeRef.current = value;
+    const gain = sfxGain.current;
+    if (gain && audio.current) gain.gain.setTargetAtTime(value, audio.current.currentTime, 0.04);
+    try {
+      window.localStorage.setItem(SFX_VOLUME_KEY, String(value));
+    } catch {
+      /* ignore */
+    }
+  }
   const level = levels[selected]!;
   function tone(frequency: number, delay = 0, duration = 0.18) {
     if (!soundRef.current) return;
