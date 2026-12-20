@@ -1864,3 +1864,165 @@ footer button {
   .mission-action { max-width: 100px; }
   .mission-claim-btn { padding: 6px 8px; font-size: 11px; }
 }
+
+
+/* Christmas theme contrast and mobile readability fixes */
+.app-shell.xmas-theme .game-column,
+.app-shell.xmas-theme .run-panel,
+.app-shell.xmas-theme .stage-card,
+.app-shell.xmas-theme .help-modal,
+.app-shell.xmas-theme .daily-card,
+.app-shell.xmas-theme .inventory-item,
+.app-shell.xmas-theme .reward-summary > div,
+.app-shell.xmas-theme .ranking-empty {
+  color: #17212b;
+}
+.app-shell.xmas-theme .game-column,
+.app-shell.xmas-theme .run-panel,
+.app-shell.xmas-theme .stage-card,
+.app-shell.xmas-theme .help-modal,
+.app-shell.xmas-theme .daily-card,
+.app-shell.xmas-theme .inventory-item {
+  background-color: #fffdf8;
+}
+.app-shell.xmas-theme .game-column p,
+.app-shell.xmas-theme .game-column span,
+.app-shell.xmas-theme .run-panel span,
+.app-shell.xmas-theme .run-panel p,
+.app-shell.xmas-theme .stage-card p,
+.app-shell.xmas-theme .help-modal p,
+.app-shell.xmas-theme .help-modal li,
+.app-shell.xmas-theme .daily-card,
+.app-shell.xmas-theme .inventory-item p,
+.app-shell.xmas-theme .reward-summary span {
+  color: #465463;
+}
+.app-shell.xmas-theme .game-column h2,
+.app-shell.xmas-theme .run-panel strong,
+.app-shell.xmas-theme .stage-card h3,
+.app-shell.xmas-theme .help-modal h2,
+.app-shell.xmas-theme .daily-card strong,
+.app-shell.xmas-theme .inventory-item h4,
+.app-shell.xmas-theme .reward-summary strong {
+  color: #17212b;
+}
+.app-shell.xmas-theme .game-toolbar,
+.app-shell.xmas-theme .game-bottom,
+.app-shell.xmas-theme .touch-mode-switch,
+.app-shell.xmas-theme .touch-controls,
+.app-shell.xmas-theme .controls-strip {
+  background-color: #fffdf8;
+  color: #263746;
+}
+.app-shell.xmas-theme .touch-mode-switch > span,
+.app-shell.xmas-theme .touch-controls button span,
+.app-shell.xmas-theme .key-group > span {
+  color: #465463;
+}
+.app-shell.xmas-theme .touch-controls button,
+.app-shell.xmas-theme .touch-mode-switch button,
+.app-shell.xmas-theme kbd {
+  color: #17212b;
+  background-color: #f5f7f8;
+  border-color: #cbd5df;
+}
+.app-shell.xmas-theme .touch-controls button:disabled {
+  opacity: 0.68;
+}
+.app-shell.xmas-theme .time-stat strong,
+.app-shell.xmas-theme .small-stats strong,
+.app-shell.xmas-theme .progress-label strong {
+  color: #17212b;
+}
+.app-shell.xmas-theme .progress-label,
+.app-shell.xmas-theme .time-stat > span,
+.app-shell.xmas-theme .small-stats > div > span {
+  color: #465463;
+}
+.app-shell.xmas-theme .helper-bar {
+  background: #f1f8f5;
+  color: #263746;
+}
+.app-shell.xmas-theme .helper-bar button {
+  background: #d9f3e8;
+  color: #173d31;
+  border-color: #9acdb8;
+}
+.app-shell.xmas-theme .helper-bar kbd {
+  background: #fff;
+  color: #17212b;
+}
+.app-shell.xmas-theme .bonus-banner,
+.app-shell.xmas-theme .item-message,
+.app-shell.xmas-theme .bonus-error {
+  background: #e3f5eb;
+  color: #173d31;
+}
+.app-shell.xmas-theme .rewards-bar,
+.app-shell.xmas-theme .rewards-bar button {
+  color: #263746;
+}
+.app-shell.xmas-theme .missions-container {
+  background: #f7faf8;
+  color: #17212b;
+  border-color: #cbded2;
+}
+.app-shell.xmas-theme .mission-item {
+  background: #edf3ef;
+  color: #17212b;
+}
+.app-shell.xmas-theme .mission-info strong {
+  color: #17212b;
+}
+.app-shell.xmas-theme .mission-progress {
+  color: #465463;
+}
+.app-shell.xmas-theme .mission-item.claimed {
+  opacity: 1;
+  background: #e8ece9;
+}
+.app-shell.xmas-theme .mission-claim-btn:disabled {
+  background: #d5ddd8;
+  color: #465463;
+}
+@media (max-width: 600px) {
+  .app-shell.xmas-theme .touch-controls button {
+    min-height: 78px;
+    background: #f4f7f8;
+    border: 1px solid #cbd5df;
+    border-radius: 10px;
+    color: #17212b;
+  }
+  .app-shell.xmas-theme .touch-controls button svg {
+    color: #173d31;
+  }
+  .app-shell.xmas-theme .game-bottom {
+    min-height: 44px;
+    height: auto;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 11px;
+  }
+  .app-shell.xmas-theme .game-bottom button {
+    font-size: 11px;
+  }
+  .app-shell.xmas-theme .time-stat strong {
+    font-size: clamp(23px, 7vw, 29px);
+    letter-spacing: -1px;
+  }
+  .app-shell.xmas-theme .small-stats .best-time {
+    font-size: clamp(12px, 4vw, 16px);
+  }
+  .app-shell.xmas-theme .run-panel {
+    gap: 14px 10px;
+    padding: 16px;
+  }
+  .app-shell.xmas-theme .helper-bar {
+    padding: 14px;
+  }
+  .app-shell.xmas-theme .helper-bar button {
+    min-height: 52px;
+    font-size: 13px;
+  }
+}
