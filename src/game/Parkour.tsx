@@ -140,7 +140,12 @@ function ParkourGame() {
   }, [help]);
   const [sound, setSound] = useState(true);
   const [mounted, setMounted] = useState(false);
+  const [bgmOn, setBgmOn] = useState(true);
+  const [bgmVolume, setBgmVolume] = useState(0.5);
+  const [sfxVolume, setSfxVolume] = useState(0.8);
   const audio = useRef<AudioContext | null>(null);
+  const sfxGain = useRef<GainNode | null>(null);
+  const sfxVolumeRef = useRef(0.8);
   const soundRef = useRef(true);
   const level = levels[selected]!;
   function tone(frequency: number, delay = 0, duration = 0.18) {
