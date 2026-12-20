@@ -964,6 +964,10 @@ kbd {
   color: var(--coral);
   border-color: oklch(0.73 0.17 32 / 0.3);
 }
+.difficulty-3 {
+  color: oklch(0.82 0.16 300);
+  border-color: oklch(0.82 0.16 300 / 0.35);
+}
 .stage-card-text {
   display: flex;
   justify-content: space-between;
