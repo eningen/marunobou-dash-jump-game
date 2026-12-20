@@ -53,3 +53,51 @@ export const saveRecord = createServerFn({ method: "POST" })
     if (error) throw new Error("通常プレイの記録を保存できませんでした。");
     return { saved: true };
   });
+
+export const getMissionsData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const [claimed, stats] = await Promise.all([
+      context.supabase.from("player_missions").select("mission_id").eq("user_id", context.userId),
+      context.supabase.from("player_mission_stats").select("stat_key,val").eq("user_id", context.userId),
+    ]);
+    if (claimed.error || stats.error) throw new Error("ミッション情報を読み込めませんでした。");
+    const claimedSet = (claimed.data ?? []).map((c) => c.mission_id);
+    const statsMap: Record<string, number> = {};
+    for (const s of stats.data ?? []) statsMap[s.stat_key] = s.val;
+    return { claimed: claimedSet, stats: statsMap };
+  });
+
+export const reportActivity = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      jumps: z.number().int().min(0).max(10000).default(0),
+      dashes: z.number().int().min(0).max(10000).default(0),
+      clearedStage: z.number().int().min(0).max(2).optional(),
+      rtaStage0Ms: z.number().int().min(1).max(3600000).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { error } = await context.supabase.rpc("report_mission_activity", {
+      p_jumps: data.jumps,
+      p_dashes: data.dashes,
+      p_cleared_stage: data.clearedStage ?? null,
+      p_rta_stage0_ms: data.rtaStage0Ms ?? null,
+    });
+    if (error) throw new Error("ミッション進捗を保存できませんでした。");
+    return { ok: true };
+  });
+
+export const claimMission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ missionId: z.string().min(1).max(100), rewardCoins: z.number().int().min(1).max(100) }))
+  .handler(async ({ context, data }) => {
+    const { data: coins, error } = await context.supabase.rpc("claim_mission_reward", {
+      p_mission_id: data.missionId,
+      p_reward_coins: data.rewardCoins,
+    });
+    if (error) throw new Error("報酬を受け取れませんでした。");
+    return { coins: z.number().int().parse(coins) };
+  });
