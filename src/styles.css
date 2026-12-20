@@ -2131,3 +2131,59 @@ footer button {
   .stage-pagination { gap: 12px; }
   .stage-pagination button { padding: 0 10px; min-height: 38px; }
 }
+
+
+/* Compact, freely selectable numbered stage list */
+.stage-number-grid {
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 10px;
+}
+.stage-number-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1 / 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+}
+.stage-number-card > span {
+  font-size: clamp(16px, 2vw, 25px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.stage-number-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--coral);
+}
+.stage-number-card.selected {
+  background: var(--coral);
+  border-color: var(--coral);
+  color: white;
+  box-shadow: 0 0 0 3px var(--soft-coral);
+}
+.stage-number-card.completed:not(.selected) {
+  border-color: var(--mint);
+}
+.stage-number-card > svg {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  color: var(--mint);
+}
+.stage-pagination {
+  margin-top: 14px;
+}
+@media (max-width: 900px) {
+  .stage-number-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .stage-number-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .stage-number-card { border-radius: 6px; }
+}
