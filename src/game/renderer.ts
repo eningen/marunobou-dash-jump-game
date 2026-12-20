@@ -71,6 +71,16 @@ export function renderGame(
   ctx.scale(zoom, zoom);
   ctx.translate(-anchor.x, -anchor.y);
   ctx.translate(-camera, 0);
+  (level.walls ?? []).forEach((w) => {
+    ctx.fillStyle = "#493b20";
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    ctx.shadowColor = "#ffd166"; ctx.shadowBlur = 14;
+    ctx.fillStyle = "#ffd166"; ctx.fillRect(w.x, w.y, w.w, 3);
+    ctx.fillRect(w.x, w.y + w.h - 3, w.w, 3);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#b98c39";
+    for (let yy = w.y + 12; yy < w.y + w.h - 8; yy += 22) ctx.fillRect(w.x + 7, yy, 10, 4);
+  });
   level.platforms.forEach((p, i) => {
     ctx.fillStyle = "#0d1b25";
     ctx.fillRect(p.x, p.y, p.w, 560 - p.y);
