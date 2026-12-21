@@ -3,17 +3,34 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { getMissionsList } from "@/game/missions";
+import { STAGE7_MAX_TICKS } from "@/game/rta";
+
+const CHARACTER_IDS = ["default", "mint", "sky", "aurora", "santa", "ray"] as const;
+const stage7ResultSchema = z.object({
+  collected: z.number().int(),
+  lastCollected: z.number().int(),
+  total: z.number().int(),
+  allCollected: z.boolean(),
+  runAllCollected: z.boolean(),
+  cleared: z.boolean(),
+  rewardClaimed: z.boolean(),
+  coinsAdded: z.number().int(),
+  characterAdded: z.boolean(),
+  alreadyClaimed: z.boolean(),
+});
+
 export const getPlayer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "private, no-store");
-    const [wallet, items, records] = await Promise.all([
+    const [wallet, items, records, progress] = await Promise.all([
       context.supabase.from("player_wallets").select("coins,login_days,last_bonus_date,equipped_skin").eq("user_id", context.userId).maybeSingle(),
-      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(5),
-      context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(6),
+      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(8),
+      context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(7),
+      context.supabase.from("player_stage_progress").select("stage,best_collected,all_collected,cleared,reward_claimed").eq("user_id", context.userId).order("stage"),
     ]);
-    if (wallet.error || items.error || records.error) throw new Error("持ち物を読み込めませんでした。");
-    return { userId: context.userId, wallet: wallet.data, items: items.data ?? [], records: records.data ?? [] };
+    if (wallet.error || items.error || records.error || progress.error) throw new Error("持ち物を読み込めませんでした。");
+    return { userId: context.userId, wallet: wallet.data, items: items.data ?? [], records: records.data ?? [], stageProgress: progress.data ?? [] };
   });
 export const claimBonus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -32,7 +49,7 @@ export const drawGacha = createServerFn({ method: "POST" })
   });
 export const equipSkin = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ skin: z.enum(["default", "mint", "sky", "aurora", "santa"]) }))
+  .inputValidator(z.object({ skin: z.enum(CHARACTER_IDS) }))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("equip_player_skin", { p_skin: data.skin });
     if (error) throw new Error("着せ替えを保存できませんでした。");
@@ -48,11 +65,33 @@ export const useWing = createServerFn({ method: "POST" })
   });
 export const saveRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ stage: z.number().int().min(0).max(5), timeMs: z.number().int().min(1).max(3600000) }))
+  .inputValidator(z.object({ stage: z.number().int().min(0).max(6), timeMs: z.number().int().min(1).max(3600000) }))
   .handler(async ({ context, data }) => {
     const { error } = await context.supabase.rpc("save_player_record", { p_stage: data.stage, p_time: data.timeMs });
     if (error) throw new Error("通常プレイの記録を保存できませんでした。");
     return { saved: true };
+  });
+// ステージ7: リプレイを検証してダイヤ回収数・全回収を確定し、全回収報酬（5コイン＋RAY）を二重付与なしで受け取る
+export const completeStage7 = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(
+    z.object({
+      character: z.enum(CHARACTER_IDS).default("default"),
+      ranked: z.boolean().default(false),
+      frames: z.array(z.number().int().min(0).max(31)).min(1).max(STAGE7_MAX_TICKS),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { verifyStage7Replay } = await import("@/game/rta");
+    const verified = verifyStage7Replay(data.character, data.ranked, data.frames);
+    const { data: result, error } = await context.supabase.rpc("record_stage7_result", {
+      p_collected: verified.collected,
+      p_total: verified.total,
+      p_all: verified.total > 0 && verified.collected >= verified.total,
+      p_cleared: true,
+    });
+    if (error) throw new Error("ステージ7の報酬を保存できませんでした。");
+    return stage7ResultSchema.parse(result);
   });
 
 export const getMissionsData = createServerFn({ method: "GET" })
@@ -76,7 +115,7 @@ export const reportActivity = createServerFn({ method: "POST" })
     z.object({
       jumps: z.number().int().min(0).max(10000).default(0),
       dashes: z.number().int().min(0).max(10000).default(0),
-      clearedStage: z.number().int().min(0).max(5).optional(),
+      clearedStage: z.number().int().min(0).max(6).optional(),
       rtaStage0Ms: z.number().int().min(1).max(3600000).optional(),
     }),
   )
