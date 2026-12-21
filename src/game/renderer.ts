@@ -1,4 +1,4 @@
-import { PLATFORM_TIMER, SPIKE_H } from "./engine";
+import { PLATFORM_TIMER, SPIKE_H, turretPhase } from "./engine";
 import type { GameState, Level } from "./engine";
 const ink = "#101c26",
   teal = "#63e6cf",
@@ -73,7 +73,7 @@ export function renderGame(
   ctx.translate(-anchor.x, -anchor.y);
   ctx.translate(-camera, 0);
   const kickGold = "#ffd16b";
-  (level.walls ?? []).forEach((wall) => {
+  (level.walls ?? []).forEach((wall, wallIdx) => {
     if (wall.spikes) {
       const body = ctx.createLinearGradient(wall.x, 0, wall.x + wall.w, 0);
       body.addColorStop(0, "#4a1a24"); body.addColorStop(0.5, "#240f16"); body.addColorStop(1, "#4a1a24");
@@ -87,6 +87,27 @@ export function renderGame(
       }
       ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = coral; ctx.font = "bold 9px monospace";
       ctx.fillText("SPIKE", wall.x - 11, wall.y - 7); return;
+    }
+    if (wall.turret) {
+      const phase = turretPhase(s, wallIdx);
+      const body = ctx.createLinearGradient(wall.x, 0, wall.x + wall.w, 0);
+      body.addColorStop(0, "#3a1525"); body.addColorStop(0.5, "#1f0c15"); body.addColorStop(1, "#3a1525");
+      ctx.fillStyle = body; ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.fillStyle = phase === "fire" ? "#ff4d6d" : phase === "warn" ? "#ffd16b" : "#722e43";
+      ctx.fillRect(wall.x + 2, wall.y + wall.h / 2 - 8, wall.w - 4, 16);
+      if (phase === "warn") {
+        ctx.strokeStyle = "#ffd16b"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(wall.x - 140, wall.y + wall.h / 2); ctx.lineTo(wall.x + wall.w + 140, wall.y + wall.h / 2);
+        ctx.stroke(); ctx.setLineDash([]);
+      } else if (phase === "fire") {
+        ctx.fillStyle = "#ff4d6d"; ctx.shadowColor = "#ff4d6d"; ctx.shadowBlur = 12;
+        ctx.fillRect(wall.x - 140, wall.y + wall.h / 2 - 4, 140, 8);
+        ctx.fillRect(wall.x + wall.w, wall.y + wall.h / 2 - 4, 140, 8);
+        ctx.shadowBlur = 0;
+      }
+      ctx.fillStyle = "#ff8fa3"; ctx.font = "bold 9px monospace";
+      ctx.fillText("TURRET", wall.x - 12, wall.y - 7);
+      return;
     }
     const touching =
       s.wallSide !== 0 &&
@@ -127,6 +148,15 @@ export function renderGame(
     ctx.fillStyle = kickGold;
     ctx.font = "bold 9px monospace";
     ctx.fillText("WALL KICK", wall.x - 8, wall.y - 7);
+  });
+  (level.jumpPads ?? []).forEach((pad) => {
+    ctx.save();
+    ctx.fillStyle = "#2d1645"; ctx.fillRect(pad.x, pad.y, pad.w, 14);
+    ctx.shadowColor = "#b391ff"; ctx.shadowBlur = 14; ctx.fillStyle = "#b391ff";
+    ctx.fillRect(pad.x, pad.y, pad.w, 4);
+    ctx.shadowBlur = 0; ctx.fillStyle = "#e0aaff"; ctx.font = "bold 9px monospace";
+    ctx.fillText("BOOST ▲", pad.x + 10, pad.y - 5);
+    ctx.restore();
   });
   level.platforms.forEach((p, i) => {
     const timer = p.timer ? s.timers[i] : undefined;
