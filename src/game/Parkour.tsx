@@ -1444,6 +1444,35 @@ function ParkourGame() {
           </section>
         </div>
       )}
+      {stage7Prompt && !user && (
+        <div className="modal-backdrop" onClick={() => { setStage7Prompt(false); setStage7Error(""); }}>
+          <section className="help-modal stage7-prompt" role="dialog" aria-modal="true" aria-label="ステージ7 参加登録の案内" onClick={(e) => e.stopPropagation()}>
+            <button className="modal-close icon-button" aria-label="登録案内を閉じる" autoFocus onClick={() => { setStage7Prompt(false); setStage7Error(""); }}>
+              <X size={20} />
+            </button>
+            <span className="eyebrow">BONUS STAGE · STAGE 07</span>
+            <h2>ライトニング・パルクール</h2>
+            <p className="stage7-prompt-text">
+              このステージはクリア時に特殊キャラが獲得できるボーナスステージです！
+              <br />
+              特殊キャラの獲得には参加登録が必須です。
+            </p>
+            <p className="stage7-prompt-text">
+              なお、参加登録をしていなくても、このボーナスステージ以外は新規登録なしで遊べるので安心してください！
+            </p>
+            <div className="stage7-prompt-actions">
+              {stage7Error && <p className="stage7-prompt-error" role="alert">{stage7Error}</p>}
+              <button type="button" className="primary-button" disabled={stage7Busy} onClick={() => void registerForStage7()}>
+                {stage7Busy ? "登録中…" : "参加登録する"}
+                <ArrowRight size={18} />
+              </button>
+              <button type="button" className="next-button stage7-back" disabled={stage7Busy} onClick={() => { setStage7Prompt(false); setStage7Error(""); }}>
+                戻る
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
