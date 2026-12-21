@@ -19,6 +19,7 @@ function CharacterCard({
   equipped,
   pending,
   lockedLabel,
+  categoryLabel,
   onEquip,
 }: {
   item: CharacterCardItem;
@@ -26,12 +27,14 @@ function CharacterCard({
   equipped: boolean;
   pending: boolean;
   lockedLabel?: string;
+  categoryLabel: string;
   onEquip: () => void;
 }) {
   const isDefault = item.id === "default";
   const owned = isDefault || quantity > 0;
   return (
     <article className={`inventory-item rarity-${item.rarity}`}>
+      <small className="inventory-category-label">{categoryLabel}</small>
       <span className="rarity-badge">{item.rarity}</span>
       <span className={`skin-preview skin-${item.id}`} aria-hidden="true" />
       <h4>{item.name}</h4>
@@ -57,6 +60,7 @@ export default function Rewards() {
   const request = useRef<string | null>(null);
   const [result, setResult] = useState<(typeof prizes)[number] | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const [inventoryPage, setInventoryPage] = useState(0);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["player", user?.id] }); };
   const gacha = useMutation({ mutationFn: draw, onSuccess: (id) => {
     request.current = null;
@@ -97,37 +101,29 @@ export default function Rewards() {
         {!revealed ? <button className="reveal-button" onClick={() => setRevealed(true)}><Gift size={38} /><span>タップしてカプセルを開ける</span></button> : <><span className="rarity-badge">{result.rarity}</span><Sparkles size={36} /><h3>{result.name}</h3><p>{result.description}</p><p>持ち物に保存しました。重複分も残ります。</p><button onClick={() => { setResult(null); gacha.reset(); }}>受け取って次へ</button></>}
       </div>}
       <h3 className="inventory-heading"><Shirt size={18} /> 持ち物・着せ替え</h3>
-      {CHARACTER_CATEGORIES.map((category) => (
-        <section className={`character-category character-category-${category.id}`} key={category.id}>
-          <h4 className="character-category-heading">
-            <span className={`category-badge category-${category.id}`}>{category.isNew ? "🆕" : ""}{category.label}</span>
-            {category.id === "special" && <small>ステージ7「ライトニング・パルクール」の全ダイヤ回収報酬（要参加登録）</small>}
-          </h4>
+      {(() => {
+        const allInventory = [
+          ...CHARACTER_CATEGORIES.flatMap((category) => categoryItems[category.id]!.map((item) => ({ type: "character" as const, item, categoryLabel: category.label }))),
+          ...helperItems.map((item) => ({ type: "helper" as const, item, categoryLabel: "お助けアイテム" })),
+        ];
+        const pageSize = 8;
+        const pageCount = Math.max(1, Math.ceil(allInventory.length / pageSize));
+        const pageItems = allInventory.slice(inventoryPage * pageSize, (inventoryPage + 1) * pageSize);
+        return <>
           <div className="inventory-grid">
-            {categoryItems[category.id]!.map((item) => {
+            {pageItems.map(({ type, item, categoryLabel }) => {
               const quantity = player.items.find((i) => i.item_id === item.id)?.quantity ?? 0;
-              return (
-                <CharacterCard
-                  key={item.id}
-                  item={item}
-                  quantity={quantity}
-                  equipped={wallet?.equipped_skin === item.id}
-                  pending={wear.isPending}
-                  lockedLabel={item.id === SPECIAL_CHARACTER_ID ? `ステージ7で全ダイヤ回収（+${STAGE7_REWARD_COINS}コイン）` : undefined}
-                  onEquip={() => equipCharacter(item.id)}
-                />
-              );
+              if (type === "character") return <CharacterCard key={item.id} item={item} quantity={quantity} equipped={wallet?.equipped_skin === item.id} pending={wear.isPending} categoryLabel={categoryLabel} lockedLabel={item.id === SPECIAL_CHARACTER_ID ? `ステージ7で全ダイヤ回収（+${STAGE7_REWARD_COINS}コイン）` : undefined} onEquip={() => equipCharacter(item.id)} />;
+              return <article className={`inventory-item rarity-${item.rarity}`} key={item.id}><small className="inventory-category-label">{categoryLabel}</small><span className="rarity-badge">{item.rarity}</span><Wind size={24} /><h4>{item.name}</h4><p>{item.description}</p><span>所持 {quantity}個</span></article>;
             })}
           </div>
-        </section>
-      ))}
-      <section className="character-category">
-        <h4 className="character-category-heading"><span className="category-badge category-item">お助けアイテム</span></h4>
-        <div className="inventory-grid">{helperItems.map((p) => {
-          const quantity = player.items.find((i) => i.item_id === p.id)?.quantity ?? 0;
-          return <article className={`inventory-item rarity-${p.rarity}`} key={p.id}><span className="rarity-badge">{p.rarity}</span><Wind size={24} /><h4>{p.name}</h4><p>{p.description}</p><span>所持 {quantity}個</span></article>;
-        })}</div>
-      </section>
+          {pageCount > 1 && <nav className="inventory-pagination" aria-label="持ち物ページ切り替え">
+            <button type="button" disabled={inventoryPage === 0} onClick={() => setInventoryPage((p) => Math.max(0, p - 1))}>‹ 前へ</button>
+            <span>{inventoryPage + 1} / {pageCount}</span>
+            <button type="button" disabled={inventoryPage >= pageCount - 1} onClick={() => setInventoryPage((p) => Math.min(pageCount - 1, p + 1))}>次へ ›</button>
+          </nav>}
+        </>;
+      })()}
       <section className="missions-container">
         <h3 className="missions-heading"><Trophy size={18} /> クリスマス＆デイリーミッション</h3>
         {!missionsQuery.data ? <p role="status">ミッションを読み込み中…</p> : <div className="missions-list">
