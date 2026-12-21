@@ -1191,6 +1191,13 @@ function ParkourGame() {
                 </strong>
               </div>
             </div>
+            {totalDiamonds > 0 && (
+              <div className="diamond-best">
+                <span>ダイヤ ベスト回収</span>
+                <strong>{Math.max(stats.diamonds, savedBestDiamonds)} / {totalDiamonds}</strong>
+                <small>{savedAllCollected ? "ALL COLLECTED 達成済み" : "全回収で RAY を獲得"}</small>
+              </div>
+            )}
             <div className="progress-label">
               <span>コース進行度</span>
               <strong>
