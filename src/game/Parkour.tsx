@@ -30,12 +30,12 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, RUN_SPEED, RAY_SPEED } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
-import { STAGE7_INDEX } from "./characters";
+import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed } from "./characters";
 import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
 const SFX_VOLUME_KEY = "nighthop.sfx.volume.v1";
