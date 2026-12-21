@@ -32,7 +32,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
   { id: "sky", name: "スカイブルー", category: "normal", rarity: "R", color: "#69baff", moveSpeed: RUN_SPEED, description: "青い光をまとって屋根を駆ける。", ability: null },
   { id: "aurora", name: "オーロラランナー", category: "normal", rarity: "SSR", color: "#ffd16b", moveSpeed: RUN_SPEED, description: "虹色のオーラをまとった特別な着せ替え。", ability: null },
   { id: "santa", name: "ホーリーサンタ", category: "limited", rarity: "UR", color: "#facc15", moveSpeed: RUN_SPEED, description: "12月31日までの限定UR。水色ボディにサンタ帽子と白・黄色の光るドット粒子。", ability: null },
-  { id: "ray", name: "RAY（レイ）", category: "special", rarity: "EX", color: "#74f0ff", moveSpeed: RAY_SPEED, description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が300になり、移動すると水色の雷の残像をまとう。", ability: { type: "runSpeed", value: RAY_SPEED } },
+  { id: "ray", name: "RAY（レイ）", category: "special", rarity: "EX", color: "#74f0ff", moveSpeed: RAY_SPEED, description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が340になり、移動すると水色の雷の残像をまとう。", ability: { type: "runSpeed", value: RAY_SPEED } },
 ];
 
 export function getCharacter(id: string): CharacterDefinition {
