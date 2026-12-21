@@ -279,7 +279,7 @@ export function renderGame(
             ? "#c9a7ff"
             : skin === "santa"
               ? "#ff5a5a"
-              : coral;
+              : "#ff9b45";
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
