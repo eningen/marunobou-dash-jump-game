@@ -2524,3 +2524,60 @@ footer button {
     transition: none;
   }
 }
+
+
+/* =========================================
+   Stage 7: Lightning Parkour / RAY / Diamonds
+   ========================================= */
+.diamond-counter {
+  position:absolute; top:46px; right:24px; z-index:11; display:inline-flex; align-items:center; gap:7px;
+  padding:4px 11px 4px 9px; border-radius:999px; border:1px solid rgba(192,132,252,.55);
+  background:rgba(24,16,48,.58); color:#f3e8ff; font:700 12px monospace; letter-spacing:.04em;
+  pointer-events:none; backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  box-shadow:0 0 14px rgba(168,85,247,.28);
+}
+.diamond-icon { width:11px; height:11px; background:linear-gradient(135deg,#f3e8ff 0%,#c084fc 45%,#7c3aed 100%); transform:rotate(45deg); border-radius:2px; box-shadow:0 0 8px #c084fc; flex-shrink:0; }
+.diamond-count { display:inline-block; animation:diamond-pop .3s ease-out; }
+.diamond-counter.all-collected { border-color:#f3e8ff; background:rgba(88,28,135,.72); box-shadow:0 0 18px rgba(216,180,254,.6); }
+.diamond-all { color:#fde68a; font-size:10px; letter-spacing:.06em; animation:diamond-all-pulse .9s ease-in-out infinite alternate; }
+@keyframes diamond-pop { 0% { transform:scale(1.45); color:#fff; text-shadow:0 0 12px #d8b4fe; } 100% { transform:scale(1); } }
+@keyframes diamond-all-pulse { from { opacity:.65; } to { opacity:1; } }
+@media (max-width:760px) { .diamond-counter { top:40px; right:14px; padding:3px 9px 3px 7px; font-size:11px; } .diamond-all { font-size:9px; } }
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse) { .diamond-counter { top:46px; right:max(18px,env(safe-area-inset-right)); font-size:12px; } }
+.diamond-best { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:4px 10px; margin-top:18px; padding:10px 12px; border:1px solid rgba(192,132,252,.4); border-radius:8px; background:rgba(168,85,247,.08); font-size:10px; color:var(--soft-ink); }
+.diamond-best strong { font:700 15px monospace; color:#7c3aed; }
+.diamond-best small { flex-basis:100%; font-size:9px; color:#7c3aed; }
+.app-shell.xmas-theme .diamond-best { background:rgba(168,85,247,.16); border-color:rgba(216,180,254,.45); }
+.app-shell.xmas-theme .diamond-best strong,.app-shell.xmas-theme .diamond-best small { color:#e9d5ff; }
+.stage7-reward { display:grid; gap:8px; justify-items:center; margin:0 auto 18px; padding:12px 16px; max-width:360px; border:1px solid rgba(192,132,252,.6); border-radius:10px; background:rgba(88,28,135,.45); color:#f3e8ff; font-size:12px; line-height:1.8; }
+.stage7-reward strong { font-size:14px; color:#fff; } .stage7-reward p { margin:0; }
+.stage7-banner { font:800 12px monospace; letter-spacing:.12em; color:#fde68a; text-shadow:0 0 12px rgba(253,230,138,.8); animation:diamond-all-pulse .9s ease-in-out infinite alternate; }
+.stage7-retry { min-height:40px; padding:8px 14px; border:1px solid #c084fc; border-radius:6px; background:rgba(168,85,247,.25); color:#fff; font-size:11px; }
+.stage7-prompt h2 { margin-bottom:10px; }
+.stage7-prompt-text { font-size:13px!important; line-height:2!important; color:var(--ink)!important; }
+.stage7-prompt-actions { display:grid; gap:8px; justify-items:center; margin-top:18px; }
+.stage7-prompt-actions .primary-button { width:100%; }
+.stage7-prompt-error { color:#dc2626!important; font-size:11px!important; margin:0!important; }
+.stage7-back { margin:0; min-height:40px; color:var(--soft-ink); }
+.app-shell.xmas-theme .stage7-prompt-text { color:#f1faee!important; }
+.stage-number-card.stage-seven-card { border-color:#38bdf8; background:#e6f7ff; color:#0369a1; }
+.stage-number-card.stage-seven-card:hover { border-color:#0284c7; background:#d4f0ff; }
+.stage-number-card.stage-seven-card.selected { border-color:#0369a1; background:linear-gradient(135deg,#0ea5e9,#7c3aed); color:#fff; box-shadow:0 0 0 3px #bae6fd; }
+.stage-number-card .stage-seven-tag { margin-top:-2px; color:#7c3aed; font-size:8px; font-weight:900; line-height:1; letter-spacing:.06em; }
+.stage-number-card.stage-seven-card.selected .stage-seven-tag { color:#e0f2fe; }
+.character-category { margin-top:18px; }
+.character-category-heading { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 8px; font-size:13px; }
+.character-category-heading small { font-size:10px; font-weight:400; color:var(--soft-ink); }
+.category-badge { display:inline-flex; align-items:center; gap:3px; padding:3px 9px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.04em; border:1px solid transparent; }
+.category-normal { background:var(--soft-mint); color:oklch(.4 .08 175); border-color:oklch(.7 .09 172 / .4); }
+.category-limited { background:#fef3c7; color:#92400e; border-color:#f59e0b66; }
+.category-special { background:linear-gradient(120deg,#cffafe,#e9d5ff); color:#0e7490; border-color:#38bdf888; box-shadow:0 0 10px #38bdf844; }
+.category-item { background:var(--soft-coral); color:oklch(.45 .12 32); border-color:oklch(.73 .17 32 / .35); }
+.rarity-EX { --rarity:#22d3ee; }
+.rarity-EX .rarity-badge { background:linear-gradient(135deg,#67e8f9,#a78bfa); color:#083344; box-shadow:0 0 12px #22d3ee88; animation:ray-badge-pulse 1.6s ease-in-out infinite alternate; }
+@keyframes ray-badge-pulse { from { box-shadow:0 0 6px #22d3ee66; } to { box-shadow:0 0 16px #a78bfa; } }
+.skin-ray { background:#74f0ff; box-shadow:0 0 14px #22d3ee,0 0 22px #a78bfa66; }
+.skin-ray:after { background:#083b52; }
+.app-shell.xmas-theme .category-badge { border-color:#52765e; }
+.app-shell.xmas-theme .character-category-heading small { color:#c3d8ca; }
+@media (prefers-reduced-motion:reduce) { .diamond-count,.diamond-all,.stage7-banner,.rarity-EX .rarity-badge { animation:none; } }
