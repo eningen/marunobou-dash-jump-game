@@ -29,7 +29,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, formatTime, levels, step, timerPhase } from "./engine";
+import { createGame, formatTime, levels, step, timerPhase, turretPhase } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
@@ -331,6 +331,8 @@ function ParkourGame() {
           const checkpoint = s.checkpoint;
           const grounded = s.grounded;
           const wallKicks = s.wallKicks;
+          const padsUsed = s.padBoosts;
+          const turrets = (l.walls ?? []).map((w, i) => (w.turret ? turretPhase(s, i) : ""));
           const timers = l.platforms.map((p, i) => (p.timer ? timerPhase(s, i) : ""));
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
@@ -341,6 +343,18 @@ function ParkourGame() {
           step(s, input.current, l, 1 / 120);
           input.current.jump = false;
           input.current.dash = false;
+          if (s.padBoosts > padsUsed) {
+            tone(620, 0, 0.08);
+            tone(930, 0.05, 0.16);
+          }
+          for (let i = 0; i < turrets.length; i++) {
+            const before = turrets[i];
+            if (!before) continue;
+            const after = turretPhase(s, i);
+            if (after === before) continue;
+            if (after === "warn") tone(1320, 0, 0.05);
+            else if (after === "fire") tone(300, 0, 0.1);
+          }
           for (let i = 0; i < timers.length; i++) {
             const before = timers[i];
             if (!before) continue;
@@ -1175,6 +1189,7 @@ function ParkourGame() {
                   <li><kbd>🔈 BGM</kbd> スマホのマナーモードを解除し、端末の音量を上げてからBGMをONにすると、クリスマスBGMが聞こえやすくなります。</li>
                   <li><kbd>ステージ4</kbd> 金色の壁に触れたらすぐジャンプ。壁キックで反対側へ飛ぼう！</li>
                   <li><kbd>ステージ5</kbd> 数字の足場は触れてから5秒で消え、3秒後に復活。赤いトゲの床や壁は触れるとミス！</li>
+                  <li><kbd>ステージ6</kbd> 数字の足場は触れてから1秒で消える！ 赤い予告のあとに飛んでくるトゲはジャンプでかわそう。紫のジャンプ台は斜め上へ。右側の壁をキックすると左のトゲ床へ飛ばされるので、右の壁はキックせず左へ少し離れてから二段ジャンプ！</li>
                   <li><kbd>チェックポイント</kbd> 旗を通過すると、落下しても最後に通過した旗から再スタート。</li>
                   <li><kbd>ダッシュ</kbd> SHIFTで向いている方向へ加速。ジャンプと組み合わせると遠くへ届きやすいよ。</li>
                 </ul>
@@ -1212,6 +1227,12 @@ function ParkourGame() {
                   </li>
                   <li>
                     <kbd>SPIKE</kbd> 赤いトゲの床・壁に触れるとミス
+                  </li>
+                  <li>
+                    <kbd>BOOST</kbd> 紫のジャンプ台に乗ると斜め上へ大きく発射（空中ジャンプ1回ぶんは残る）
+                  </li>
+                  <li>
+                    <kbd>TURRET</kbd> 赤い予告線のあと、壁から追尾トゲが飛び出す。ジャンプでかわそう（壁キック不可）
                   </li>
                 </ul>
                 <p>
