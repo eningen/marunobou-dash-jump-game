@@ -23,6 +23,7 @@ export function getMissionsList(): Mission[] {
     { id: "clear_stage_0", title: "ステージ1をクリア", category: "starter", target: 1, reward: 4, statKey: "clear_stage_0" },
     { id: "clear_stage_1", title: "ステージ2をクリア", category: "starter", target: 1, reward: 4, statKey: "clear_stage_1" },
     { id: "clear_stage_4", title: "ステージ5をクリア", category: "starter", target: 1, reward: 5, statKey: "clear_stage_4" },
+    { id: "clear_stage_5", title: "ステージ6をクリア", category: "starter", target: 1, reward: 5, statKey: "clear_stage_5" },
     { id: "rta_stage_0_15s", title: "【上級】RTAステージ1を15秒以内でクリア", category: "starter", target: 15000, reward: 10, statKey: "rta_stage_0_best" },
     { id: `daily_clear_${today}`, title: "ステージを1回クリアする", category: "daily", target: 1, reward: 3, statKey: `clears_${today}` },
     { id: `daily_jump_${today}`, title: "1日20回ジャンプする", category: "daily", target: 20, reward: 2, statKey: `jumps_${today}` },
