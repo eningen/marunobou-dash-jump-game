@@ -55,3 +55,13 @@ describe("daily and achievement missions", () => {
     expect(missions.find((m) => m.id === "rta_stage_0_15s")?.target).toBe(15000);
   });
 });
+describe("gacha skin categories", () => {
+  it("groups gacha skins by category and keeps RAY out of the gacha pool", () => {
+    expect(prizes.filter((p) => p.kind === "skin" && p.category === "normal").map((p) => p.id)).toEqual(["mint", "sky", "aurora"]);
+    expect(prizes.filter((p) => p.kind === "skin" && p.category === "limited").map((p) => p.id)).toEqual(["santa"]);
+    expect(prizes.some((p) => p.id === "ray")).toBe(false);
+    expect(specialCharacter.id).toBe("ray");
+    expect(specialCharacter.category).toBe("special");
+  });
+});
+
