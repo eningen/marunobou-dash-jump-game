@@ -2415,6 +2415,7 @@ footer button {
     align-items: flex-end;
     gap: 14px;
     touch-action: none;
+    margin-bottom: 24px; /* 按钮群だけ少し上に持ち上げる */
   }
   .overlay-btn {
     display: flex;
