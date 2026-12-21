@@ -300,7 +300,15 @@ export function renderGame(
   const activePlayerColor = s.wallKick > 0 ? "#ffd16b" : s.dash > 0 ? teal : playerColor;
   ctx.shadowColor = activePlayerColor;
   ctx.shadowBlur = s.wallKick > 0 ? 24 : 16;
-  ctx.fillStyle = activePlayerColor;
+  if (skin === "aurora" && s.wallKick <= 0 && s.dash <= 0) {
+    const auroraBody = ctx.createLinearGradient(s.x, s.y, s.x + 24, s.y + 26);
+    auroraBody.addColorStop(0, "#ff7865");
+    auroraBody.addColorStop(0.5, "#63e6cf");
+    auroraBody.addColorStop(1, "#b391ff");
+    ctx.fillStyle = auroraBody;
+  } else {
+    ctx.fillStyle = activePlayerColor;
+  }
   ctx.fillRect(s.x, s.y, 24, 26);
   if (s.wallKick > 0) {
     ctx.globalAlpha = 0.6;
