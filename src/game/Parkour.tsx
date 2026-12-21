@@ -1002,6 +1002,46 @@ function ParkourGame() {
                           ? "準備ができたら、続きを走ろう。"
                           : "二段ジャンプとダッシュで、屋根から屋根へ。"}
                     </p>
+                    {status === "won" && levelRef.current === STAGE7_INDEX && (
+                      <div className="stage7-reward" role="status" aria-live="polite">
+                        {stage7Saving ? (
+                          <p>ダイヤ報酬を確認・保存中…</p>
+                        ) : stage7Error ? (
+                          <>
+                            <p role="alert">{stage7Error}</p>
+                            <button type="button" className="stage7-retry" onClick={retryStage7}>もう一度保存する</button>
+                          </>
+                        ) : stage7Result ? (
+                          stage7Result.runAllCollected ? (
+                            <>
+                              <span className="stage7-banner">✦ ALL COLLECTED! ✦</span>
+                              {stage7Result.characterAdded ? (
+                                <>
+                                  <strong>特殊キャラ「RAY」を獲得！</strong>
+                                  <p>
+                                    ガチャ5回分のコイン +{stage7Result.coinsAdded} も受け取りました。
+                                    <br />
+                                    着せ替えの「🆕特殊キャラ」から装備できます。
+                                  </p>
+                                </>
+                              ) : (
+                                <>
+                                  <strong>全ダイヤ回収 達成！</strong>
+                                  <p>報酬（RAY・ガチャ5回分コイン）は受け取り済みです。</p>
+                                </>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <strong>ダイヤ {stage7Result.lastCollected} / {stage7Result.total}</strong>
+                              <p>12個すべて集めてクリアすると、特殊キャラ「RAY」とガチャ5回分のコインを獲得！</p>
+                            </>
+                          )
+                        ) : (
+                          <p>ダイヤ {stats.diamonds} / {totalDiamonds}</p>
+                        )}
+                      </div>
+                    )}
                     <button className="primary-button" disabled={!mounted} onClick={start}>
                       <Play size={16} fill="currentColor" />
                       {status === "won"
