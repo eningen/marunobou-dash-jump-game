@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { beginRun, finishRun } from "@/lib/ranking.functions";
-import { encodeInput, MAX_TICKS } from "./rta";
+import { encodeInput, MAX_TICKS, STAGE7_MAX_TICKS } from "./rta";
 import Ranking from "./Ranking";
 import Rewards from "./Rewards";
 import { PlayerProvider, usePlayer } from "./Player";
 import { canUseWing, registrationNotice, isSantaEventActive } from "./rewards";
-import { saveRecord, useWing, reportActivity } from "@/lib/rewards.functions";
+import { saveRecord, useWing, reportActivity, completeStage7 } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import {
   ArrowRight,
