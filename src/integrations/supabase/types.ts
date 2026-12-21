@@ -191,6 +191,48 @@ export type Database = {
         }
         Relationships: []
       }
+      player_stage_progress: {
+        Row: {
+          all_collected: boolean
+          best_collected: number
+          cleared: boolean
+          reward_claimed: boolean
+          reward_claimed_at: string | null
+          stage: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          all_collected?: boolean
+          best_collected?: number
+          cleared?: boolean
+          reward_claimed?: boolean
+          reward_claimed_at?: string | null
+          stage: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          all_collected?: boolean
+          best_collected?: number
+          cleared?: boolean
+          reward_claimed?: boolean
+          reward_claimed_at?: string | null
+          stage?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "player_stage_progress_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rta_runs: {
         Row: {
           finished_at: string | null
