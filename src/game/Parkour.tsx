@@ -532,7 +532,15 @@ function ParkourGame() {
   }, []);
   const isXmas = isSantaEventActive();
   const touch = (key: keyof Input, value: boolean) => {
-    if (value || key === "left" || key === "right") input.current[key] = value;
+    if (key === "left") {
+      input.current.left = value;
+      if (value) input.current.right = false;
+    } else if (key === "right") {
+      input.current.right = value;
+      if (value) input.current.left = false;
+    } else {
+      input.current[key] = value;
+    }
     if (value && key === "jump") jumpsCountRef.current += 1;
     if (value && key === "dash") dashesCountRef.current += 1;
     if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
@@ -755,7 +763,9 @@ function ParkourGame() {
                     }}
                     onPointerUp={() => touch("dash", false)}
                     onPointerCancel={() => touch("dash", false)}
+                    onPointerLeave={() => touch("dash", false)}
                     onLostPointerCapture={() => touch("dash", false)}
+                    onContextMenu={(e) => e.preventDefault()}
                   >
                     <Zap size={22} />
                     <span>DASH</span>
@@ -772,7 +782,9 @@ function ParkourGame() {
                     }}
                     onPointerUp={() => touch("jump", false)}
                     onPointerCancel={() => touch("jump", false)}
+                    onPointerLeave={() => touch("jump", false)}
                     onLostPointerCapture={() => touch("jump", false)}
+                    onContextMenu={(e) => e.preventDefault()}
                   >
                     <ArrowUpRight size={28} />
                     <span>JUMP</span>
