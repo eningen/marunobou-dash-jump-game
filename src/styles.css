@@ -2173,6 +2173,32 @@ footer button {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+.stage-number-card.stage-six-card {
+  border-color: #78609a;
+  background: #f0eaf6;
+  color: #624780;
+}
+.stage-number-card.stage-six-card:hover {
+  border-color: #624780;
+  background: #e8def2;
+}
+.stage-number-card.stage-six-card.selected {
+  border-color: #624780;
+  background: #624780;
+  color: #fff;
+  box-shadow: 0 0 0 3px #d9cbe8;
+}
+.stage-number-card .stage-six-difficulty {
+  margin-top: -2px;
+  color: #c52d3a;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.08em;
+}
+.stage-number-card.stage-six-card.selected .stage-six-difficulty {
+  color: #ffb8c0;
+}
 .stage-number-card:hover {
   transform: translateY(-2px);
   border-color: var(--coral);
