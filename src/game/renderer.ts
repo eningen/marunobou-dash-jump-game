@@ -312,7 +312,7 @@ export function renderGame(
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";
   ctx.fillRect(s.x + 3, s.y + 3, 18, 6);
-  ctx.fillStyle = ink;
+  ctx.fillStyle = skin === "ray" ? "#083b52" : ink;
   ctx.fillRect(s.x + (s.facing > 0 ? 15 : 5), s.y + 10, 4, 4);
   ctx.fillStyle = "#f9d1b5";
   ctx.fillRect(s.x + 2, s.y + 27, 7, 5);
