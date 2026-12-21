@@ -6,8 +6,44 @@ import { drawGacha, equipSkin, getMissionsData, claimMission } from "@/lib/rewar
 import { useAccount } from "./Account";
 import { usePlayer } from "./Player";
 import { GoogleButton } from "./Ranking";
-import { prizes, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance } from "./rewards";
+import { prizes, specialCharacter, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance, STAGE7_REWARD_COINS, SPECIAL_CHARACTER_ID } from "./rewards";
+import { CHARACTER_CATEGORIES } from "./characters";
+import type { CharacterId } from "./characters";
 import { getMissionsList } from "./missions";
+
+type CharacterCardItem = { id: string; name: string; rarity: string; color: string; description: string };
+
+function CharacterCard({
+  item,
+  quantity,
+  equipped,
+  pending,
+  lockedLabel,
+  onEquip,
+}: {
+  item: CharacterCardItem;
+  quantity: number;
+  equipped: boolean;
+  pending: boolean;
+  lockedLabel?: string;
+  onEquip: () => void;
+}) {
+  const isDefault = item.id === "default";
+  const owned = isDefault || quantity > 0;
+  return (
+    <article className={`inventory-item rarity-${item.rarity}`}>
+      <span className="rarity-badge">{item.rarity}</span>
+      <span className={`skin-preview skin-${item.id}`} aria-hidden="true" />
+      <h4>{item.name}</h4>
+      <p>{item.description}</p>
+      <span>{isDefault ? "いつでも着用可能" : `所持 ${quantity}個`}</span>
+      <button disabled={!owned || pending || equipped} onClick={onEquip}>
+        {equipped ? "着用中" : owned ? (isDefault ? "通常カラーに戻す" : "着せ替える") : (lockedLabel ?? "未所持")}
+      </button>
+    </article>
+  );
+}
+
 export default function Rewards() {
   const { user, ready } = useAccount();
   const { player } = usePlayer();
@@ -35,6 +71,15 @@ export default function Rewards() {
     request.current ??= crypto.randomUUID();
     gacha.mutate({ data: { requestId: request.current } });
   }
+  const normalSkins = prizes.filter((p) => p.kind === "skin" && p.category === "normal");
+  const limitedSkins = prizes.filter((p) => p.kind === "skin" && p.category === "limited");
+  const helperItems = prizes.filter((p) => p.kind === "helper");
+  const categoryItems: Record<string, CharacterCardItem[]> = {
+    normal: [{ id: "default", name: "通常ランナー", rarity: "N", color: "#ff7865", description: "標準カラー。移動速度は265。" }, ...normalSkins],
+    limited: [...limitedSkins],
+    special: [specialCharacter],
+  };
+  const equipCharacter = (id: string) => wear.mutate({ data: { skin: id as CharacterId } });
   return <>
     <span className="eyebrow">DAILY BONUS / CAPSULE</span><h2>ログインボーナス＆ガチャ</h2>
     <p>毎日3コイン。通算10・20・30日…は2倍の6コイン！ 1コインで1回、タップして回せます。</p>
@@ -52,11 +97,37 @@ export default function Rewards() {
         {!revealed ? <button className="reveal-button" onClick={() => setRevealed(true)}><Gift size={38} /><span>タップしてカプセルを開ける</span></button> : <><span className="rarity-badge">{result.rarity}</span><Sparkles size={36} /><h3>{result.name}</h3><p>{result.description}</p><p>持ち物に保存しました。重複分も残ります。</p><button onClick={() => { setResult(null); gacha.reset(); }}>受け取って次へ</button></>}
       </div>}
       <h3 className="inventory-heading"><Shirt size={18} /> 持ち物・着せ替え</h3>
-      <button className="default-skin" disabled={wear.isPending || wallet?.equipped_skin === "default"} onClick={() => wear.mutate({ data: { skin: "default" } })}>{wallet?.equipped_skin === "default" ? "通常カラーを着用中" : "通常カラーに戻す"}</button>
-      <div className="inventory-grid">{prizes.map(p => {
-        const quantity = player.items.find(i => i.item_id === p.id)?.quantity ?? 0;
-        return <article className={`inventory-item rarity-${p.rarity}`} key={p.id}><span className="rarity-badge">{p.rarity}</span>{p.kind === "helper" ? <Wind size={24} /> : <span className={`skin-preview skin-${p.id}`} aria-hidden="true" />}<h4>{p.name}</h4><p>{p.description}</p><span>所持 {quantity}個</span>{p.kind === "skin" && <button disabled={!quantity || wear.isPending || wallet?.equipped_skin === p.id} onClick={() => wear.mutate({ data: { skin: p.id } })}>{wallet?.equipped_skin === p.id ? "着用中" : "着せ替える"}</button>}</article>;
-      })}</div>
+      {CHARACTER_CATEGORIES.map((category) => (
+        <section className={`character-category character-category-${category.id}`} key={category.id}>
+          <h4 className="character-category-heading">
+            <span className={`category-badge category-${category.id}`}>{category.isNew ? "🆕" : ""}{category.label}</span>
+            {category.id === "special" && <small>ステージ7「ライトニング・パルクール」の全ダイヤ回収報酬（要参加登録）</small>}
+          </h4>
+          <div className="inventory-grid">
+            {categoryItems[category.id]!.map((item) => {
+              const quantity = player.items.find((i) => i.item_id === item.id)?.quantity ?? 0;
+              return (
+                <CharacterCard
+                  key={item.id}
+                  item={item}
+                  quantity={quantity}
+                  equipped={wallet?.equipped_skin === item.id}
+                  pending={wear.isPending}
+                  lockedLabel={item.id === SPECIAL_CHARACTER_ID ? `ステージ7で全ダイヤ回収（+${STAGE7_REWARD_COINS}コイン）` : undefined}
+                  onEquip={() => equipCharacter(item.id)}
+                />
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      <section className="character-category">
+        <h4 className="character-category-heading"><span className="category-badge category-item">お助けアイテム</span></h4>
+        <div className="inventory-grid">{helperItems.map((p) => {
+          const quantity = player.items.find((i) => i.item_id === p.id)?.quantity ?? 0;
+          return <article className={`inventory-item rarity-${p.rarity}`} key={p.id}><span className="rarity-badge">{p.rarity}</span><Wind size={24} /><h4>{p.name}</h4><p>{p.description}</p><span>所持 {quantity}個</span></article>;
+        })}</div>
+      </section>
       <section className="missions-container">
         <h3 className="missions-heading"><Trophy size={18} /> クリスマス＆デイリーミッション</h3>
         {!missionsQuery.data ? <p role="status">ミッションを読み込み中…</p> : <div className="missions-list">
@@ -83,6 +154,6 @@ export default function Rewards() {
       </section>
       {wear.isError && <p role="alert">着せ替えを保存できませんでした。もう一度お試しください。</p>}
     </>}
-    <details className="gacha-odds"><summary>排出確率・アイテムのルール</summary><p>{prizes.map(p => `${p.rarity} ${p.name} ${prizeChance(p.id)}％`).join(" / ")}<br />サンタURは2026年12月31日 23:59（日本時間）まで排出。終了後は排出されませんが、所持済みなら着せ替え可能です。着せ替えは何度でも使用できます。スカイウィングは1回につき1個消費、通常プレイ専用です。コイン・持ち物・記録はアカウントに保存されます。</p></details>
+    <details className="gacha-odds"><summary>排出確率・アイテムのルール</summary><p>{prizes.map(p => `${p.rarity} ${p.name} ${prizeChance(p.id)}％`).join(" / ")}<br />サンタURは2026年12月31日 23:59（日本時間）まで排出。終了後は排出されませんが、所持済みなら着せ替え可能です。着せ替えは何度でも使用できます。スカイウィングは1回につき1個消費、通常プレイ専用です。特殊キャラ「RAY」はガチャからは排出されず、ステージ7の全ダイヤ回収報酬（要参加登録）で獲得できます。コイン・持ち物・記録はアカウントに保存されます。</p></details>
   </>;
 }
