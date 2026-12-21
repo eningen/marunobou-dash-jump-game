@@ -1,13 +1,23 @@
+import { STAGE7_INDEX } from "./characters";
+
 export const registrationNotice = "新規登録するとログインボーナス・ガチャ・ランキングに挑戦できます。ゲームは登録不要です。";
 export const santaEventEndsAt = Date.parse("2026-12-31T15:00:00.000Z"); // 2027-01-01 00:00 JST
 export function isSantaEventActive(now = Date.now()) { return now < santaEventEndsAt; }
 export const prizes = [
-  { id: "mint", name: "ミントランナー", rarity: "N", chance: 55, kind: "skin", color: "#63e6cf", description: "夜景に映えるミントの着せ替え。" },
-  { id: "sky", name: "スカイブルー", rarity: "R", chance: 29.5, kind: "skin", color: "#69baff", description: "青い光をまとって屋根を駆ける。" },
-  { id: "wing", name: "スカイウィング", rarity: "SR", chance: 12, kind: "helper", color: "#b391ff", description: "通常プレイで4秒間飛行。1回使うと1個消費。" },
-  { id: "aurora", name: "オーロラランナー", rarity: "SSR", chance: 3, kind: "skin", color: "#ffd16b", description: "虹色のオーラをまとった特別な着せ替え。" },
-  { id: "santa", name: "ホーリーサンタ", rarity: "UR", chance: 0.5, kind: "skin", color: "#facc15", description: "12月31日までの限定UR！水色ボディにサンタ帽子と白・黄色の光るドット粒子。" },
+  { id: "mint", name: "ミントランナー", rarity: "N", chance: 55, kind: "skin", category: "normal", color: "#63e6cf", description: "夜景に映えるミントの着せ替え。" },
+  { id: "sky", name: "スカイブルー", rarity: "R", chance: 29.5, kind: "skin", category: "normal", color: "#69baff", description: "青い光をまとって屋根を駆ける。" },
+  { id: "wing", name: "スカイウィング", rarity: "SR", chance: 12, kind: "helper", category: "item", color: "#b391ff", description: "通常プレイで4秒間飛行。1回使うと1個消費。" },
+  { id: "aurora", name: "オーロラランナー", rarity: "SSR", chance: 3, kind: "skin", category: "normal", color: "#ffd16b", description: "虹色のオーラをまとった特別な着せ替え。" },
+  { id: "santa", name: "ホーリーサンタ", rarity: "UR", chance: 0.5, kind: "skin", category: "limited", color: "#facc15", description: "12月31日までの限定UR！水色ボディにサンタ帽子と白・黄色の光るドット粒子。" },
 ] as const;
+// 特殊キャラ（ガチャ対象外・ステージ7の全ダイヤ回収報酬。要参加登録）
+export const specialCharacters = [
+  { id: "ray", name: "RAY（レイ）", rarity: "EX", kind: "skin", category: "special", color: "#74f0ff", description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が300になり、移動すると水色の雷の残像をまとう（ランキングでは速度アップなし）。" },
+] as const;
+export const specialCharacter = specialCharacters[0];
+export const SPECIAL_CHARACTER_ID = "ray";
+export const STAGE7_REWARD_COINS = 5;
+export const STAGE7_STAGE_INDEX = STAGE7_INDEX;
 export function prizeChance(id: (typeof prizes)[number]["id"], now = Date.now()) {
   if (!isSantaEventActive(now)) return id === "sky" ? 30 : id === "santa" ? 0 : prizes.find(p => p.id === id)!.chance;
   return prizes.find(p => p.id === id)!.chance;
