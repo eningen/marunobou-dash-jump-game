@@ -4,7 +4,8 @@ export type Platform = {
   w: number;
   checkpoint?: boolean;
   /** タイマー足場: 触れると5秒後に3秒間消える（ステージ5以降でも再利用可能） */
-  timer?: boolean;\n  timerDelay?: number;
+  timer?: boolean;
+  timerDelay?: number;
   /** トゲ床: 上面のトゲに触れるとミス */
   spikes?: boolean;
 };
@@ -15,13 +16,16 @@ export type Wall = {
   h: number;
   /** トゲ壁: 側面に触れるとミス（壁キック不可） */
   spikes?: boolean;
+  turret?: boolean;
 };
+export type JumpPad = { x: number; y: number; w: number; vx?: number; vy?: number };
 export type Level = {
   name: string;
   subtitle: string;
   difficulty: string;
   platforms: Platform[];
   walls?: Wall[];
+  jumpPads?: JumpPad[];
   length: number;
 };
 export const levels: Level[] = [
@@ -133,27 +137,46 @@ export const levels: Level[] = [
     ],
   },
   {
-    name: "パルス・カタパルト", subtitle: "1秒の足場、迫る追尾トゲ。", difficulty: "CHALLENGER", length: 5120,
+    name: "パルス・カタパルト",
+    subtitle: "1秒の足場、迫る追尾トゲ。",
+    difficulty: "CHALLENGER",
+    length: 5120,
     walls: [
-      { x: 1320, y: 250, w: 28, h: 90, turret: true }, { x: 2700, y: 220, w: 28, h: 90, turret: true },
-      { x: 4120, y: 210, w: 28, h: 90, turret: true }, { x: 3380, y: 150, w: 24, h: 220 },
+      { x: 1320, y: 250, w: 28, h: 90, turret: true },
+      { x: 2700, y: 220, w: 28, h: 90, turret: true },
+      { x: 4120, y: 210, w: 28, h: 90, turret: true },
+      { x: 3380, y: 150, w: 24, h: 220 },
     ],
-    jumpPads: [{ x: 1940, y: 410, w: 70, vx: 480, vy: -710 }, { x: 3660, y: 400, w: 70, vx: 500, vy: -720 }],
+    jumpPads: [
+      { x: 1940, y: 410, w: 70, vx: 480, vy: -710 },
+      { x: 3660, y: 400, w: 70, vx: 500, vy: -720 },
+    ],
     platforms: [
-      { x: 0, y: 430, w: 260 }, { x: 340, y: 400, w: 120, timer: true, timerDelay: 1 },
-      { x: 530, y: 370, w: 120, timer: true, timerDelay: 1 }, { x: 720, y: 340, w: 120, timer: true, timerDelay: 1 },
-      { x: 920, y: 390, w: 220, checkpoint: true }, { x: 1210, y: 370, w: 100, timer: true, timerDelay: 1 },
-      { x: 1390, y: 350, w: 110 }, { x: 1570, y: 320, w: 110, timer: true, timerDelay: 1 },
-      { x: 1750, y: 380, w: 220, checkpoint: true }, { x: 2020, y: 440, w: 320, spikes: true },
-      { x: 2400, y: 330, w: 180 }, { x: 2640, y: 380, w: 220, checkpoint: true },
-      { x: 2930, y: 340, w: 110, timer: true, timerDelay: 1 }, { x: 3110, y: 310, w: 110, timer: true, timerDelay: 1 },
-      { x: 3230, y: 440, w: 140, spikes: true }, { x: 3410, y: 370, w: 220, checkpoint: true },
-      { x: 3740, y: 440, w: 300, spikes: true }, { x: 4160, y: 320, w: 120, timer: true, timerDelay: 1 },
-      { x: 4350, y: 300, w: 120, timer: true, timerDelay: 1 }, { x: 4540, y: 380, w: 200, checkpoint: true },
+      { x: 0, y: 430, w: 260 },
+      { x: 340, y: 400, w: 120, timer: true, timerDelay: 1 },
+      { x: 530, y: 370, w: 120, timer: true, timerDelay: 1 },
+      { x: 720, y: 340, w: 120, timer: true, timerDelay: 1 },
+      { x: 920, y: 390, w: 220, checkpoint: true },
+      { x: 1210, y: 370, w: 100, timer: true, timerDelay: 1 },
+      { x: 1390, y: 350, w: 110 },
+      { x: 1570, y: 320, w: 110, timer: true, timerDelay: 1 },
+      { x: 1750, y: 380, w: 220, checkpoint: true },
+      { x: 2020, y: 440, w: 320, spikes: true },
+      { x: 2400, y: 330, w: 180 },
+      { x: 2640, y: 380, w: 220, checkpoint: true },
+      { x: 2930, y: 340, w: 110, timer: true, timerDelay: 1 },
+      { x: 3110, y: 310, w: 110, timer: true, timerDelay: 1 },
+      { x: 3230, y: 440, w: 140, spikes: true },
+      { x: 3410, y: 370, w: 220, checkpoint: true },
+      { x: 3740, y: 440, w: 300, spikes: true },
+      { x: 4160, y: 320, w: 120, timer: true, timerDelay: 1 },
+      { x: 4350, y: 300, w: 120, timer: true, timerDelay: 1 },
+      { x: 4540, y: 380, w: 200, checkpoint: true },
       { x: 4800, y: 340, w: 320 },
     ],
   },
-];\nexport type TimerPhase = "idle" | "counting" | "gone";
+];
+export type TimerPhase = "idle" | "counting" | "gone";
 export type PlatformTimer = { phase: TimerPhase; remaining: number };
 export type GameState = {
   x: number; y: number; vx: number; vy: number; jumps: number; grounded: boolean;
@@ -162,13 +185,19 @@ export type GameState = {
   trail: { x: number; y: number }[];
   wallKick: number; wallDir: number; wallSide: number; wallKicks: number;
   /** タイマー足場の状態（足場インデックスごとに独立）。createGame / respawn で初期化。 */
-  timers: Record<number, PlatformTimer>;\n  padBoosts: number;
+  timers: Record<number, PlatformTimer>;
+  padBoosts: number;
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
 export const WALL_KICK_VX = 440;
 export const WALL_KICK_VY = -520;
 export const WALL_KICK_LOCK = 0.16;
-export const PLATFORM_TIMER = 5;\nexport type TurretPhase = "idle" | "warn" | "fire";\nexport function turretPhase(s: GameState, index: number): TurretPhase { const cycle = (s.time + index * 0.9) % 3; return cycle >= 2.5 ? "fire" : cycle >= 1.8 ? "warn" : "idle"; }
+export const PLATFORM_TIMER = 5;
+export type TurretPhase = "idle" | "warn" | "fire";
+export function turretPhase(s: GameState, index: number): TurretPhase {
+  const cycle = (s.time + index * 0.9) % 3;
+  return cycle >= 2.5 ? "fire" : cycle >= 1.8 ? "warn" : "idle";
+}
 export const PLATFORM_RESPAWN = 3;
 export const SPIKE_H = 14;
 export function createGame(): GameState {
@@ -188,8 +217,8 @@ export function respawn(s: GameState, level: Level) {
 export function timerPhase(s: GameState, index: number): TimerPhase {
   return s.timers[index]?.phase ?? "idle";
 }
-export function timerRemaining(s: GameState, index: number): number {
-  return s.timers[index]?.remaining ?? PLATFORM_TIMER;
+export function timerRemaining(s: GameState, index: number, delay = PLATFORM_TIMER): number {
+  return s.timers[index]?.remaining ?? delay;
 }
 function timerOf(s: GameState, index: number, delay = PLATFORM_TIMER): PlatformTimer {
   let t = s.timers[index];
@@ -227,7 +256,8 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   // Timer runs by game dt, independent of frame rate.
   level.platforms.forEach((p, i) => {
     if (!p.timer) return;
-    const delay = p.timerDelay ?? PLATFORM_TIMER;\n    const t = timerOf(s, i, delay);
+    const delay = p.timerDelay ?? PLATFORM_TIMER;
+    const t = timerOf(s, i, delay);
     if (t.phase === "idle") return;
     t.remaining -= dt;
     if (t.phase === "counting" && t.remaining <= 1e-9) {
@@ -265,7 +295,8 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
     else s.x = s.wallDir < 0 ? w.x + w.w : w.x - 24;
     s.wallKick = 0; s.dash = 0;
   }
-  s.y += s.vy * dt; s.grounded = false;\n  for (const pad of level.jumpPads ?? []) if (s.vy >= 0 && s.x + 24 > pad.x && s.x < pad.x + pad.w && oldBottom <= pad.y + 2 && s.y + 32 >= pad.y) { s.y = pad.y - 32; s.vy = pad.vy ?? -680; s.vx = pad.vx ?? 440; s.grounded = false; s.coyote = 0; s.dash = 0; s.jumps = 1; s.wallKick = 0; s.padBoosts++; }
+  s.y += s.vy * dt; s.grounded = false;
+  for (const pad of level.jumpPads ?? []) if (s.vy >= 0 && s.x + 24 > pad.x && s.x < pad.x + pad.w && oldBottom <= pad.y + 2 && s.y + 32 >= pad.y) { s.y = pad.y - 32; s.vy = pad.vy ?? -680; s.vx = pad.vx ?? 440; s.grounded = false; s.coyote = 0; s.dash = 0; s.jumps = 1; s.wallKick = 0; s.padBoosts++; }
   for (const w of walls) {
     if (s.x + 24 <= w.x || s.x >= w.x + w.w) continue;
     if (s.vy >= 0 && oldBottom <= w.y + 1 && s.y + 32 >= w.y) {
@@ -283,13 +314,15 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   });
   level.platforms.forEach((p, i) => {
     if (!p.timer) return;
-    const t = timerOf(s, i);
+    const delay = p.timerDelay ?? PLATFORM_TIMER;
+    const t = timerOf(s, i, delay);
     if (t.phase !== "idle") return;
     if (s.grounded && Math.abs(s.y + 32 - p.y) < 0.5 && s.x + 24 > p.x && s.x < p.x + p.w) {
       t.phase = "counting"; t.remaining = delay;
     }
   });
-  const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);\n  if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
+  const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
+  if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
   if (s.x > level.length - 40 && s.grounded) s.won = true;
   s.wallSide = wallContact(s, walls);
   s.trail.unshift({ x: s.x, y: s.y });
