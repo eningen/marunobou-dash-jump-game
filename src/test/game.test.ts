@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, PLATFORM_TIMER } from "../game/engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "../game/engine";
 import type { GameState, Level } from "../game/engine";
 const idle = { left: false, right: false, jump: false, dash: false };
 describe("parkour physics", () => {
@@ -310,6 +310,57 @@ describe("parkour physics", () => {
     expect(b.x).toBeGreaterThan(2688);
     expect(b.y).toBe(148);
     expect(b.wallKicks).toBeGreaterThanOrEqual(4);
+  });
+  it("stage 6 adds 1-second timer platforms, homing turret walls, a jump pad and checkpoints", () => {
+    const stage6 = levels[5]!;
+    expect(stage6.platforms.filter((p) => p.timer && p.timerDelay === 1).length).toBeGreaterThanOrEqual(6);
+    expect(stage6.walls?.filter((w) => w.turret).length).toBeGreaterThanOrEqual(2);
+    expect(stage6.jumpPads?.length).toBeGreaterThanOrEqual(1);
+    expect(stage6.platforms.filter((p) => p.checkpoint).length).toBeGreaterThanOrEqual(4);
+    // ステージ1〜5のタイマー足場は従来どおり5秒のまま
+    expect(levels[4]!.platforms.filter((p) => p.timer).every((p) => p.timerDelay === undefined)).toBe(true);
+  });
+  it("stage 6 timer platforms vanish 1 second after contact and revive after 3 seconds", () => {
+    const level: Level = {
+      name: "timer-1s-test",
+      subtitle: "",
+      difficulty: "TEST",
+      length: 1200,
+      platforms: [
+        { x: 0, y: 500, w: 400 },
+        { x: 200, y: 380, w: 120, timer: true, timerDelay: 1 },
+      ],
+    };
+    const s = createGame();
+    s.x = 210;
+    s.y = 348;
+    s.grounded = true;
+    s.vy = 0;
+    step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(timerRemaining(s, 1, 1)).toBeCloseTo(1, 5);
+    for (let i = 0; i < 110; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(s.grounded).toBe(true);
+    // 接触から1秒で消えて、乗っていたプレイヤーは落ちる
+    for (let i = 0; i < 15; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("gone");
+    expect(s.grounded).toBe(false);
+    for (let i = 0; i < 90; i++) step(s, idle, level, 1 / 120);
+    expect(s.y).toBe(468); // 下の床（y=500）に着地
+    expect(s.grounded).toBe(true);
+    // 3秒後に復活し、タイマーも1.0秒へ戻る
+    for (let i = 0; i < 300; i++) step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("idle");
+    expect(timerRemaining(s, 1, 1)).toBe(1);
+    // 復活後に触れると再びカウントダウン
+    s.x = 210;
+    s.y = 348;
+    s.vy = 0;
+    s.grounded = false;
+    step(s, idle, level, 1 / 120);
+    expect(timerPhase(s, 1)).toBe("counting");
+    expect(timerRemaining(s, 1, 1)).toBeCloseTo(1, 5);
   });
   it("formats the elapsed time in minutes and hundredths", () => {
     expect(formatTime(65.25)).toBe("01:05.25");
