@@ -731,6 +731,54 @@ function ParkourGame() {
               </div>
             </div>
             <div className="game-frame" ref={frame}>
+              <div className="screen-overlay-controls" aria-label="画面内タッチ操作">
+                <div className="overlay-stick-area">
+                  <Joystick
+                    key={`overlay-${controlReset}`}
+                    disabled={status !== "playing"}
+                    onMove={(left, right) => {
+                      input.current.left = left;
+                      input.current.right = right;
+                    }}
+                  />
+                </div>
+                <div className="overlay-action-buttons">
+                  <button
+                    type="button"
+                    className="overlay-btn btn-dash"
+                    aria-label="ダッシュ"
+                    disabled={status !== "playing"}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      touch("dash", true);
+                    }}
+                    onPointerUp={() => touch("dash", false)}
+                    onPointerCancel={() => touch("dash", false)}
+                    onLostPointerCapture={() => touch("dash", false)}
+                  >
+                    <Zap size={22} />
+                    <span>DASH</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="overlay-btn btn-jump"
+                    aria-label="ジャンプ"
+                    disabled={status !== "playing"}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      touch("jump", true);
+                    }}
+                    onPointerUp={() => touch("jump", false)}
+                    onPointerCancel={() => touch("jump", false)}
+                    onLostPointerCapture={() => touch("jump", false)}
+                  >
+                    <ArrowUpRight size={28} />
+                    <span>JUMP</span>
+                  </button>
+                </div>
+              </div>
               <canvas
                 ref={canvas}
                 tabIndex={0}
