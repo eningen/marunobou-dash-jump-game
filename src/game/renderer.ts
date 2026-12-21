@@ -268,7 +268,18 @@ export function renderGame(
   ctx.fillStyle = coral;
   ctx.font = "bold 11px monospace";
   ctx.fillText("GOAL", level.length - 24, last.y - 77);
-  const playerColor = skin === "mint" ? teal : skin === "sky" ? "#69baff" : skin === "aurora" ? "#ffd16b" : skin === "santa" ? "#69baff" : coral;
+  const playerColor =
+    skin === "ray"
+      ? "#74f0ff"
+      : skin === "mint"
+        ? "#8ef0c8"
+        : skin === "sky"
+          ? "#8ecbff"
+          : skin === "aurora"
+            ? "#c9a7ff"
+            : skin === "santa"
+              ? "#ff5a5a"
+              : coral;
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
