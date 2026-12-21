@@ -3,7 +3,7 @@ export type Platform = {
   y: number;
   w: number;
   checkpoint?: boolean;
-  /** タイマー足場: 触れると5秒後に3秒間消える（ステージ5以降でも再利用可能） */
+  /** タイマー足場: 触れると timerDelay 秒後に3秒間消える（省略時は5秒） */
   timer?: boolean;
   timerDelay?: number;
   /** トゲ床: 上面のトゲに触れるとミス */
@@ -19,6 +19,8 @@ export type Wall = {
   turret?: boolean;
 };
 export type JumpPad = { x: number; y: number; w: number; vx?: number; vy?: number };
+/** 紫のひし形ダイヤ（ステージ7）。触れると回収（ミスしても復活しない） */
+export type Diamond = { x: number; y: number };
 export type Level = {
   name: string;
   subtitle: string;
@@ -26,6 +28,7 @@ export type Level = {
   platforms: Platform[];
   walls?: Wall[];
   jumpPads?: JumpPad[];
+  diamonds?: Diamond[];
   length: number;
 };
 export const levels: Level[] = [
@@ -175,6 +178,62 @@ export const levels: Level[] = [
       { x: 4800, y: 340, w: 320 },
     ],
   },
+  // ---- ステージ7: ライトニング・パルクール（壁キック＋紫のダイヤ） ----
+  {
+    name: "ライトニング・パルクール",
+    subtitle: "壁を蹴って、稲妻のように。",
+    difficulty: "MASTER",
+    length: 5660,
+    walls: [
+      { x: 990, y: 165, w: 24, h: 200 }, // 煙突A・左壁（右面 1014）
+      { x: 1106, y: 225, w: 24, h: 190 }, // 煙突A・右壁（左面 1106）
+      { x: 2320, y: 140, w: 24, h: 200 }, // 煙突B・左壁（右面 2344）
+      { x: 2436, y: 200, w: 24, h: 190 }, // 煙突B・右壁（左面 2436）
+      { x: 2976, y: 250, w: 24, h: 220 }, // 壁キック台1（右面 3000・P11の左端）
+      { x: 4040, y: 80, w: 24, h: 200 }, // 煙突C・左壁（右面 4064）
+      { x: 4156, y: 170, w: 24, h: 160 }, // 煙突C・右壁（左面 4156）
+      { x: 4676, y: 200, w: 24, h: 250 }, // 壁キック台2（右面 4700・P17の左端）
+    ],
+    platforms: [
+      { x: 0, y: 430, w: 260 }, // 0 スタート
+      { x: 360, y: 395, w: 160 }, // 1
+      { x: 600, y: 350, w: 140 }, // 2
+      { x: 800, y: 415, w: 330, checkpoint: true }, // 3 CP1 煙突A入口
+      { x: 1130, y: 225, w: 190 }, // 4 煙突A出口
+      { x: 1380, y: 285, w: 170 }, // 5
+      { x: 1650, y: 230, w: 170 }, // 6
+      { x: 1890, y: 300, w: 160 }, // 7
+      { x: 2130, y: 390, w: 330, checkpoint: true }, // 8 CP2 煙突B入口
+      { x: 2460, y: 200, w: 190 }, // 9 煙突B出口
+      { x: 2710, y: 300, w: 170 }, // 10 壁キック台1への助走
+      { x: 3000, y: 470, w: 240 }, // 11 壁キック台1
+      { x: 3260, y: 260, w: 270, checkpoint: true }, // 12 CP3 壁キック台1の着地
+      { x: 3600, y: 220, w: 170 }, // 13
+      { x: 3850, y: 330, w: 330, checkpoint: true }, // 14 CP4 煙突C入口
+      { x: 4180, y: 170, w: 190 }, // 15 煙突C出口
+      { x: 4440, y: 210, w: 160 }, // 16 壁キック台2への助走
+      { x: 4700, y: 450, w: 240 }, // 17 壁キック台2
+      { x: 5000, y: 230, w: 300, checkpoint: true }, // 18 CP5 壁キック台2の着地
+      { x: 5360, y: 300, w: 300 }, // 19 ゴール
+    ],
+    diamonds: [
+      // 序盤（4個）
+      { x: 332, y: 292 }, // スタート→P1のジャンプ頂点
+      { x: 590, y: 250 }, // P1→P2のジャンプ頂点
+      { x: 1038, y: 262 }, // 煙突Aの中央（壁キック中）
+      { x: 1250, y: 160 }, // P4出口の上（小さくジャンプ）
+      // 中盤（4個）
+      { x: 1958, y: 190 }, // P7の上（ジャンプ）
+      { x: 2364, y: 236 }, // 煙突Bの中央（壁キック中）
+      { x: 2540, y: 84 }, // 煙突Bを抜けた先の空中
+      { x: 3210, y: 146 }, // 壁キック台1の二段ジャンプ頂点
+      // 終盤（4個）
+      { x: 3658, y: 82 }, // P13の上（ジャンプ）
+      { x: 4094, y: 200 }, // 煙突Cの中央（壁キック中）
+      { x: 4290, y: 70 }, // P15出口の上（ジャンプ）
+      { x: 5140, y: 96 }, // P18の上（ジャンプ）
+    ],
+  },
 ];
 export type TimerPhase = "idle" | "counting" | "gone";
 export type PlatformTimer = { phase: TimerPhase; remaining: number };
@@ -187,6 +246,10 @@ export type GameState = {
   /** タイマー足場の状態（足場インデックスごとに独立）。createGame / respawn で初期化。 */
   timers: Record<number, PlatformTimer>;
   padBoosts: number;
+  /** 回収済みダイヤのインデックス（ステージ7）。新しいランで初期化、ミスでは維持。 */
+  diamonds: number[];
+  /** 回収エフェクト（描画用） */
+  diamondFx: { index: number; x: number; y: number; at: number }[];
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
 export const WALL_KICK_VX = 440;
@@ -200,12 +263,16 @@ export function turretPhase(s: GameState, index: number): TurretPhase {
 }
 export const PLATFORM_RESPAWN = 3;
 export const SPIKE_H = 14;
+export const RUN_SPEED = 265;
+export const DASH_SPEED = 780;
+export const RAY_SPEED = 300;
+export const DIAMOND_SIZE = 28;
 export function createGame(): GameState {
   return {
     x: 90, y: 398, vx: 0, vy: 0, jumps: 0, grounded: true, coyote: 0.1,
     dash: 0, cooldown: 0, flight: 0, facing: 1, time: 0, deaths: 0,
     checkpoint: 0, won: false, trail: [], wallKick: 0, wallDir: 0,
-    wallSide: 0, wallKicks: 0, timers: {}, padBoosts: 0,
+    wallSide: 0, wallKicks: 0, timers: {}, padBoosts: 0, diamonds: [], diamondFx: [],
   };
 }
 export function respawn(s: GameState, level: Level) {
@@ -213,6 +280,7 @@ export function respawn(s: GameState, level: Level) {
   s.x = p.x + 50; s.y = p.y - 32; s.vx = 0; s.vy = 0; s.jumps = 0;
   s.dash = 0; s.cooldown = 0; s.flight = 0; s.grounded = true; s.trail = [];
   s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.deaths++;
+  // 回収済みダイヤ（s.diamonds）は復活させない
 }
 export function timerPhase(s: GameState, index: number): TimerPhase {
   return s.timers[index]?.phase ?? "idle";
@@ -247,7 +315,7 @@ function touchesSpikes(s: GameState, level: Level) {
   }
   return false;
 }
-export function step(s: GameState, input: Input, level: Level, dt: number) {
+export function step(s: GameState, input: Input, level: Level, dt: number, runSpeed = RUN_SPEED) {
   if (s.won) return;
   s.time += dt;
   const walls = level.walls ?? [];
@@ -282,7 +350,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
   if (direction && s.wallKick === 0) s.facing = direction;
   if (s.wallKick > 0) {
     s.wallKick = Math.max(0, s.wallKick - dt); s.vx = s.wallDir * WALL_KICK_VX; s.dash = 0;
-  } else s.vx = s.dash > 0 ? s.facing * 780 : direction * 265;
+  } else s.vx = s.dash > 0 ? s.facing * DASH_SPEED : direction * runSpeed;
   if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
   else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
   else s.vy = Math.min(s.vy + 1350 * dt, 850);
@@ -321,6 +389,21 @@ export function step(s: GameState, input: Input, level: Level, dt: number) {
       t.phase = "counting"; t.remaining = delay;
     }
   });
+  // 紫のダイヤ回収（1回のランで同じダイヤは1度だけ。ミスしても復活しない）
+  const gems = level.diamonds;
+  if (gems) {
+    for (let i = 0; i < gems.length; i++) {
+      if (s.diamonds.includes(i)) continue;
+      const d = gems[i]!;
+      if (s.x + 24 > d.x && s.x < d.x + DIAMOND_SIZE && s.y + 32 > d.y && s.y < d.y + DIAMOND_SIZE) {
+        s.diamonds.push(i);
+        s.diamondFx.push({ index: i, x: d.x + DIAMOND_SIZE / 2, y: d.y + DIAMOND_SIZE / 2, at: s.time });
+      }
+    }
+    if (s.diamondFx.length > 0 && s.time - s.diamondFx[0]!.at > 0.8) {
+      s.diamondFx = s.diamondFx.filter((fx) => s.time - fx.at <= 0.8);
+    }
+  }
   const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
   if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
   if (s.x > level.length - 40 && s.grounded) s.won = true;
