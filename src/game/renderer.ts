@@ -38,7 +38,8 @@ function drawRayLightning(ctx: CanvasRenderingContext2D, s: GameState) {
   }
   ctx.restore(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
 }
-\nconst ink = "#101c26",
+
+const ink = "#101c26",
   teal = "#63e6cf",
   coral = "#ff7865";
 export function renderGame(
