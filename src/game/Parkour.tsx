@@ -382,6 +382,7 @@ function ParkourGame() {
       wingRequest.current = null;
       if (game.current === currentGame && userRef.current?.id === currentUser && !attempt.current) {
         currentGame.flight = 4; setFlight(4); changeStatus("playing");
+        if (levelRef.current === STAGE7_INDEX) stage7WingPending.current = true;
         setItemMessage("スカイウィング発動！ 4秒間飛行します。"); tone(990);
       }
     } catch { setItemMessage("アイテムを確認できませんでした。再開してもう一度使うと、同じ使用を再確認できます。"); }
