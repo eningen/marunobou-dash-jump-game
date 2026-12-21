@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loginReward, japanDate, prizes, prizeForRoll, canUseWing, isSantaEventActive, prizeChance } from "../game/rewards";
+import { loginReward, japanDate, prizes, prizeForRoll, canUseWing, isSantaEventActive, prizeChance, specialCharacter } from "../game/rewards";
 import { createGame, levels, step } from "../game/engine";
 import { getMissionsList } from "../game/missions";
 describe("login rewards", () => {
