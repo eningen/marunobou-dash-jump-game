@@ -1,6 +1,44 @@
-import { PLATFORM_TIMER, SPIKE_H, turretPhase } from "./engine";
+import { DIAMOND_SIZE, PLATFORM_TIMER, SPIKE_H, turretPhase } from "./engine";
 import type { GameState, Level } from "./engine";
-const ink = "#101c26",
+
+function drawDiamond(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
+  const pulse = 1 + Math.sin(time * 5 + x * 0.01) * 0.08;
+  ctx.save(); ctx.translate(x + DIAMOND_SIZE / 2, y + DIAMOND_SIZE / 2); ctx.scale(pulse, pulse);
+  ctx.shadowColor = "#c084fc"; ctx.shadowBlur = 22;
+  const g = ctx.createLinearGradient(-12, -14, 12, 14);
+  g.addColorStop(0, "#f5d0fe"); g.addColorStop(0.35, "#d8b4fe"); g.addColorStop(0.7, "#a855f7"); g.addColorStop(1, "#6b21a8");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(12, 0); ctx.lineTo(0, 14); ctx.lineTo(-12, 0); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.strokeStyle = "#f3e8ff"; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.85)"; ctx.beginPath(); ctx.moveTo(-4, -9); ctx.lineTo(2, -5); ctx.lineTo(-1, 1); ctx.closePath(); ctx.fill();
+  for (let i = 0; i < 4; i++) { const a = time * 2 + i * Math.PI / 2; const r = 20 + Math.sin(time * 4 + i) * 3; ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 7 + i); ctx.fillStyle = "#e9d5ff"; ctx.fillRect(Math.cos(a) * r, Math.sin(a) * r, 2, 2); }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function drawDiamondBurst(ctx: CanvasRenderingContext2D, fx: GameState["diamondFx"][number], time: number) {
+  const age = time - fx.at; if (age < 0 || age > 0.8) return;
+  const k = age / 0.8; ctx.save(); ctx.globalAlpha = 1 - k;
+  ctx.strokeStyle = "#e9d5ff"; ctx.shadowColor = "#c084fc"; ctx.shadowBlur = 16; ctx.lineWidth = 3 - k * 2;
+  ctx.beginPath(); ctx.arc(fx.x, fx.y, 8 + k * 42, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + 0.4; const r = 8 + k * 35; const px = fx.x + Math.cos(a) * r; const py = fx.y + Math.sin(a) * r; ctx.fillStyle = i % 2 ? "#c084fc" : "#fff"; ctx.fillRect(px, py, 3, 3); }
+  const size = DIAMOND_SIZE * (1 - k); ctx.translate(fx.x, fx.y); ctx.scale(Math.max(0.01, 1 - k), Math.max(0.01, 1 - k)); ctx.fillStyle = "#d8b4fe"; ctx.beginPath(); ctx.moveTo(0, -size / 2); ctx.lineTo(size / 2, 0); ctx.lineTo(0, size / 2); ctx.lineTo(-size / 2, 0); ctx.closePath(); ctx.fill(); ctx.restore();
+}
+function drawRayLightning(ctx: CanvasRenderingContext2D, s: GameState) {
+  if (s.trail.length < 2) return;
+  const prev = s.trail[1]!, moved = Math.abs(s.x - prev.x) + Math.abs(s.y - prev.y);
+  if (moved < 1.5) return;
+  const direction = s.facing || 1, t = s.time * 18;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (let n = 0; n < 3; n++) {
+    const length = 22 + Math.abs(Math.sin(t - n * 0.8)) * 62;
+    const shrink = 0.55 + Math.abs(Math.sin(t * 0.7 + n)) * 0.45;
+    ctx.globalAlpha = 0.8 - n * 0.18; ctx.strokeStyle = n === 1 ? "#e0ffff" : "#67e8f9"; ctx.shadowColor = "#22d3ee"; ctx.shadowBlur = 14; ctx.lineWidth = 2.5 - n * 0.5;
+    ctx.beginPath(); ctx.moveTo(s.x + 12 - direction * 4, s.y + 14 + (n - 1) * 5);
+    const segments = 5, span = length * shrink;
+    for (let i = 1; i <= segments; i++) { const px = s.x + 12 - direction * 4 - direction * span * i / segments; const py = s.y + 14 + (n - 1) * 5 + Math.sin(t + i * 2.4 + n) * (3 + n); ctx.lineTo(px, py); }
+    ctx.stroke();
+  }
+  ctx.restore(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+}
+\nconst ink = "#101c26",
   teal = "#63e6cf",
   coral = "#ff7865";
 export function renderGame(
@@ -218,6 +256,10 @@ export function renderGame(
       ctx.fill();
     }
   });
+  // 未回収ダイヤを発光描画し、回収時は縮小・光輪・粒子で演出
+  (level.diamonds ?? []).forEach((d, i) => { if (!s.diamonds.includes(i)) drawDiamond(ctx, d.x, d.y, s.time); });
+  s.diamondFx.forEach((fx) => drawDiamondBurst(ctx, fx, s.time));
+  if (skin === "ray") drawRayLightning(ctx, s);
   const last = level.platforms.at(-1)!;
   ctx.strokeStyle = coral;
   ctx.lineWidth = 3;
