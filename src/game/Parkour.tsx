@@ -38,7 +38,9 @@ import Joystick from "./Joystick";
 import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed } from "./characters";
 import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
+type Stage7RewardResult = Awaited<ReturnType<typeof completeStage7>>;
 const SFX_VOLUME_KEY = "nighthop.sfx.volume.v1";
+const STAGE7_PENDING_KEY = "nighthop.pendingStage7";
 export default function Parkour() {
   return <PlayerProvider><ParkourGame /></PlayerProvider>;
 }
@@ -360,6 +362,13 @@ function ParkourGame() {
   }
   function select(index: number) {
     if (wingBusy.current) return;
+    if (index === STAGE7_INDEX && !userRef.current) {
+      // 未登録ユーザーには登録案内を表示（選択中のステージは変えない）
+      if (statusRef.current === "playing") changeStatus("paused");
+      setStage7Error("");
+      setStage7Prompt(true);
+      return;
+    }
     if (attempt.current) setRankingMessage("コース変更で通常プレイに切り替わりました。");
     attempt.current = null;
     levelRef.current = index;
