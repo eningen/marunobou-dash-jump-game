@@ -952,6 +952,20 @@ function ParkourGame() {
                       ).length}
                 </span>
               </div>
+              {totalDiamonds > 0 && (status === "playing" || status === "paused") && (
+                <div
+                  className={`diamond-counter ${stats.diamonds >= totalDiamonds ? "all-collected" : ""}`}
+                  role="status"
+                  aria-live="polite"
+                  aria-label={`紫のダイヤ ${stats.diamonds} / ${totalDiamonds}`}
+                >
+                  <span className="diamond-icon" aria-hidden="true" />
+                  <strong key={stats.diamonds} className="diamond-count">
+                    {stats.diamonds} / {totalDiamonds}
+                  </strong>
+                  {stats.diamonds >= totalDiamonds && <span className="diamond-all">ALL COLLECTED!</span>}
+                </div>
+              )}
               <div className="scene-label">
                 NIGHT CITY <span>35° 41′ N / 139° 41′ E</span>
               </div>
