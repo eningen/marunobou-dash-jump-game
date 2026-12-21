@@ -108,6 +108,7 @@ function ParkourGame() {
     progress: 0,
     checkpoint: 0,
     cooldown: 0,
+    diamonds: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
   const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | null>(null);
