@@ -551,6 +551,7 @@ function ParkourGame() {
           progress: Math.min(100, Math.max(0, Math.round(((s.x - 90) / (l.length - 130)) * 100))),
           checkpoint: s.checkpoint,
           cooldown: s.cooldown,
+          diamonds: s.diamonds.length,
         });
       }
       raf = requestAnimationFrame(draw);
