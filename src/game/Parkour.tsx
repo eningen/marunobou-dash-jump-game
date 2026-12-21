@@ -30,7 +30,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, RUN_SPEED, RAY_SPEED } from "./engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
