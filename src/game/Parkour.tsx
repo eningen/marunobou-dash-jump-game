@@ -1305,7 +1305,7 @@ function ParkourGame() {
               const i = stagePage * STAGES_PER_PAGE + pageIndex;
               return (
                 <button
-                  className={`stage-number-card ${selected === i ? "selected" : ""} ${completed[i] !== undefined ? "completed" : ""} ${i === 5 ? "stage-six-card" : ""}`}
+                  className={`stage-number-card ${selected === i ? "selected" : ""} ${completed[i] !== undefined ? "completed" : ""} ${i === 5 ? "stage-six-card" : ""} ${i === STAGE7_INDEX ? "stage-seven-card" : ""}`}
                   key={l.name}
                   onClick={() => select(i)}
                   aria-pressed={selected === i}
@@ -1314,6 +1314,7 @@ function ParkourGame() {
                 >
                   <span>{i + 1}</span>
                   {i === 5 && <small className="stage-six-difficulty">HARD</small>}
+                  {i === STAGE7_INDEX && <small className="stage-seven-tag">RAY</small>}
                   {completed[i] !== undefined && <Check size={14} aria-label="クリア済み" />}
                 </button>
               );
