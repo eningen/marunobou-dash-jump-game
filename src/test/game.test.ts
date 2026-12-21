@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "../game/engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, RUN_SPEED, RAY_SPEED } from "../game/engine";
+import { CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed } from "../game/characters";
 import type { GameState, Level } from "../game/engine";
 const idle = { left: false, right: false, jump: false, dash: false };
 describe("parkour physics", () => {
@@ -365,4 +366,84 @@ describe("parkour physics", () => {
   it("formats the elapsed time in minutes and hundredths", () => {
     expect(formatTime(65.25)).toBe("01:05.25");
   });
+  it("stage 7 has wall-kick walls, 12 evenly split diamonds and checkpoints", () => {
+    const stage7 = levels[6]!;
+    expect(stage7.walls?.length).toBeGreaterThanOrEqual(6);
+    expect(stage7.diamonds).toHaveLength(12);
+    const xs = stage7.diamonds!.map((d) => d.x);
+    expect(xs.filter((x) => x < 1700)).toHaveLength(4);
+    expect(xs.filter((x) => x >= 1700 && x < 3500)).toHaveLength(4);
+    expect(xs.filter((x) => x >= 3500)).toHaveLength(4);
+    expect(stage7.platforms.filter((p) => p.checkpoint).length).toBeGreaterThanOrEqual(4);
+  });
+  it("stage 7 chimneys are climbable with alternating wall kicks", () => {
+    const level = levels[6]!;
+    const climb = (s: GameState, stop: () => boolean, maxTicks: number) => {
+      let dir = s.wallSide || 1;
+      let kicks = s.wallKicks;
+      for (let tick = 0; tick < maxTicks && !stop(); tick++) {
+        if (s.wallSide !== 0) dir = s.wallSide;
+        const jump = s.grounded || s.wallSide !== 0;
+        step(s, { left: dir < 0, right: dir > 0, jump, dash: false }, level, 1 / 120);
+        if (s.wallKicks > kicks) { kicks = s.wallKicks; dir = s.wallDir; }
+      }
+    };
+    const a = createGame(); a.x = 1082; a.y = 383; a.grounded = true; a.checkpoint = 3;
+    step(a, idle, level, 1 / 120); expect(a.wallSide).toBe(1);
+    climb(a, () => a.grounded && a.y === 193 && a.x > 1130, 400);
+    expect(a.y).toBe(193); expect(a.x).toBeGreaterThan(1130); expect(a.wallKicks).toBeGreaterThanOrEqual(3);
+    const b = createGame(); b.x = 2412; b.y = 358; b.grounded = true; b.checkpoint = 8;
+    step(b, idle, level, 1 / 120); expect(b.wallSide).toBe(1);
+    climb(b, () => b.grounded && b.y === 168 && b.x > 2460, 400);
+    expect(b.y).toBe(168); expect(b.x).toBeGreaterThan(2460); expect(b.wallKicks).toBeGreaterThanOrEqual(3);
+    const d = createGame(); d.x = 4132; d.y = 298; d.grounded = true; d.checkpoint = 14;
+    step(d, idle, level, 1 / 120); expect(d.wallSide).toBe(1);
+    climb(d, () => d.grounded && d.y === 138 && d.x > 4180, 600);
+    expect(d.y).toBe(138); expect(d.x).toBeGreaterThan(4180); expect(d.wallKicks).toBeGreaterThanOrEqual(4);
+  });
+  it("wall-kick launches reach upper stage 7 checkpoints", () => {
+    const level = levels[6]!;
+    const launch = (s: GameState) => {
+      step(s, { ...idle, jump: true }, level, 1 / 120);
+      for (let i = 0; i < 46; i++) step(s, idle, level, 1 / 120);
+      step(s, { ...idle, jump: true, right: true }, level, 1 / 120);
+      for (let i = 0; i < 46; i++) step(s, { ...idle, right: true }, level, 1 / 120);
+      step(s, { ...idle, jump: true, right: true }, level, 1 / 120);
+      for (let i = 0; i < 240 && !s.grounded; i++) step(s, { ...idle, right: true }, level, 1 / 120);
+    };
+    const a = createGame(); a.x = 3000; a.y = 438; a.grounded = true; a.checkpoint = 11;
+    step(a, idle, level, 1 / 120); expect(a.wallSide).toBe(-1); launch(a);
+    expect(a.wallKicks).toBe(1); expect(a.grounded).toBe(true); expect(a.y).toBe(228); expect(a.x).toBeGreaterThan(3260);
+    const b = createGame(); b.x = 4700; b.y = 418; b.grounded = true; b.checkpoint = 17;
+    step(b, idle, level, 1 / 120); expect(b.wallSide).toBe(-1); launch(b);
+    expect(b.wallKicks).toBe(1); expect(b.grounded).toBe(true); expect(b.y).toBe(198); expect(b.x).toBeGreaterThan(5000);
+  });
+  it("diamonds collect once, persist after respawn, and reset on a new run", () => {
+    const level: Level = { name: "diamond-test", subtitle: "", difficulty: "TEST", length: 1200,
+      platforms: [{ x: 0, y: 430, w: 200, checkpoint: true }, { x: 500, y: 430, w: 200 }],
+      diamonds: [{ x: 200, y: 380 }, { x: 520, y: 370 }] };
+    const s = createGame(); s.x = 205; s.y = 372; s.vy = 0; s.grounded = false;
+    step(s, idle, level, 1 / 120); expect(s.diamonds).toEqual([0]); expect(s.diamondFx).toHaveLength(1); expect(s.diamondFx[0]!.index).toBe(0);
+    s.x = 195; s.y = 370; for (let i = 0; i < 5; i++) step(s, idle, level, 1 / 120);
+    expect(s.diamonds).toEqual([0]);
+    s.y = 700; step(s, idle, level, 1 / 120); expect(s.deaths).toBe(1); expect(s.x).toBe(50); expect(s.diamonds).toEqual([0]);
+    s.x = 525; s.y = 370; s.vy = 0; s.grounded = false; step(s, idle, level, 1 / 120);
+    expect(s.diamonds).toEqual([0, 1]); expect(createGame().diamonds).toEqual([]);
+  });
+  it("RAY is faster in normal play but ranking uses standard speed", () => {
+    expect(characterMoveSpeed("ray", false)).toBe(RAY_SPEED); expect(RAY_SPEED).toBe(300);
+    expect(characterMoveSpeed("ray", true)).toBe(RUN_SPEED); expect(RUN_SPEED).toBe(265);
+    expect(characterMoveSpeed("default", false)).toBe(265); expect(characterMoveSpeed("santa", false)).toBe(265);
+    const s = createGame(); step(s, { ...idle, right: true }, levels[0]!, 1 / 120, characterMoveSpeed("ray", false));
+    expect(s.vx).toBe(300);
+    step(s, { ...idle, right: true, dash: true }, levels[0]!, 1 / 120, characterMoveSpeed("ray", false)); expect(s.vx).toBe(780);
+    const ranked = createGame(); step(ranked, { ...idle, right: true }, levels[0]!, 1 / 120, characterMoveSpeed("ray", true)); expect(ranked.vx).toBe(265);
+  });
+  it("character categories contain normal, limited and special RAY", () => {
+    expect(CHARACTER_CATEGORIES.map((c) => c.id)).toEqual(["normal", "limited", "special"]);
+    const ray = CHARACTERS.find((c) => c.id === "ray")!; expect(ray.category).toBe("special"); expect(ray.moveSpeed).toBe(300);
+    expect(CHARACTERS.find((c) => c.id === "santa")!.category).toBe("limited");
+    expect(CHARACTERS.find((c) => c.id === "mint")!.category).toBe("normal");
+  });
+
 });
