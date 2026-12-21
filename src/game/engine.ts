@@ -265,7 +265,7 @@ export const PLATFORM_RESPAWN = 3;
 export const SPIKE_H = 14;
 export const RUN_SPEED = 265;
 export const DASH_SPEED = 780;
-export const RAY_SPEED = 300;
+export const RAY_SPEED = 340;
 export const DIAMOND_SIZE = 28;
 export function createGame(): GameState {
   return {
