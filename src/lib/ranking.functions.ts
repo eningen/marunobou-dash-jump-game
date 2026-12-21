@@ -9,7 +9,7 @@ export const nicknameSchema = z
   .max(16, "16文字以内で入力してください。")
   .refine((v) => !/[\u0000-\u001f\u007f]/.test(v), "使用できない文字が含まれています。");
 export const getRankings = createServerFn({ method: "GET" })
-  .inputValidator(z.object({ stage: z.number().int().min(0).max(5) }))
+  .inputValidator(z.object({ stage: z.number().int().min(0).max(6) }))
   .handler(async ({ data }) => {
     const { readRankings } = await import("./ranking.server");
     return readRankings(data.stage);
@@ -40,7 +40,7 @@ export const saveNickname = createServerFn({ method: "POST" })
   });
 export const beginRun = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(z.object({ stage: z.number().int().min(0).max(5) }))
+  .inputValidator(z.object({ stage: z.number().int().min(0).max(6) }))
   .handler(async ({ data, context }) => {
     const { data: profile } = await context.supabase
       .from("profiles")
