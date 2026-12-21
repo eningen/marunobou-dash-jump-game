@@ -22,6 +22,8 @@ export function getMissionsList(): Mission[] {
     { id: "dash_30", title: "累計30回ダッシュする", category: "starter", target: 30, reward: 4, statKey: "dashes_total" },
     { id: "clear_stage_0", title: "ステージ1をクリア", category: "starter", target: 1, reward: 4, statKey: "clear_stage_0" },
     { id: "clear_stage_1", title: "ステージ2をクリア", category: "starter", target: 1, reward: 4, statKey: "clear_stage_1" },
+    { id: "clear_stage_2", title: "ステージ3をクリア", category: "starter", target: 1, reward: 3, statKey: "clear_stage_2" },
+    { id: "clear_stage_3", title: "ステージ4をクリア", category: "starter", target: 1, reward: 3, statKey: "clear_stage_3" },
     { id: "clear_stage_4", title: "ステージ5をクリア", category: "starter", target: 1, reward: 5, statKey: "clear_stage_4" },
     { id: "clear_stage_5", title: "ステージ6をクリア", category: "starter", target: 1, reward: 5, statKey: "clear_stage_5" },
     { id: "clear_stage_6", title: "ステージ7をクリア", category: "starter", target: 1, reward: 5, statKey: "clear_stage_6" },
