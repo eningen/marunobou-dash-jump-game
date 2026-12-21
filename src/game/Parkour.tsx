@@ -1218,7 +1218,13 @@ function ParkourGame() {
               <div>
                 <span>ONE LITTLE TIP</span>
                 <p>
-                  {level.platforms.some((p) => p.timer || p.spikes) ? (
+                  {level.diamonds?.length ? (
+                    <>
+                      紫のダイヤを12個すべて集めてゴール！
+                      <br />
+                      金色の壁は連続キックで登って渡ろう。
+                    </>
+                  ) : level.platforms.some((p) => p.timer || p.spikes) ? (
                     <>
                       数字が0になると足場は3秒間消える。
                       <br />
