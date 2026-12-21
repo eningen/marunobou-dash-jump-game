@@ -12,7 +12,7 @@ export const prizes = [
 ] as const;
 // 特殊キャラ（ガチャ対象外・ステージ7の全ダイヤ回収報酬。要参加登録）
 export const specialCharacters = [
-  { id: "ray", name: "RAY（レイ）", rarity: "EX", kind: "skin", category: "special", color: "#74f0ff", description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が300になり、移動すると水色の雷の残像をまとう（ランキングでは速度アップなし）。" },
+  { id: "ray", name: "RAY（レイ）", rarity: "EX", kind: "skin", category: "special", color: "#74f0ff", description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が340になり、移動すると水色の雷の残像をまとう（ランキングでは速度アップなし）。" },
 ] as const;
 export const specialCharacter = specialCharacters[0];
 export const SPECIAL_CHARACTER_ID = "ray";
