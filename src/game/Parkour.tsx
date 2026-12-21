@@ -433,17 +433,32 @@ function ParkourGame() {
           const grounded = s.grounded;
           const wallKicks = s.wallKicks;
           const padsUsed = s.padBoosts;
+          const diamondsBefore = s.diamonds.length;
           const turrets = (l.walls ?? []).map((w, i) => (w.turret ? turretPhase(s, i) : ""));
           const timers = l.platforms.map((p, i) => (p.timer ? timerPhase(s, i) : ""));
+          const frameInput = encodeInput(input.current);
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
               attempt.current = null;
               setRankingMessage("10分を超えたため通常プレイに切り替わりました。");
-            } else attempt.current.frames.push(encodeInput(input.current));
+            } else attempt.current.frames.push(frameInput);
           }
-          step(s, input.current, l, 1 / 120);
+          if (levelRef.current === STAGE7_INDEX && stage7Frames.current && stage7Frames.current.length < STAGE7_MAX_TICKS) {
+            stage7Frames.current.push(stage7WingPending.current ? frameInput | 16 : frameInput);
+            stage7WingPending.current = false;
+          }
+          const activeSkin = levelRef.current === STAGE7_INDEX && !attempt.current ? stage7Character.current : skinRef.current;
+          step(s, input.current, l, 1 / 120, characterMoveSpeed(activeSkin, Boolean(attempt.current)));
           input.current.jump = false;
           input.current.dash = false;
+          if (s.diamonds.length > diamondsBefore) {
+            tone(1180, 0, 0.07);
+            tone(1570, 0.045, 0.12);
+            if (s.diamonds.length === (l.diamonds?.length ?? 0)) {
+              tone(1320, 0.14, 0.18);
+              tone(1760, 0.24, 0.3);
+            }
+          }
           if (s.padBoosts > padsUsed) {
             tone(620, 0, 0.08);
             tone(930, 0.05, 0.16);
