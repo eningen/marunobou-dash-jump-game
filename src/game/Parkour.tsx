@@ -34,13 +34,15 @@ import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
+import { STAGE7_INDEX } from "./characters";
+import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
 const SFX_VOLUME_KEY = "nighthop.sfx.volume.v1";
 export default function Parkour() {
   return <PlayerProvider><ParkourGame /></PlayerProvider>;
 }
 function ParkourGame() {
-  const { user } = useAccount();
+  const { user, ready } = useAccount();
   const { player, bonus } = usePlayer();
   const userRef = useRef(user); userRef.current = user;
   const skinRef = useRef("default"); skinRef.current = player?.wallet?.equipped_skin ?? "default";
@@ -110,7 +112,53 @@ function ParkourGame() {
   const [completed, setCompleted] = useState<Record<number, number>>({});
   const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | null>(null);
   const [flight, setFlight] = useState(0);
+  const [stage7Prompt, setStage7Prompt] = useState(false);
+  const [stage7Busy, setStage7Busy] = useState(false);
+  const [stage7Error, setStage7Error] = useState("");
+  const [stage7Result, setStage7Result] = useState<Stage7RewardResult | null>(null);
+  const [stage7Saving, setStage7Saving] = useState(false);
+  const stage7PromptRef = useRef(false);
+  stage7PromptRef.current = stage7Prompt;
+  const stage7Frames = useRef<number[] | null>(null);
+  const stage7WingPending = useRef(false);
+  const stage7Character = useRef<CharacterId>("default");
+  const stage7Submission = useRef<{ frames: number[]; character: CharacterId; ranked: boolean } | null>(null);
+  const stage7Submitted = useRef(false);
+  const complete7 = useServerFn(completeStage7);
+  const stage7Mutation = useMutation({
+    mutationFn: complete7,
+    onSuccess: (result) => {
+      setStage7Saving(false);
+      setStage7Result(result);
+      void queryClient.invalidateQueries({ queryKey: ["player", userRef.current?.id] });
+    },
+    onError: () => {
+      setStage7Saving(false);
+      setStage7Error("ステージ7の報酬を保存できませんでした。もう一度お試しください。");
+    },
+  });
   useEffect(() => { setCompleted({}); game.current.flight = 0; wingRequest.current = null; }, [user?.id]);
+  useEffect(() => {
+    if (!user) return;
+    let pending = false;
+    try {
+      pending = window.sessionStorage.getItem(STAGE7_PENDING_KEY) === "1";
+      if (pending) window.sessionStorage.removeItem(STAGE7_PENDING_KEY);
+    } catch { /* ignore */ }
+    if (pending || stage7PromptRef.current) {
+      stage7PromptRef.current = false;
+      setStage7Prompt(false);
+      setStage7Busy(false);
+      select(STAGE7_INDEX);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  useEffect(() => {
+    if (!ready || user) return;
+    try { window.sessionStorage.removeItem(STAGE7_PENDING_KEY); } catch { /* ignore */ }
+    if (levelRef.current === STAGE7_INDEX) select(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, user]);
   const helpRef = useRef<HTMLElement>(null);
   const helpOpen = useRef(false);
   useEffect(() => {
