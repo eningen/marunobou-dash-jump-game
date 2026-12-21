@@ -84,8 +84,8 @@ export const reportActivity = createServerFn({ method: "POST" })
     const { error } = await context.supabase.rpc("report_mission_activity", {
       p_jumps: data.jumps,
       p_dashes: data.dashes,
-      p_cleared_stage: data.clearedStage ?? null,
-      p_rta_stage0_ms: data.rtaStage0Ms ?? null,
+      p_cleared_stage: data.clearedStage ?? undefined,
+      p_rta_stage0_ms: data.rtaStage0Ms ?? undefined,
     });
     if (error) throw new Error("ミッション進捗を保存できませんでした。");
     return { ok: true };
