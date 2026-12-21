@@ -340,6 +340,7 @@ function ParkourGame() {
     if (statusRef.current === "ready" || statusRef.current === "won") {
       attempt.current = null;
       game.current = createGame();
+      resetStage7Run();
     }
     changeStatus("playing");
     reportMissionActivity(undefined, undefined, true);
