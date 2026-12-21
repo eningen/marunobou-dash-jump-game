@@ -506,12 +506,23 @@ function ParkourGame() {
             progress: 100,
             checkpoint: s.checkpoint,
             cooldown: s.cooldown,
+            diamonds: s.diamonds.length,
           });
           changeStatus("won");
           setCompleted((prev) => ({
             ...prev,
             [levelRef.current]: Math.min(prev[levelRef.current] ?? Infinity, s.time),
           }));
+          if (levelRef.current === STAGE7_INDEX) {
+            const frames = stage7Frames.current ?? recorded?.frames ?? [];
+            if (frames.length > 0) {
+              submitStage7({
+                frames,
+                character: recorded ? "default" : stage7Character.current,
+                ranked: Boolean(recorded),
+              });
+            }
+          }
           tone(880);
           tone(1100, 0.15);
           tone(1320, 0.3, 0.35);
