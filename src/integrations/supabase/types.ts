@@ -270,6 +270,10 @@ export type Database = {
       consume_player_wing: { Args: { p_request: string }; Returns: undefined }
       draw_player_gacha: { Args: { p_request: string }; Returns: string }
       equip_player_skin: { Args: { p_skin: string }; Returns: undefined }
+      record_stage7_result: {
+        Args: { p_all: boolean; p_cleared: boolean; p_collected: number; p_total: number }
+        Returns: Json
+      }
       record_verified_score: {
         Args: { p_run: string; p_time: number; p_user: string }
         Returns: undefined
