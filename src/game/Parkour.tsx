@@ -278,7 +278,9 @@ function ParkourGame() {
     setStage7Error("");
     try { window.sessionStorage.setItem(STAGE7_PENDING_KEY, "1"); } catch { /* ignore */ }
     try {
-      const result = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+      const result = await lovable.auth.signInWithOAuth("google", {
+        redirect_uri: window.location.origin,
+      });
       if (result.error) {
         try { window.sessionStorage.removeItem(STAGE7_PENDING_KEY); } catch { /* ignore */ }
         setStage7Error("参加登録できませんでした。もう一度お試しください。");
