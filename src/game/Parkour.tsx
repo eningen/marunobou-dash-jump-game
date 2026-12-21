@@ -353,7 +353,8 @@ function ParkourGame() {
       setRankingMessage("リトライで通常プレイに切り替わりました。ランキングから再挑戦できます。");
     attempt.current = null;
     game.current = createGame();
-    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
+    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
+    resetStage7Run();
     changeStatus("playing");
     canvas.current?.focus();
   }
@@ -365,7 +366,8 @@ function ParkourGame() {
     setSelected(index);
     game.current = createGame();
     zoom.current = 1;
-    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0 });
+    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
+    resetStage7Run();
     changeStatus("ready");
   }
   async function activateWing() {
