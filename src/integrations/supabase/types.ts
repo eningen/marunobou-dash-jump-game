@@ -74,6 +74,47 @@ export type Database = {
           },
         ]
       }
+      player_mission_stats: {
+        Row: {
+          stat_key: string
+          updated_at: string
+          user_id: string
+          val: number
+        }
+        ComputedFields: never
+        Insert: {
+          stat_key: string
+          updated_at?: string
+          user_id: string
+          val?: number
+        }
+        Update: {
+          stat_key?: string
+          updated_at?: string
+          user_id?: string
+          val?: number
+        }
+        Relationships: []
+      }
+      player_missions: {
+        Row: {
+          claimed_at: string
+          mission_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          claimed_at?: string
+          mission_id: string
+          user_id: string
+        }
+        Update: {
+          claimed_at?: string
+          mission_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       player_records: {
         Row: {
           stage: number
@@ -222,12 +263,25 @@ export type Database = {
     }
     Functions: {
       claim_login_bonus: { Args: Record<PropertyKey, never>; Returns: Json }
+      claim_mission_reward: {
+        Args: { p_mission_id: string; p_reward_coins: number }
+        Returns: number
+      }
       consume_player_wing: { Args: { p_request: string }; Returns: undefined }
       draw_player_gacha: { Args: { p_request: string }; Returns: string }
       equip_player_skin: { Args: { p_skin: string }; Returns: undefined }
       record_verified_score: {
         Args: { p_run: string; p_time: number; p_user: string }
         Returns: undefined
+      }
+      report_mission_activity: {
+        Args: {
+          p_cleared_stage?: number
+          p_dashes: number
+          p_jumps: number
+          p_rta_stage0_ms?: number
+        }
+        Returns: Json
       }
       save_player_record: {
         Args: { p_stage: number; p_time: number }
