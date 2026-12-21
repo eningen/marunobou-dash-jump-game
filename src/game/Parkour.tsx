@@ -9,6 +9,7 @@ import { PlayerProvider, usePlayer } from "./Player";
 import { canUseWing, registrationNotice, isSantaEventActive } from "./rewards";
 import { saveRecord, useWing, reportActivity, completeStage7 } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
+import { supabase } from "@/integrations/supabase/client";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -240,6 +241,53 @@ function ParkourGame() {
     }
   }
   const level = levels[selected]!;
+  const totalDiamonds = level.diamonds?.length ?? 0;
+  const savedStage7 = player?.stageProgress?.find((p) => p.stage === STAGE7_INDEX);
+  const savedBestDiamonds = savedStage7?.best_collected ?? 0;
+  const savedAllCollected = savedStage7?.all_collected ?? false;
+  function resetStage7Run() {
+    stage7WingPending.current = false;
+    stage7Frames.current = levelRef.current === STAGE7_INDEX ? [] : null;
+    stage7Character.current = (skinRef.current || "default") as CharacterId;
+    stage7Submission.current = null;
+    stage7Submitted.current = false;
+    setStage7Result(null);
+    setStage7Error("");
+    setStage7Saving(false);
+  }
+  function submitStage7(payload: { frames: number[]; character: CharacterId; ranked: boolean }) {
+    stage7Submission.current = payload;
+    if (stage7Submitted.current) return;
+    stage7Submitted.current = true;
+    setStage7Saving(true);
+    setStage7Error("");
+    stage7Mutation.mutate({ data: payload });
+  }
+  function retryStage7() {
+    const payload = stage7Submission.current;
+    if (!payload || stage7Saving) return;
+    setStage7Saving(true);
+    setStage7Error("");
+    stage7Mutation.mutate({ data: payload });
+  }
+  async function registerForStage7() {
+    if (stage7Busy) return;
+    setStage7Busy(true);
+    setStage7Error("");
+    try { window.sessionStorage.setItem(STAGE7_PENDING_KEY, "1"); } catch { /* ignore */ }
+    try {
+      const result = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin } });
+      if (result.error) {
+        try { window.sessionStorage.removeItem(STAGE7_PENDING_KEY); } catch { /* ignore */ }
+        setStage7Error("参加登録できませんでした。もう一度お試しください。");
+        setStage7Busy(false);
+      }
+    } catch {
+      try { window.sessionStorage.removeItem(STAGE7_PENDING_KEY); } catch { /* ignore */ }
+      setStage7Error("参加登録できませんでした。もう一度お試しください。");
+      setStage7Busy(false);
+    }
+  }
   function tone(frequency: number, delay = 0, duration = 0.18) {
     if (!soundRef.current) return;
     try {
