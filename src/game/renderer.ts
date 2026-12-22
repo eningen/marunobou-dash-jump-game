@@ -261,13 +261,15 @@ export function renderGame(
   (level.diamonds ?? []).forEach((d, i) => { if (!s.diamonds.includes(i)) drawDiamond(ctx, d.x, d.y, s.time); });
   s.diamondFx.forEach((fx) => drawDiamondBurst(ctx, fx, s.time));
   if (skin === "ray") drawRayLightning(ctx, s);
-  const last = level.platforms.at(-1)!;
-  ctx.strokeStyle = coral;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(level.length - 27, last.y - 65, 36, 65);
-  ctx.fillStyle = coral;
-  ctx.font = "bold 11px monospace";
-  ctx.fillText("GOAL", level.length - 24, last.y - 77);
+  if (!level.noGoal) {
+    const last = level.platforms.at(-1)!;
+    ctx.strokeStyle = coral;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(level.length - 27, last.y - 65, 36, 65);
+    ctx.fillStyle = coral;
+    ctx.font = "bold 11px monospace";
+    ctx.fillText("GOAL", level.length - 24, last.y - 77);
+  }
   const playerColor =
     skin === "ray"
       ? "#74f0ff"
