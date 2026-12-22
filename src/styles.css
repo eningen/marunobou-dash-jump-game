@@ -2672,3 +2672,11 @@ footer button {
 .palette-btn.erase.selected { background:rgba(255,71,87,.25); border-color:#ff4757; color:#ff4757; }
 .build-hint-text { font-size:.75rem; color:#64748b; margin-left:auto; white-space:nowrap; }
 @media(max-width:620px) { .build-palette { gap:5px; padding:6px; } .palette-btn { padding:8px 10px; } }
+
+
+/* Command world inline command input */
+.command-world-inline-form { display:flex; align-items:center; gap:6px; background:rgba(15,23,42,.75); border:1px solid rgba(112,214,255,.2); border-radius:8px; padding:5px 8px; flex-wrap:wrap; }
+.inline-prompt { color:#70d6ff; font-weight:800; font-size:.9rem; }
+.command-inline-input { flex:1; min-width:180px; background:transparent; border:none; color:#fff; font-size:.82rem; outline:none; }
+.command-inline-btn { background:#70d6ff; color:#0b132b; border:none; border-radius:5px; padding:4px 10px; font-size:.78rem; font-weight:800; cursor:pointer; }
+.command-inline-reset { background:rgba(255,255,255,.1); color:#cbd5e1; border:1px solid rgba(255,255,255,.2); border-radius:5px; padding:4px 8px; font-size:.75rem; cursor:pointer; }
