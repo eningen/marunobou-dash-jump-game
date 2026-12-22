@@ -888,7 +888,7 @@ function ParkourGame() {
           <div className="game-column">
             <div className="game-toolbar">
               <div>
-                <span className="live-dot" /> STAGE {String(selected + 1).padStart(2, "0")}
+                <span className="live-dot" /> {isCommandWorld ? "COMMAND WORLD" : `STAGE ${String(selected + 1).padStart(2, "0")}`}
                 <span className="toolbar-divider" />
                 {level.name}
               </div>
@@ -1413,12 +1413,12 @@ function ParkourGame() {
             className="help-modal"
             role="dialog"
             aria-modal="true"
-            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : help === "hints" ? "ゲームのヒント" : "遊び方"}
+            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : help === "hints" ? "ゲームのヒント" : help === "command" ? "コマンド入力" : "遊び方"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close icon-button"
-              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : help === "hints" ? "ヒントを閉じる" : "遊び方を閉じる"}
+              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : help === "hints" ? "ヒントを閉じる" : help === "command" ? "コマンドを閉じる" : "遊び方を閉じる"}
               autoFocus
               onClick={() => setHelp(null)}
             >
