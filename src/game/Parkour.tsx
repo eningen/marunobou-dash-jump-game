@@ -980,10 +980,14 @@ function ParkourGame() {
                   if (res.action === "SET_SPEED" && res.speed !== undefined) {
                     setCustomSpeed(res.speed); customSpeedRef.current = res.speed;
                   }
+                  if (res.action === "SET_GOAL" && res.goal !== undefined) {
+                                      customWorldLevelRef.current.noGoal = !res.goal;
+                                      activeLevelRef.current.noGoal = !res.goal;
+                                    }
                   if (res.action === "ENTER_WORLD") setCommandMsg({ text: "すでにコマンドワールド内です。", success: true });
                 }}>
                   <span className="inline-prompt">&gt;</span>
-                  <input type="text" className="command-inline-input" placeholder="give @s speed-up 500" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} />
+                  <input type="text" className="command-inline-input" placeholder="コマンド入力 (例: remove goal / give @s speed-up 500)" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} />
                   <button type="submit" className="command-inline-btn">実行</button>
                   {customSpeed !== null && <button type="button" className="command-inline-reset" onClick={() => {
                     setCustomSpeed(null); customSpeedRef.current = null;
@@ -1512,6 +1516,10 @@ function ParkourGame() {
                     e.preventDefault();
                     const res = executeCommand(commandInput);
                     setCommandMsg({ text: res.message, success: res.success });
+                    if (res.action === "SET_GOAL" && res.goal !== undefined) {
+                      customWorldLevelRef.current.noGoal = !res.goal;
+                      activeLevelRef.current.noGoal = !res.goal;
+                    }
                     if (res.action === "ENTER_WORLD") {
                       isCommandWorldRef.current = true;
                       customWorldLevelRef.current = createCommandWorldLevel();
@@ -1529,7 +1537,7 @@ function ParkourGame() {
                 >
                   <div className="command-input-row">
                     <span className="command-prompt-symbol">&gt;</span>
-                    <input type="text" className="command-input" placeholder="例: give @s world" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} autoFocus />
+                    <input type="text" className="command-input" placeholder="例: give @s world / remove goal" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} autoFocus />
                     <button type="submit" className="command-submit-btn">実行</button>
                   </div>
                 </form>
