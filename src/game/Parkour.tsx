@@ -1083,6 +1083,20 @@ function ParkourGame() {
                       ).length}
                 </span>
               </div>
+              {isCommandWorld && (status === "playing" || status === "paused") && (
+                <div
+                  className="command-coords"
+                  role="status"
+                  aria-label={`座標 左 ${fmtCoords.left} 上 ${fmtCoords.up} 右 ${fmtCoords.right}`}
+                >
+                  <span className="command-coords-label">
+                    COORDS <small>左, 上, 右</small>
+                  </span>
+                  <strong className="command-coords-value">
+                    {fmtCoords.left}, {fmtCoords.up}, {fmtCoords.right}
+                  </strong>
+                </div>
+              )}
               {totalDiamonds > 0 && (status === "playing" || status === "paused") && (
                 <div
                   className={`diamond-counter ${stats.diamonds >= totalDiamonds ? "all-collected" : ""}`}
