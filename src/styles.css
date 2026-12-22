@@ -2680,3 +2680,57 @@ footer button {
 .command-inline-input { flex:1; min-width:180px; background:transparent; border:none; color:#fff; font-size:.82rem; outline:none; }
 .command-inline-btn { background:#70d6ff; color:#0b132b; border:none; border-radius:5px; padding:4px 10px; font-size:.78rem; font-weight:800; cursor:pointer; }
 .command-inline-reset { background:rgba(255,255,255,.1); color:#cbd5e1; border:1px solid rgba(255,255,255,.2); border-radius:5px; padding:4px 8px; font-size:.75rem; cursor:pointer; }
+
+
+/* =========================================
+   Command world coordinates (left, up, right)
+   ========================================= */
+.command-coords {
+  position: absolute;
+  top: 46px;
+  left: 24px;
+  z-index: 11;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(112, 214, 255, 0.55);
+  background: rgba(8, 20, 34, 0.62);
+  color: #dff6ff;
+  font-family: monospace;
+  pointer-events: none;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 0 14px rgba(80, 200, 255, 0.25);
+}
+.command-coords-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #70d6ff;
+  white-space: nowrap;
+}
+.command-coords-label small {
+  font-size: 8px;
+  font-weight: 600;
+  color: #9fd8ee;
+  margin-left: 3px;
+}
+.command-coords-value {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+  white-space: nowrap;
+  text-shadow: 0 0 10px rgba(112, 214, 255, 0.45);
+}
+@media (max-width: 760px) {
+  .command-coords { top: 40px; left: 14px; padding: 4px 9px; gap: 6px; }
+  .command-coords-label small { display: none; }
+  .command-coords-value { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .command-coords { top: 44px; left: max(12px, env(safe-area-inset-left)); }
+}
