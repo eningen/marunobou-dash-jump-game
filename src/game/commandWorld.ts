@@ -83,8 +83,9 @@ export function removeBuildObjectNear(level: Level, x: number, y: number): boole
 export type CommandResult = {
   success: boolean;
   message: string;
-  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED";
+  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL";
   speed?: number;
+  goal?: boolean;
 };
 
 export function executeCommand(rawInput: string): CommandResult {
@@ -101,8 +102,14 @@ export function executeCommand(rawInput: string): CommandResult {
     const targetSpeed = rawVal <= 10 ? Math.round(rawVal * 265) : Math.round(rawVal);
     return { success: true, message: `⚡ プレイヤーの速度を ${targetSpeed} に設定しました！（通常: 265）`, action: "SET_SPEED", speed: targetSpeed };
   }
+  if (normalized === "remove goal" || normalized === "goal off" || normalized === "set goal off" || normalized === "set goal false" || normalized === "give @s no-goal") {
+    return { success: true, message: "🚫 ゴールのドアを削除し、ゴール機能を無効化しました！", action: "SET_GOAL", goal: false };
+  }
+  if (normalized === "goal on" || normalized === "set goal on" || normalized === "set goal true" || normalized === "give @s goal") {
+    return { success: true, message: "🏁 ゴールのドアと機能を復活させました！", action: "SET_GOAL", goal: true };
+  }
   if (normalized === "help" || normalized === "?") {
-    return { success: true, message: "利用可能なコマンド:\n・give @s world: コマンドワールドへ移動\n・give @s speed-up <数字>: 速度を変更（例: 500 / 2倍なら 2）", action: "HELP" };
+    return { success: true, message: "利用可能なコマンド:\n・give @s world: コマンドワールドへ移動\n・give @s speed-up <数字>: 速度を変更\n・remove goal: ゴールを無効化\n・goal on: ゴールを復活", action: "HELP" };
   }
   return { success: false, message: `不明なコマンド: "${trimmed}" (ヒント: give @s speed-up 500)` };
 }
