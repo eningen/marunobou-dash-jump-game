@@ -33,6 +33,7 @@ import {
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
 import type { BuildTool } from "./commandWorld";
+import { commandWorldCoords, formatCommandCoords } from "./commandCoords";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
