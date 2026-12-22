@@ -262,6 +262,7 @@ function ParkourGame() {
     }
   }
   const level = isCommandWorld ? COMMAND_WORLD_LEVEL : levels[selected]!;
+  const fmtCoords = formatCommandCoords(coords);
   const totalDiamonds = level.diamonds?.length ?? 0;
   const savedStage7 = player?.stageProgress?.find((p) => p.stage === STAGE7_INDEX);
   const savedBestDiamonds = savedStage7?.best_collected ?? 0;
