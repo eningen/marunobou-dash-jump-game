@@ -28,7 +28,7 @@ export function createCommandWorldLevel(): Level {
   };
 }
 
-export function drawBuildGrid(ctx: CanvasRenderingContext2D, cameraX: number, width: number, height: number, enabled = true) {
+export function drawBuildGrid(ctx: CanvasRenderingContext2D, cameraX: number, width: number = 1100, height: number = 560, enabled = true) {
   if (!enabled) return;
   ctx.save();
   ctx.strokeStyle = "rgba(120, 220, 255, 0.14)";
