@@ -1565,6 +1565,7 @@ function ParkourGame() {
                   <button type="button" className="command-chip" onClick={() => setCommandInput("give @s world")}>give @s world</button>
                 </div>
                 <div className="command-notes"><p>💡 <strong>give @s world</strong>: 研究・建築用の専用ワールドへ移動します。通常ステージのランキングや記録には影響しません。</p></div>
+                <div className="command-notes"><p>🧭 コマンドワールドでは座標（左, 上, 右）を表示します。左右の1は通常速度で5秒ぶん、上の1は通常ジャンプ1回ぶんです。</p></div>
               </div>
             ) : help === "hints" ? (
               <>
