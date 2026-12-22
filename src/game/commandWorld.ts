@@ -88,7 +88,7 @@ export type CommandResult = {
 
 export function executeCommand(rawInput: string): CommandResult {
   const trimmed = rawInput.trim();
-  const normalized = trimmed.toLowerCase().replace(/\\s+/g, " ");
+  const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
   if (!normalized) return { success: false, message: "コマンドを入力してください。" };
   if (normalized === "give @s world") {
     return { success: true, message: "コマンドワールドへテレポートしました！", action: "ENTER_WORLD" };
