@@ -31,6 +31,7 @@ import {
   Zap,
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
+import { COMMAND_WORLD_LEVEL, executeCommand } from "./commandWorld";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
@@ -95,6 +96,8 @@ function ParkourGame() {
   const input = useRef<Input>({ left: false, right: false, jump: false, dash: false });
   const statusRef = useRef<Status>("ready");
   const levelRef = useRef(0);
+  const activeLevelRef = useRef(levels[0]!);
+  const isCommandWorldRef = useRef(false);
   const zoom = useRef(1);
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
@@ -114,7 +117,10 @@ function ParkourGame() {
     diamonds: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
-  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | null>(null);
+  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | "command" | null>(null);
+  const [isCommandWorld, setIsCommandWorld] = useState(false);
+  const [commandInput, setCommandInput] = useState("");
+  const [commandMsg, setCommandMsg] = useState<{ text: string; success: boolean } | null>(null);
   const [flight, setFlight] = useState(0);
   const [stage7Prompt, setStage7Prompt] = useState(false);
   const [stage7Busy, setStage7Busy] = useState(false);
@@ -242,7 +248,7 @@ function ParkourGame() {
       /* ignore */
     }
   }
-  const level = levels[selected]!;
+  const level = isCommandWorld ? COMMAND_WORLD_LEVEL : levels[selected]!;
   const totalDiamonds = level.diamonds?.length ?? 0;
   const savedStage7 = player?.stageProgress?.find((p) => p.stage === STAGE7_INDEX);
   const savedBestDiamonds = savedStage7?.best_collected ?? 0;
@@ -374,6 +380,9 @@ function ParkourGame() {
     if (attempt.current) setRankingMessage("コース変更で通常プレイに切り替わりました。");
     attempt.current = null;
     levelRef.current = index;
+    activeLevelRef.current = levels[index]!;
+    isCommandWorldRef.current = false;
+    setIsCommandWorld(false);
     setSelected(index);
     game.current = createGame();
     zoom.current = 1;
@@ -435,7 +444,7 @@ function ParkourGame() {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
       const s = game.current,
-        l = levels[levelRef.current]!;
+        l = activeLevelRef.current;
       if (statusRef.current === "playing") {
         accumulator += dt;
         while (accumulator >= 1 / 120) {
@@ -502,7 +511,12 @@ function ParkourGame() {
           } else if (!grounded && s.grounded) tone(240, 0, 0.08);
           if (s.won) break;
         }
-        if (s.won) {
+        if (s.won && isCommandWorldRef.current) {
+          attempt.current = null;
+          setStats({ time: s.time, deaths: s.deaths, progress: 100, checkpoint: s.checkpoint, cooldown: s.cooldown, diamonds: 0 });
+          changeStatus("won");
+          tone(880);
+        } else if (s.won) {
           const recorded = attempt.current;
           reportMissionActivity(levelRef.current, recorded && levelRef.current === 0 ? Math.round(s.time * 1000) : undefined, true);
           attempt.current = null;
@@ -763,6 +777,17 @@ function ParkourGame() {
           >
             🔈 ヒント
           </button>
+          <button
+            className={`nav-command ${help === "command" ? "nav-active" : ""}`}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setCommandMsg(null);
+              setHelp("command");
+            }}
+          >
+            💻 コマンド
+          </button>
           {isXmas && (
             <button
               className="xmas-gacha-badge"
@@ -891,6 +916,24 @@ function ParkourGame() {
                 </button>
               </div>
             </div>
+            {isCommandWorld && (
+              <div className="command-world-banner">
+                <span className="command-world-tag">🌐 コマンドワールド（研究・建築）</span>
+                <button
+                  className="command-world-exit-btn"
+                  onClick={() => {
+                    isCommandWorldRef.current = false;
+                    activeLevelRef.current = levels[levelRef.current]!;
+                    setIsCommandWorld(false);
+                    game.current = createGame();
+                    setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
+                    changeStatus("ready");
+                  }}
+                >
+                  通常ステージに戻る
+                </button>
+              </div>
+            )}
             <div className="game-frame" ref={frame}>
               <div className="screen-overlay-controls" aria-label="画面内タッチ操作">
                 <div className="overlay-stick-area">
@@ -1389,7 +1432,43 @@ function ParkourGame() {
                 busy={beginMutation.isPending || finishMutation.isPending}
                 error={beginMutation.isError ? rankingMessage : ""}
               />
-            ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : help === "hints" ? (
+            ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : help === "command" ? (
+              <div className="command-modal-content">
+                <span className="eyebrow">COMMAND CONSOLE</span>
+                <h2>コマンド入力</h2>
+                <p className="command-lead">コマンドを入力して専用ワールドへ移動できます。</p>
+                <form
+                  className="command-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const res = executeCommand(commandInput);
+                    setCommandMsg({ text: res.message, success: res.success });
+                    if (res.action === "ENTER_WORLD") {
+                      isCommandWorldRef.current = true;
+                      activeLevelRef.current = COMMAND_WORLD_LEVEL;
+                      setIsCommandWorld(true);
+                      attempt.current = null;
+                      game.current = createGame();
+                      setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
+                      changeStatus("ready");
+                      window.setTimeout(() => setHelp(null), 650);
+                    }
+                  }}
+                >
+                  <div className="command-input-row">
+                    <span className="command-prompt-symbol">&gt;</span>
+                    <input type="text" className="command-input" placeholder="例: give @s world" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} autoFocus />
+                    <button type="submit" className="command-submit-btn">実行</button>
+                  </div>
+                </form>
+                {commandMsg && <div className={`command-result ${commandMsg.success ? "success" : "error"}`} role="status">{commandMsg.text}</div>}
+                <div className="command-quick-chips">
+                  <span className="command-chips-label">クイック入力:</span>
+                  <button type="button" className="command-chip" onClick={() => setCommandInput("give @s world")}>give @s world</button>
+                </div>
+                <div className="command-notes"><p>💡 <strong>give @s world</strong>: 研究・建築用の専用ワールドへ移動します。通常ステージのランキングや記録には影響しません。</p></div>
+              </div>
+            ) : help === "hints" ? (
               <>
                 <span className="eyebrow">QUICK TIPS</span>
                 <h2>ちょっとしたヒント</h2>
