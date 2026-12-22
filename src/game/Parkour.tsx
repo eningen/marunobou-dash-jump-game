@@ -31,7 +31,8 @@ import {
   Zap,
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
-import { COMMAND_WORLD_LEVEL, executeCommand } from "./commandWorld";
+import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
+import type { BuildTool } from "./commandWorld";
 import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
@@ -98,6 +99,13 @@ function ParkourGame() {
   const levelRef = useRef(0);
   const activeLevelRef = useRef(levels[0]!);
   const isCommandWorldRef = useRef(false);
+  const [isBuilding, setIsBuilding] = useState(true);
+  const isBuildingRef = useRef(true); isBuildingRef.current = isBuilding;
+  const [buildTool, setBuildTool] = useState<BuildTool>("platform");
+  const buildToolRef = useRef<BuildTool>("platform"); buildToolRef.current = buildTool;
+  const [showGrid, setShowGrid] = useState(true);
+  const showGridRef = useRef(true); showGridRef.current = showGrid;
+  const customWorldLevelRef = useRef(createCommandWorldLevel());
   const zoom = useRef(1);
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
@@ -345,6 +353,23 @@ function ParkourGame() {
     setControlReset((previous) => previous + 1);
     input.current = { left: false, right: false, jump: false, dash: false };
   }
+  function handleCanvasClick(e: React.MouseEvent<HTMLCanvasElement>) {
+    if (!isCommandWorldRef.current || !isBuildingRef.current) return;
+    const el = canvas.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const clickScreenX = ((e.clientX - rect.left) / rect.width) * 1100;
+    const clickScreenY = ((e.clientY - rect.top) / rect.height) * 560;
+    const s = game.current, l = activeLevelRef.current;
+    const camera = Math.max(0, Math.min(l.length - 900, s.x - 260));
+    const worldX = camera + clickScreenX, worldY = clickScreenY;
+    if (buildToolRef.current === "erase") {
+      if (removeBuildObjectNear(l, worldX, worldY)) tone(320, 0, 0.08);
+    } else {
+      placeBuildObject(l, buildToolRef.current, worldX, worldY);
+      tone(540, 0, 0.08);
+    }
+  }
   function start() {
     if (wingBusy.current) return;
     if (statusRef.current === "ready" || statusRef.current === "won") {
@@ -566,6 +591,11 @@ function ParkourGame() {
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current);
+        if (isCommandWorldRef.current && isBuildingRef.current && showGridRef.current) {
+          ctx.save(); ctx.scale(rect.width / 1100, rect.height / 560);
+          const camera = Math.max(0, Math.min(l.length - 900, s.x - 260));
+          drawBuildGrid(ctx, camera); ctx.restore();
+        }
       }
       if (now - lastUI > 80) {
         lastUI = now;
@@ -917,21 +947,35 @@ function ParkourGame() {
               </div>
             </div>
             {isCommandWorld && (
-              <div className="command-world-banner">
-                <span className="command-world-tag">🌐 コマンドワールド（研究・建築）</span>
-                <button
-                  className="command-world-exit-btn"
-                  onClick={() => {
-                    isCommandWorldRef.current = false;
-                    activeLevelRef.current = levels[levelRef.current]!;
-                    setIsCommandWorld(false);
+              <div className="command-world-controls">
+                <div className="command-world-banner">
+                  <div className="command-world-status">
+                    <span className="command-world-tag">🌐 コマンドワールド</span>
+                    <button className={`command-mode-toggle ${isBuilding ? "building" : "playing"}`} onClick={() => {
+                      const next = !isBuilding; setIsBuilding(next); isBuildingRef.current = next;
+                      if (next) changeStatus("ready"); else changeStatus("playing");
+                    }}>{isBuilding ? "🔨 建築モード" : "▶ プレイテスト中"}</button>
+                    {isBuilding && <button className={`grid-toggle-btn ${showGrid ? "active" : ""}`} onClick={() => {
+                      const next = !showGrid; setShowGrid(next); showGridRef.current = next;
+                    }}>▦ グリッド {showGrid ? "ON" : "OFF"}</button>}
+                  </div>
+                  <button className="command-world-exit-btn" onClick={() => {
+                    isCommandWorldRef.current = false; activeLevelRef.current = levels[levelRef.current]!;
+                    setIsCommandWorld(false); setIsBuilding(true); isBuildingRef.current = true;
                     game.current = createGame();
                     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
                     changeStatus("ready");
-                  }}
-                >
-                  通常ステージに戻る
-                </button>
+                  }}>通常ステージに戻る</button>
+                </div>
+                {isBuilding && <div className="build-palette">
+                  <span className="palette-label">配置ツール:</span>
+                  <button className={`palette-btn ${buildTool === "platform" ? "selected" : ""}`} onClick={() => { setBuildTool("platform"); buildToolRef.current = "platform"; }}>🟩 足場</button>
+                  <button className={`palette-btn ${buildTool === "wall" ? "selected" : ""}`} onClick={() => { setBuildTool("wall"); buildToolRef.current = "wall"; }}>🟨 壁キック壁</button>
+                  <button className={`palette-btn ${buildTool === "spikes" ? "selected" : ""}`} onClick={() => { setBuildTool("spikes"); buildToolRef.current = "spikes"; }}>🔺 トゲ</button>
+                  <button className={`palette-btn ${buildTool === "jumpPad" ? "selected" : ""}`} onClick={() => { setBuildTool("jumpPad"); buildToolRef.current = "jumpPad"; }}>🟣 ジャンプ台</button>
+                  <button className={`palette-btn erase ${buildTool === "erase" ? "selected" : ""}`} onClick={() => { setBuildTool("erase"); buildToolRef.current = "erase"; }}>🗑️ 削除</button>
+                  <span className="build-hint-text">👆 画面をタップして設置</span>
+                </div>}
               </div>
             )}
             <div className="game-frame" ref={frame}>
@@ -988,6 +1032,7 @@ function ParkourGame() {
                 </div>
               </div>
               <canvas
+                onClick={handleCanvasClick}
                 ref={canvas}
                 tabIndex={0}
                 aria-label="パルクールゲーム。矢印キーで移動、スペースで二段ジャンプ、Shiftでダッシュ。"
@@ -1445,7 +1490,10 @@ function ParkourGame() {
                     setCommandMsg({ text: res.message, success: res.success });
                     if (res.action === "ENTER_WORLD") {
                       isCommandWorldRef.current = true;
-                      activeLevelRef.current = COMMAND_WORLD_LEVEL;
+                      customWorldLevelRef.current = createCommandWorldLevel();
+                      activeLevelRef.current = customWorldLevelRef.current;
+                      setIsBuilding(true); isBuildingRef.current = true;
+                      setBuildTool("platform");
                       setIsCommandWorld(true);
                       attempt.current = null;
                       game.current = createGame();
