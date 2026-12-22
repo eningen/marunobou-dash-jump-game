@@ -617,6 +617,7 @@ function ParkourGame() {
           cooldown: s.cooldown,
           diamonds: s.diamonds.length,
         });
+        if (isCommandWorldRef.current) setCoords(commandWorldCoords(s));
       }
       raf = requestAnimationFrame(draw);
     };
