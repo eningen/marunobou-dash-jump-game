@@ -2656,3 +2656,19 @@ footer button {
   .command-input-row { gap: 5px; }
   .command-submit-btn { padding: 8px 10px; }
 }
+
+/* Command world build mode */
+.command-world-controls { display:flex; flex-direction:column; gap:8px; margin-bottom:10px; }
+.command-world-status { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.command-mode-toggle,.grid-toggle-btn { border-radius:6px; padding:5px 10px; font-size:.82rem; font-weight:800; cursor:pointer; }
+.command-mode-toggle.building { background:rgba(112,214,255,.2); border:1px solid #70d6ff; color:#70d6ff; }
+.command-mode-toggle.playing { background:rgba(46,213,115,.2); border:1px solid #2ed573; color:#2ed573; }
+.grid-toggle-btn { background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.2); color:#cbd5e1; }
+.grid-toggle-btn.active { border-color:#70d6ff; color:#70d6ff; }
+.build-palette { display:flex; align-items:center; gap:6px; background:rgba(15,23,42,.8); border:1px solid rgba(112,214,255,.25); border-radius:8px; padding:6px 10px; overflow-x:auto; }
+.palette-label { font-size:.78rem; color:#94a3b8; font-weight:bold; white-space:nowrap; }
+.palette-btn { background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.18); color:#fff; border-radius:6px; padding:5px 9px; font-size:.8rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.palette-btn.selected { background:rgba(112,214,255,.25); border-color:#70d6ff; color:#70d6ff; }
+.palette-btn.erase.selected { background:rgba(255,71,87,.25); border-color:#ff4757; color:#ff4757; }
+.build-hint-text { font-size:.75rem; color:#64748b; margin-left:auto; white-space:nowrap; }
+@media(max-width:620px) { .build-palette { gap:5px; padding:6px; } .palette-btn { padding:8px 10px; } }
