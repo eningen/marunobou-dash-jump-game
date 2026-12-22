@@ -2581,3 +2581,78 @@ footer button {
 .app-shell.xmas-theme .category-badge { border-color:#52765e; }
 .app-shell.xmas-theme .character-category-heading small { color:#c3d8ca; }
 @media (prefers-reduced-motion:reduce) { .diamond-count,.diamond-all,.stage7-banner,.rarity-EX .rarity-badge { animation:none; } }
+
+/* NIGHTHOP command console and creative-world UI */
+.nav-command {
+  background: rgba(80, 200, 255, 0.12);
+  border: 1px solid rgba(80, 200, 255, 0.35);
+  color: #70d6ff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.nav-command:hover,
+.nav-command.nav-active {
+  background: rgba(80, 200, 255, 0.25);
+  border-color: #70d6ff;
+}
+.command-world-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(112, 214, 255, 0.4);
+  border-radius: 8px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
+}
+.command-world-tag { color: #70d6ff; font-weight: bold; font-size: 0.88rem; }
+.command-world-exit-btn {
+  background: rgba(255, 107, 107, 0.18);
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  color: #ff8e8e;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.command-world-exit-btn:hover { background: rgba(255, 107, 107, 0.35); }
+.command-modal-content { display: flex; flex-direction: column; gap: 14px; }
+.command-lead { color: #94a3b8; font-size: 0.9rem; margin: 0; }
+.command-form { margin-top: 6px; }
+.command-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba(112, 214, 255, 0.4);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.command-prompt-symbol { color: #70d6ff; font-family: monospace; font-size: 1.1rem; font-weight: bold; }
+.command-input { flex: 1; min-width: 0; background: transparent; border: none; outline: none; color: #fff; font-family: monospace; font-size: 1rem; padding: 8px 4px; }
+.command-input::placeholder { color: #64748b; font-family: sans-serif; }
+.command-submit-btn { background: #70d6ff; color: #05131e; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 800; font-size: 0.88rem; cursor: pointer; }
+.command-submit-btn:hover { background: #9be3ff; }
+.command-result { border-radius: 6px; padding: 8px 12px; font-size: 0.88rem; font-weight: 600; }
+.command-result.success { background: rgba(46, 213, 115, 0.15); border: 1px solid rgba(46, 213, 115, 0.4); color: #2ed573; }
+.command-result.error { background: rgba(255, 71, 87, 0.15); border: 1px solid rgba(255, 71, 87, 0.4); color: #ff4757; }
+.command-quick-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.command-chips-label { font-size: 0.8rem; color: #94a3b8; }
+.command-chip { background: rgba(255,255,255,0.08); border: 1px dashed rgba(112,214,255,0.4); color: #70d6ff; border-radius: 4px; padding: 5px 8px; font-family: monospace; font-size: 0.8rem; cursor: pointer; }
+.command-chip:hover { background: rgba(112,214,255,0.15); }
+.command-notes { background: rgba(255,255,255,0.04); border-radius: 6px; padding: 8px 12px; font-size: 0.82rem; color: #cbd5e1; }
+.command-notes p { margin: 0; }
+@media (max-width: 620px) {
+  .nav-command { padding: 6px 8px; font-size: 0.78rem; white-space: nowrap; }
+  .command-world-banner { align-items: flex-start; }
+  .command-world-exit-btn { width: 100%; }
+  .command-input-row { gap: 5px; }
+  .command-submit-btn { padding: 8px 10px; }
+}
