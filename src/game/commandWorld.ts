@@ -1,9 +1,5 @@
-import type { Level } from "./engine";
+import type { Level, Platform, Wall, JumpPad } from "./engine";
 
-/**
- * Initial flat sandbox level for the command-only creative world.
- * Kept separate from ranked/regular stages.
- */
 export const COMMAND_WORLD_LEVEL: Level = {
   name: "コマンドワールド",
   subtitle: "自由建築・ギミック研究用クリエイティブ空間",
@@ -19,6 +15,71 @@ export const COMMAND_WORLD_LEVEL: Level = {
   jumpPads: [{ x: 200, y: 410, w: 60 }],
 };
 
+export type BuildTool = "platform" | "wall" | "spikes" | "jumpPad" | "erase";
+export const GRID_SIZE = 40;
+
+export function createCommandWorldLevel(): Level {
+  return {
+    ...COMMAND_WORLD_LEVEL,
+    platforms: COMMAND_WORLD_LEVEL.platforms.map((p) => ({ ...p })),
+    walls: (COMMAND_WORLD_LEVEL.walls ?? []).map((w) => ({ ...w })),
+    jumpPads: (COMMAND_WORLD_LEVEL.jumpPads ?? []).map((p) => ({ ...p })),
+    diamonds: [],
+  };
+}
+
+export function drawBuildGrid(ctx: CanvasRenderingContext2D, cameraX: number, width: number, height: number, enabled = true) {
+  if (!enabled) return;
+  ctx.save();
+  ctx.strokeStyle = "rgba(120, 220, 255, 0.14)";
+  ctx.lineWidth = 1;
+  const startX = Math.floor(cameraX / GRID_SIZE) * GRID_SIZE;
+  for (let x = startX; x <= cameraX + width; x += GRID_SIZE) {
+    const sx = x - cameraX;
+    ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, height); ctx.stroke();
+  }
+  for (let y = 0; y <= height; y += GRID_SIZE) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function snap(value: number) {
+  return Math.round(value / GRID_SIZE) * GRID_SIZE;
+}
+
+export function placeBuildObject(level: Level, tool: Exclude<BuildTool, "erase">, x: number, y: number) {
+  const sx = snap(x), sy = snap(y);
+  if (tool === "platform") {
+    const item: Platform = { x: sx, y: sy, w: GRID_SIZE * 3 };
+    level.platforms.push(item);
+  } else if (tool === "spikes") {
+    const item: Platform = { x: sx, y: sy, w: GRID_SIZE * 3, spikes: true };
+    level.platforms.push(item);
+  } else if (tool === "wall") {
+    const item: Wall = { x: sx, y: sy - GRID_SIZE * 3, w: GRID_SIZE, h: GRID_SIZE * 4 };
+    (level.walls ??= []).push(item);
+  } else {
+    const item: JumpPad = { x: sx, y: sy, w: GRID_SIZE * 2 };
+    (level.jumpPads ??= []).push(item);
+  }
+}
+
+export function removeBuildObjectNear(level: Level, x: number, y: number): boolean {
+  const hitPlatform = level.platforms.findIndex((p) => x >= p.x && x <= p.x + p.w && Math.abs(y - p.y) <= GRID_SIZE);
+  if (hitPlatform >= 0 && hitPlatform !== 0) {
+    level.platforms.splice(hitPlatform, 1);
+    return true;
+  }
+  const walls = level.walls ?? [];
+  const hitWall = walls.findIndex((w) => x >= w.x - GRID_SIZE && x <= w.x + w.w + GRID_SIZE && y >= w.y - GRID_SIZE && y <= w.y + w.h + GRID_SIZE);
+  if (hitWall >= 0) { walls.splice(hitWall, 1); return true; }
+  const pads = level.jumpPads ?? [];
+  const hitPad = pads.findIndex((p) => x >= p.x - GRID_SIZE && x <= p.x + p.w + GRID_SIZE && Math.abs(y - p.y) <= GRID_SIZE);
+  if (hitPad >= 0) { pads.splice(hitPad, 1); return true; }
+  return false;
+}
+
 export type CommandResult = {
   success: boolean;
   message: string;
@@ -27,11 +88,8 @@ export type CommandResult = {
 
 export function executeCommand(rawInput: string): CommandResult {
   const trimmed = rawInput.trim();
-  const normalized = trimmed.toLowerCase().replace(/\s+/g, " ");
-
-  if (!normalized) {
-    return { success: false, message: "コマンドを入力してください。" };
-  }
+  const normalized = trimmed.toLowerCase().replace(/\\s+/g, " ");
+  if (!normalized) return { success: false, message: "コマンドを入力してください。" };
   if (normalized === "give @s world") {
     return { success: true, message: "コマンドワールドへテレポートしました！", action: "ENTER_WORLD" };
   }
