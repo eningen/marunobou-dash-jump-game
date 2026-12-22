@@ -1482,6 +1482,17 @@ function ParkourGame() {
           <p>大きな一歩も、最初は小さなジャンプから。</p>
           <span>KEEP MOVING. KEEP HOPPING.</span>
         </section>
+        <section className="nighthop-video-section" aria-labelledby="nighthop-video-title">
+          <div className="section-heading">
+            <div>
+              <span className="eyebrow">WATCH THE EVOLUTION</span>
+              <h2 id="nighthop-video-title">NIGHTHOPの進化動画</h2>
+            </div>
+          </div>
+          <div className="nighthop-video-frame">
+            <iframe src="https://www.youtube.com/embed/lvofnybpoEM" title="NIGHTHOPの進化動画" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+          </div>
+        </section>
       </main>
       <footer>
         <a href="#" className="footer-brand">
