@@ -128,6 +128,9 @@ function ParkourGame() {
   const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | "command" | null>(null);
   const [isCommandWorld, setIsCommandWorld] = useState(false);
   const [commandInput, setCommandInput] = useState("");
+  const [customSpeed, setCustomSpeed] = useState<number | null>(null);
+  const customSpeedRef = useRef<number | null>(null);
+  customSpeedRef.current = customSpeed;
   const [commandMsg, setCommandMsg] = useState<{ text: string; success: boolean } | null>(null);
   const [flight, setFlight] = useState(0);
   const [stage7Prompt, setStage7Prompt] = useState(false);
@@ -493,7 +496,10 @@ function ParkourGame() {
             stage7WingPending.current = false;
           }
           const activeSkin = levelRef.current === STAGE7_INDEX && !attempt.current ? stage7Character.current : skinRef.current;
-          step(s, input.current, l, 1 / 120, characterMoveSpeed(activeSkin, Boolean(attempt.current)));
+          const activeSpeed = (isCommandWorldRef.current && customSpeedRef.current !== null)
+            ? customSpeedRef.current
+            : characterMoveSpeed(activeSkin, Boolean(attempt.current));
+          step(s, input.current, l, 1 / 120, activeSpeed);
           input.current.jump = false;
           input.current.dash = false;
           if (s.diamonds.length > diamondsBefore) {
@@ -967,6 +973,24 @@ function ParkourGame() {
                     changeStatus("ready");
                   }}>通常ステージに戻る</button>
                 </div>
+                <form className="command-world-inline-form" onSubmit={(e) => {
+                  e.preventDefault();
+                  const res = executeCommand(commandInput);
+                  setCommandMsg({ text: res.message, success: res.success });
+                  if (res.action === "SET_SPEED" && res.speed !== undefined) {
+                    setCustomSpeed(res.speed); customSpeedRef.current = res.speed;
+                  }
+                  if (res.action === "ENTER_WORLD") setCommandMsg({ text: "すでにコマンドワールド内です。", success: true });
+                }}>
+                  <span className="inline-prompt">&gt;</span>
+                  <input type="text" className="command-inline-input" placeholder="give @s speed-up 500" value={commandInput} onChange={(e) => setCommandInput(e.target.value)} />
+                  <button type="submit" className="command-inline-btn">実行</button>
+                  {customSpeed !== null && <button type="button" className="command-inline-reset" onClick={() => {
+                    setCustomSpeed(null); customSpeedRef.current = null;
+                    setCommandMsg({ text: "速度を通常(265)にリセットしました", success: true });
+                  }}>リセット(265)</button>}
+                </form>
+                {commandMsg && <div className={`command-result ${commandMsg.success ? "success" : "error"}`}>{commandMsg.text}</div>}
                 {isBuilding && <div className="build-palette">
                   <span className="palette-label">配置ツール:</span>
                   <button className={`palette-btn ${buildTool === "platform" ? "selected" : ""}`} onClick={() => { setBuildTool("platform"); buildToolRef.current = "platform"; }}>🟩 足場</button>
