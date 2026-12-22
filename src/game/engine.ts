@@ -30,6 +30,7 @@ export type Level = {
   jumpPads?: JumpPad[];
   diamonds?: Diamond[];
   length: number;
+  noGoal?: boolean;
 };
 export const levels: Level[] = [
   {
@@ -406,7 +407,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
   }
   const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
   if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
-  if (s.x > level.length - 40 && s.grounded) s.won = true;
+  if (!level.noGoal && s.x > level.length - 40 && s.grounded) s.won = true;
   s.wallSide = wallContact(s, walls);
   s.trail.unshift({ x: s.x, y: s.y });
   if (s.trail.length > 12) s.trail.pop();
