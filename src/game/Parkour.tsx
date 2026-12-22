@@ -133,6 +133,7 @@ function ParkourGame() {
   const customSpeedRef = useRef<number | null>(null);
   customSpeedRef.current = customSpeed;
   const [commandMsg, setCommandMsg] = useState<{ text: string; success: boolean } | null>(null);
+  const [coords, setCoords] = useState({ left: 0, up: 0, right: 0 });
   const [flight, setFlight] = useState(0);
   const [stage7Prompt, setStage7Prompt] = useState(false);
   const [stage7Busy, setStage7Busy] = useState(false);
