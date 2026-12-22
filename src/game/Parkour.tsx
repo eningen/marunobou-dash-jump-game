@@ -1493,7 +1493,7 @@ function ParkourGame() {
                       customWorldLevelRef.current = createCommandWorldLevel();
                       activeLevelRef.current = customWorldLevelRef.current;
                       setIsBuilding(true); isBuildingRef.current = true;
-                      setBuildTool("platform");
+                      setBuildTool("platform"); buildToolRef.current = "platform";
                       setIsCommandWorld(true);
                       attempt.current = null;
                       game.current = createGame();
