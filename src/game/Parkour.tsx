@@ -1490,7 +1490,7 @@ function ParkourGame() {
             </div>
           </div>
           <div className="nighthop-video-frame">
-            <iframe src="https://www.youtube.com/embed/lvofnybpoEM" title="NIGHTHOPの進化動画" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            <iframe src="https://www.youtube.com/embed/lvofnybpoEM?cc_load_policy=0" title="NIGHTHOPの進化動画" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
           </div>
         </section>
       </main>
