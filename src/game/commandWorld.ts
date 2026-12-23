@@ -1,4 +1,5 @@
 import type { Level, Platform, Wall, JumpPad } from "./engine";
+import { BORDER_X, farLandsPlatforms, parseTeleport } from "./farLands";
 
 export const COMMAND_WORLD_LEVEL: Level = {
   name: "コマンドワールド",
@@ -21,8 +22,10 @@ export const GRID_SIZE = 40;
 export function createCommandWorldLevel(): Level {
   return {
     ...COMMAND_WORLD_LEVEL,
-    platforms: COMMAND_WORLD_LEVEL.platforms.map((p) => ({ ...p })),
-    walls: (COMMAND_WORLD_LEVEL.walls ?? []).map((w) => ({ ...w })),
+    length: BORDER_X,
+    farLands: true,
+    platforms: [...COMMAND_WORLD_LEVEL.platforms.map((p) => ({ ...p })), ...farLandsPlatforms()],
+    walls: [...(COMMAND_WORLD_LEVEL.walls ?? []).map((w) => ({ ...w })), { x: 6000, y: -1600, w: 24, h: 2020 }],
     jumpPads: (COMMAND_WORLD_LEVEL.jumpPads ?? []).map((p) => ({ ...p })),
     diamonds: [],
   };
@@ -83,7 +86,9 @@ export function removeBuildObjectNear(level: Level, x: number, y: number): boole
 export type CommandResult = {
   success: boolean;
   message: string;
-  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL";
+  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL" | "TELEPORT";
+  x?: number;
+  y?: number;
   speed?: number;
   goal?: boolean;
 };
@@ -108,8 +113,10 @@ export function executeCommand(rawInput: string): CommandResult {
   if (normalized === "goal on" || normalized === "set goal on" || normalized === "set goal true" || normalized === "give @s goal") {
     return { success: true, message: "🏁 ゴールのドアと機能を復活させました！", action: "SET_GOAL", goal: true };
   }
+  const tp = parseTeleport(normalized);
+  if (tp) return { success: true, message: tp.message, action: "TELEPORT", x: tp.x, y: tp.y };
   if (normalized === "help" || normalized === "?") {
-    return { success: true, message: "利用可能なコマンド:\n・give @s world: コマンドワールドへ移動\n・give @s speed-up <数字>: 速度を変更\n・remove goal: ゴールを無効化\n・goal on: ゴールを復活", action: "HELP" };
+    return { success: true, message: "利用可能なコマンド:\n・give @s world: コマンドワールドへ移動\n・give @s speed-up <数字>: 速度を変更\n・remove goal / goal on: ゴールの切替\n・tp @s farlands: 世界の果てへ\n・tp @s border: ワールドボーダーへ\n・tp @s <X座標>: その座標へ（最大 29999984）\n・tp @s spawn: スタートへ", action: "HELP" };
   }
   return { success: false, message: `不明なコマンド: "${trimmed}" (ヒント: give @s speed-up 500)` };
 }

@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
+import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
 import { commandWorldCoords, formatCommandCoords } from "./commandCoords";
 import type { GameState, Input } from "./engine";
@@ -988,6 +989,12 @@ function ParkourGame() {
                                       customWorldLevelRef.current.noGoal = !res.goal;
                                       activeLevelRef.current.noGoal = !res.goal;
                                     }
+                  if (res.action === "TELEPORT" && res.x !== undefined) {
+                    const g = game.current;
+                    g.x = res.x; g.y = res.y ?? 300; g.vx = 0; g.vy = 0; g.dash = 0; g.trail = []; g.grounded = false;
+                    const cp = farCheckpointIndex(activeLevelRef.current, res.x);
+                    if (cp >= 0) g.checkpoint = cp;
+                  }
                   if (res.action === "ENTER_WORLD") setCommandMsg({ text: "すでにコマンドワールド内です。", success: true });
                 }}>
                   <span className="inline-prompt">&gt;</span>
@@ -1548,6 +1555,16 @@ function ParkourGame() {
                     if (res.action === "SET_GOAL" && res.goal !== undefined) {
                       customWorldLevelRef.current.noGoal = !res.goal;
                       activeLevelRef.current.noGoal = !res.goal;
+                    }
+                    if (res.action === "TELEPORT" && res.x !== undefined) {
+                      if (!isCommandWorldRef.current) {
+                        setCommandMsg({ text: "tp はコマンドワールドの中でだけ使えます（先に give @s world）", success: false });
+                      } else {
+                        const g = game.current;
+                        g.x = res.x; g.y = res.y ?? 300; g.vx = 0; g.vy = 0; g.dash = 0; g.trail = []; g.grounded = false;
+                        const cp = farCheckpointIndex(activeLevelRef.current, res.x);
+                        if (cp >= 0) g.checkpoint = cp;
+                      }
                     }
                     if (res.action === "ENTER_WORLD") {
                       isCommandWorldRef.current = true;

@@ -1,3 +1,4 @@
+import { farGravityScale, farLandsWarp } from "./farLands";
 export type Platform = {
   x: number;
   y: number;
@@ -8,6 +9,8 @@ export type Platform = {
   timerDelay?: number;
   /** トゲ床: 上面のトゲに触れるとミス */
   spikes?: boolean;
+  /** 見えないけど乗れる足場 */
+  ghost?: boolean;
 };
 export type Wall = {
   x: number;
@@ -31,6 +34,7 @@ export type Level = {
   diamonds?: Diamond[];
   length: number;
   noGoal?: boolean;
+  farLands?: boolean;
 };
 export const levels: Level[] = [
   {
@@ -354,7 +358,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
   } else s.vx = s.dash > 0 ? s.facing * DASH_SPEED : direction * runSpeed;
   if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
   else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
-  else s.vy = Math.min(s.vy + 1350 * dt, 850);
+  else s.vy = Math.min(s.vy + 1350 * farGravityScale(s, level) * dt, 850);
   const oldBottom = s.y + 32, oldTop = s.y, oldX = s.x;
   s.x = Math.max(0, s.x + s.vx * dt);
   for (const w of walls) {
@@ -408,6 +412,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
   const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
   if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
   if (!level.noGoal && s.x > level.length - 40 && s.grounded) s.won = true;
+  if (level.farLands) farLandsWarp(s);
   s.wallSide = wallContact(s, walls);
   s.trail.unshift({ x: s.x, y: s.y });
   if (s.trail.length > 12) s.trail.pop();

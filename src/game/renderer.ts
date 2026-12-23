@@ -1,3 +1,4 @@
+import { drawFarLands, farJitter } from "./farLands";
 import { DIAMOND_SIZE, PLATFORM_TIMER, SPIKE_H, turretPhase } from "./engine";
 import type { GameState, Level } from "./engine";
 
@@ -111,6 +112,11 @@ export function renderGame(
   ctx.scale(zoom, zoom);
   ctx.translate(-anchor.x, -anchor.y);
   ctx.translate(-camera, 0);
+  if (level.farLands) {
+    const j = farJitter(s);
+    ctx.translate(j.x, j.y);
+    drawFarLands(ctx, s, camera);
+  }
   const kickGold = "#ffd16b";
   (level.walls ?? []).forEach((wall, wallIdx) => {
     if (wall.spikes) {
@@ -198,6 +204,7 @@ export function renderGame(
     ctx.restore();
   });
   level.platforms.forEach((p, i) => {
+    if (p.ghost) return;
     const timer = p.timer ? s.timers[i] : undefined;
     if (p.timer && timer?.phase === "gone") {
       const left = Math.max(0, timer.remaining); const color = left <= 1 ? coral : "#8fd8ff";
