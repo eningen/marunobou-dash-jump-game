@@ -285,7 +285,9 @@ export function renderGame(
   const playerColor =
     skin === "ray"
       ? "#74f0ff"
-      : skin === "mint"
+      : skin === "dragon"
+        ? "#ff5b2e"
+        : skin === "mint"
         ? "#8ef0c8"
         : skin === "sky"
           ? "#8ecbff"
@@ -334,11 +336,13 @@ export function renderGame(
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";
   ctx.fillRect(s.x + 3, s.y + 3, 18, 6);
-  ctx.fillStyle = skin === "ray" ? "#083b52" : ink;
+  ctx.fillStyle = skin === "ray" ? "#083b52" : skin === "dragon" ? "#ffe066" : ink;
   ctx.fillRect(s.x + (s.facing > 0 ? 15 : 5), s.y + 10, 4, 4);
   ctx.fillStyle = "#f9d1b5";
   ctx.fillRect(s.x + 2, s.y + 27, 7, 5);
   ctx.fillRect(s.x + 15, s.y + 27, 7, 5);
+  if (skin === "dragon") { ctx.fillStyle = "#ffe066"; ctx.fillRect(s.x + 2, s.y - 7, 5, 7); ctx.fillRect(s.x + 17, s.y - 7, 5, 7); ctx.fillStyle = "#ff5b2e"; ctx.fillRect(s.x + 3, s.y - 11, 3, 4); ctx.fillRect(s.x + 18, s.y - 11, 3, 4); const t = s.time * 3.8; for (let i = 0; i < 6; i++) { const angle = t + (i * Math.PI) / 3; const radius = 26 + Math.sin(t * 1.4 + i) * 4; ctx.fillStyle = i % 2 === 0 ? "#ff5b2e" : "#ffd16b"; ctx.fillRect(Math.floor(s.x + 12 + Math.cos(angle) * radius), Math.floor(s.y + 14 + Math.sin(angle) * radius), 4, 4); } }
+  for (const d of s.fireDragons) { const fade = Math.max(0, 1 - d.age / 1.1); ctx.save(); ctx.globalAlpha = fade; ctx.shadowColor = "#ff5b2e"; ctx.shadowBlur = 18; for (let seg = 6; seg >= 1; seg--) { const bx = d.x - d.dir * seg * 15; const by = d.y + Math.sin(d.age * 16 - seg * 0.85) * 9; const size = Math.max(8, 22 - seg * 2); ctx.fillStyle = seg % 2 === 0 ? "#ff5b2e" : "#ff9b45"; ctx.fillRect(bx - size / 2, by - size / 2, size, size); ctx.fillStyle = "#ffe066"; ctx.fillRect(bx - size / 4, by - size / 4, size / 2, size / 2); } const hy = d.y + Math.sin(d.age * 16) * 6; ctx.fillStyle = "#ff3b1f"; ctx.fillRect(d.x - 14, hy - 13, 28, 24); ctx.fillStyle = "#ff9b45"; ctx.fillRect(d.x + (d.dir > 0 ? 10 : -20), hy - 8, 12, 16); ctx.fillStyle = "#ffe066"; ctx.fillRect(d.x - 6, hy - 20, 5, 8); ctx.fillRect(d.x + 2, hy - 20, 5, 8); ctx.fillRect(d.x + (d.dir > 0 ? 4 : -10), hy - 6, 5, 5); ctx.restore(); }
   if (skin === "santa") {
     // Pixel-art Santa hat: snowy brim, stepped red cap, and a square pom-pom.
     ctx.fillStyle = "#ffffff";
