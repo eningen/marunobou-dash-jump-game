@@ -40,7 +40,7 @@ import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
-import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed } from "./characters";
+import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed, characterJumpVy, characterGravity } from "./characters";
 import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
 type Stage7RewardResult = Awaited<ReturnType<typeof completeStage7>>;
@@ -508,7 +508,10 @@ function ParkourGame() {
           const activeSpeed = (isCommandWorldRef.current && customSpeedRef.current !== null)
             ? customSpeedRef.current
             : characterMoveSpeed(activeSkin, Boolean(attempt.current));
-          step(s, input.current, l, 1 / 120, activeSpeed);
+          const isRanked = Boolean(attempt.current);
+          const activeJumpVy = characterJumpVy(activeSkin, isRanked);
+          const activeGravity = characterGravity(activeSkin, isRanked);
+          step(s, input.current, l, 1 / 120, activeSpeed, activeJumpVy, activeGravity);
           input.current.jump = false;
           input.current.dash = false;
           if (s.ringsUsed > ringsBefore) { tone(780, 0, 0.08); tone(1280, 0.04, 0.14); }
@@ -1619,6 +1622,7 @@ function ParkourGame() {
                   <li><kbd>チェックポイント</kbd> 旗を通過すると、落下しても最後に通過した旗から再スタート。</li>
                   <li><kbd>ダッシュ</kbd> SHIFTで向いている方向へ加速。ジャンプと組み合わせると遠くへ届きやすいよ。</li>
                   <li><kbd>隠しコード</kbd> ガチャ画面の「クリエイターコード」に <strong>40013</strong> を入れると、隠しスキン「ブレイズドラゴン」が手に入るよ。通常プレイで <strong>G</strong> キーまたは「炎の竜」ボタンを押すと、タレットを4秒間止められる！</li>
+                  <li><kbd>謎のヒント</kbd> たまには息抜きで美味しいものを食べながら隠しキャラで遊んだら？</li>
                 </ul>
                 <button className="primary-button" onClick={() => setHelp(null)}>わかった <Check size={17} /></button>
               </>
