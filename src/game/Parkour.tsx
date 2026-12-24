@@ -31,7 +31,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER } from "./engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
 import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
@@ -137,6 +137,9 @@ function ParkourGame() {
   const [commandMsg, setCommandMsg] = useState<{ text: string; success: boolean } | null>(null);
   const [coords, setCoords] = useState({ left: 0, up: 0, right: 0 });
   const [flight, setFlight] = useState(0);
+  const [dragonCooldown, setDragonCooldown] = useState(0);
+  function triggerDragon() { if (attempt.current || statusRef.current !== "playing" || skinRef.current !== "dragon") return; if (triggerFireDragon(game.current)) { setDragonCooldown(game.current.dragonCooldown); setItemMessage("🔥 炎の竜の攻撃！"); tone(220, 0, 0.14); tone(440, 0.05, 0.18); } }
+  const triggerDragonRef = useRef(triggerDragon); triggerDragonRef.current = triggerDragon;
   const [stage7Prompt, setStage7Prompt] = useState(false);
   const [stage7Busy, setStage7Busy] = useState(false);
   const [stage7Error, setStage7Error] = useState("");
@@ -614,6 +617,7 @@ function ParkourGame() {
       if (now - lastUI > 80) {
         lastUI = now;
         setFlight(s.flight);
+        setDragonCooldown(s.dragonCooldown);
         setStats({
           time: s.time,
           deaths: s.deaths,
@@ -664,6 +668,7 @@ function ParkourGame() {
       }
       if (e.code === "KeyR" && !e.repeat) retry();
       if (e.code === "KeyF" && !e.repeat) { e.preventDefault(); void activateRef.current(); }
+      if (e.code === "KeyG" && !e.repeat) { e.preventDefault(); triggerDragonRef.current(); }
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === "ArrowLeft" || e.code === "KeyA") input.current.left = false;
@@ -1319,6 +1324,7 @@ function ParkourGame() {
             </div>
             {user && <div className="helper-bar">
               <button disabled={wingMutation.isPending || (!wingRequest.current && !canUseWing(status === "playing", Boolean(attempt.current), wingCount, flight))} onClick={() => void activateWing()}><Wind size={18} /> {wingMutation.isPending ? "確認中…" : "4秒飛行を使う"} · {wingCount}個 <kbd>F</kbd></button>
+              {player?.wallet?.equipped_skin === "dragon" && <button type="button" className="dragon-attack-btn" disabled={status !== "playing" || Boolean(attempt.current) || dragonCooldown > 0} onClick={triggerDragon}>{dragonCooldown > 0 ? `🔥 炎の竜 · ${dragonCooldown.toFixed(1)}秒` : "🔥 炎の竜"} <kbd>G</kbd></button>}
               <span data-testid="flight-status">{flight > 0 ? `飛行中 · 残り${flight.toFixed(1)}秒` : attempt.current ? "ランキングではお助けアイテムは使えません" : "通常プレイ専用 · 1回1個消費"}</span>
             </div>}
             {itemMessage && <p className="item-message" role="status">{itemMessage}</p>}
