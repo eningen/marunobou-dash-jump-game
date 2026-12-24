@@ -285,9 +285,11 @@ export function renderGame(
   const playerColor =
     skin === "ray"
       ? "#74f0ff"
-      : skin === "dragon"
-        ? "#ff5b2e"
-        : skin === "mint"
+      : skin === "marunosuke"
+        ? "#d90429"
+        : skin === "dragon"
+          ? "#ff5b2e"
+          : skin === "mint"
         ? "#8ef0c8"
         : skin === "sky"
           ? "#8ecbff"
@@ -302,6 +304,7 @@ export function renderGame(
     ctx.fillRect(p.x, p.y, 24, 32);
   });
   ctx.globalAlpha = 1;
+  if (skin === "marunosuke") { const t = s.time * 4.5; ctx.strokeStyle = "rgba(255, 45, 85, 0.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(s.x + 12, s.y + 16, 22 + Math.sin(t) * 2.5, 0, Math.PI * 2); ctx.stroke(); for (let i = 0; i < 4; i++) { const a = t + (i * Math.PI) / 2; ctx.fillStyle = i % 2 === 0 ? "#ff2d55" : "#fff1f2"; ctx.fillRect(Math.floor(s.x + 12 + Math.cos(a) * 24) - 2, Math.floor(s.y + 16 + Math.sin(a) * 24) - 2, 4, 4); } }
   if (skin === "aurora") {
     const halo = ctx.createLinearGradient(s.x - 16, s.y, s.x + 40, s.y + 32);
     halo.addColorStop(0, coral); halo.addColorStop(0.5, teal); halo.addColorStop(1, "#b391ff");
@@ -336,7 +339,7 @@ export function renderGame(
   ctx.shadowBlur = 0;
   ctx.fillStyle = "#ffb49a";
   ctx.fillRect(s.x + 3, s.y + 3, 18, 6);
-  ctx.fillStyle = skin === "ray" ? "#083b52" : skin === "dragon" ? "#ffe066" : ink;
+  ctx.fillStyle = skin === "ray" ? "#083b52" : skin === "dragon" ? "#ffe066" : skin === "marunosuke" ? "#fff1f2" : ink;
   ctx.fillRect(s.x + (s.facing > 0 ? 15 : 5), s.y + 10, 4, 4);
   ctx.fillStyle = "#f9d1b5";
   ctx.fillRect(s.x + 2, s.y + 27, 7, 5);
