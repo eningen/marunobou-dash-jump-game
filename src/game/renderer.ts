@@ -1,5 +1,5 @@
 import { drawFarLands, farJitter } from "./farLands";
-import { DIAMOND_SIZE, PLATFORM_TIMER, SPIKE_H, turretPhase } from "./engine";
+import { DIAMOND_SIZE, PLATFORM_TIMER, SPIKE_H, turretPhase, platformPos } from "./engine";
 import type { GameState, Level } from "./engine";
 
 function drawDiamond(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
@@ -205,37 +205,38 @@ export function renderGame(
   });
   level.platforms.forEach((p, i) => {
     if (p.ghost) return;
+    const pos = platformPos(p, s.time); const px = pos.x, py = pos.y;
     const timer = p.timer ? s.timers[i] : undefined;
     if (p.timer && timer?.phase === "gone") {
       const left = Math.max(0, timer.remaining); const color = left <= 1 ? coral : "#8fd8ff";
       ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.globalAlpha = 0.45 + 0.2 * Math.sin(s.time * 7);
-      ctx.setLineDash([7, 7]); ctx.strokeRect(p.x + 1, p.y + 1, p.w - 2, 16); ctx.setLineDash([]);
+      ctx.setLineDash([7, 7]); ctx.strokeRect(px + 1, py + 1, p.w - 2, 16); ctx.setLineDash([]);
       ctx.fillStyle = color; ctx.globalAlpha = 0.5;
-      for (let x = p.x + 10; x < p.x + p.w - 6; x += 18) ctx.fillRect(x, p.y + 8, 3, 3);
+      for (let x = px + 10; x < px + p.w - 6; x += 18) ctx.fillRect(x, py + 8, 3, 3);
       ctx.globalAlpha = 1; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-      ctx.fillText(left.toFixed(1), p.x + p.w / 2, p.y + 36); ctx.textAlign = "start"; ctx.restore(); return;
+      ctx.fillText(left.toFixed(1), px + p.w / 2, py + 36); ctx.textAlign = "start"; ctx.restore(); return;
     }
-    const spike = p.spikes === true; const edge = spike ? coral : teal;
+    const spike = p.spikes === true; const edge = spike ? coral : p.conveyor ? "#ffd16b" : teal;
     ctx.fillStyle = "#0d1b25";
-    ctx.fillRect(p.x, p.y, p.w, 560 - p.y);
+    ctx.fillRect(px, py, p.w, 560 - py);
     ctx.fillStyle = "#203e48";
-    ctx.fillRect(p.x, p.y + 8, p.w, 12);
+    ctx.fillRect(px, py + 8, p.w, 12);
     ctx.shadowColor = edge;
     ctx.shadowBlur = 12;
     ctx.fillStyle = edge;
-    ctx.fillRect(p.x, p.y, p.w, 3);
+    ctx.fillRect(px, py, p.w, 3);
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#36505a";
-    for (let x = p.x + 18; x < p.x + p.w - 8; x += 25) ctx.fillRect(x, p.y + 34, 9, 4);
+    for (let x = px + 18; x < px + p.w - 8; x += 25) ctx.fillRect(x, py + 34, 9, 4);
     ctx.fillStyle = "#739498";
     ctx.font = "10px monospace";
-    ctx.fillText(String(i + 1).padStart(2, "0"), p.x + 12, p.y + 25);
+    ctx.fillText(String(i + 1).padStart(2, "0"), px + 12, py + 25);
     if (spike) {
-      ctx.fillStyle = "#5a1a22"; ctx.fillRect(p.x, p.y - 2, p.w, 3);
+      ctx.fillStyle = "#5a1a22"; ctx.fillRect(px, py - 2, p.w, 3);
       ctx.shadowColor = coral; ctx.shadowBlur = 8; ctx.fillStyle = coral; ctx.beginPath();
-      for (let x = p.x + 2; x + 10 <= p.x + p.w; x += 12) { ctx.moveTo(x, p.y); ctx.lineTo(x + 5, p.y - SPIKE_H); ctx.lineTo(x + 10, p.y); }
+      for (let x = px + 2; x + 10 <= px + p.w; x += 12) { ctx.moveTo(x, py); ctx.lineTo(x + 5, py - SPIKE_H); ctx.lineTo(x + 10, py); }
       ctx.fill(); ctx.shadowBlur = 0; ctx.fillStyle = "#ffd0c4"; ctx.beginPath();
-      for (let x = p.x + 2; x + 10 <= p.x + p.w; x += 12) { ctx.moveTo(x + 3.5, p.y - 2); ctx.lineTo(x + 5, p.y - SPIKE_H + 2); ctx.lineTo(x + 6.5, p.y - 2); }
+      for (let x = px + 2; x + 10 <= px + p.w; x += 12) { ctx.moveTo(x + 3.5, py - 2); ctx.lineTo(x + 5, py - SPIKE_H + 2); ctx.lineTo(x + 6.5, py - 2); }
       ctx.fill();
     }
     if (p.timer) {
@@ -244,26 +245,30 @@ export function renderGame(
       const counting = timer?.phase === "counting";
       const color = shown <= 1 ? coral : shown <= 2.5 ? "#ffd16b" : "#8fd8ff";
       ctx.globalAlpha = counting ? 1 : 0.75; ctx.fillStyle = "rgba(8, 16, 24, 0.72)";
-      ctx.fillRect(p.x + p.w / 2 - 20, p.y + 13, 40, 14); ctx.fillStyle = color;
-      ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(shown.toFixed(1), p.x + p.w / 2, p.y + 24);
+      ctx.fillRect(px + p.w / 2 - 20, py + 13, 40, 14); ctx.fillStyle = color;
+      ctx.font = "bold 11px monospace"; ctx.textAlign = "center"; ctx.fillText(shown.toFixed(1), px + p.w / 2, py + 24);
       ctx.textAlign = "start"; ctx.globalAlpha = 1;
     }
+    if (p.conveyor) { ctx.save(); ctx.shadowColor = "#ffd16b"; ctx.shadowBlur = 12; ctx.fillStyle = "#ffd16b"; ctx.fillRect(px + 2, py + 2, p.w - 4, 3); ctx.shadowBlur = 0; ctx.font = "bold 15px monospace"; ctx.fillText(">>>", px + 12 + ((s.time * 55) % Math.max(30, p.w - 45)), py + 27); ctx.restore(); }
     if (p.checkpoint) {
       const active = s.checkpoint >= i;
       ctx.strokeStyle = active ? teal : "#719798";
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(p.x + 45, p.y);
-      ctx.lineTo(p.x + 45, p.y - 48);
+      ctx.moveTo(px + 45, py);
+      ctx.lineTo(px + 45, py - 48);
       ctx.stroke();
       ctx.fillStyle = active ? teal : "#719798";
       ctx.beginPath();
-      ctx.moveTo(p.x + 45, p.y - 48);
-      ctx.lineTo(p.x + 70, p.y - 40);
-      ctx.lineTo(p.x + 45, p.y - 31);
+      ctx.moveTo(px + 45, py - 48);
+      ctx.lineTo(px + 70, py - 40);
+      ctx.lineTo(px + 45, py - 31);
       ctx.fill();
     }
   });
+  (level.dashRings ?? []).forEach((ring) => { ctx.save(); ctx.translate(ring.x, ring.y); ctx.shadowColor = "#67e8f9"; ctx.shadowBlur = 22; ctx.strokeStyle = "#67e8f9"; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(0, 0, ring.r ?? 34, (ring.r ?? 34) * 1.3, 0, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = "#cffafe"; for (let k=0;k<4;k++){const a=s.time*2.8+k*Math.PI/2;ctx.beginPath();ctx.arc(Math.cos(a)*40,Math.sin(a)*44,3,0,Math.PI*2);ctx.fill();} ctx.font="bold 10px monospace";ctx.textAlign="center";ctx.fillText("BOOST",0,52);ctx.restore(); });
+  (level.orbs ?? []).forEach((orb) => { const pulse=1+Math.sin(s.time*5+orb.x*.01)*.1;ctx.save();ctx.translate(orb.x,orb.y);ctx.scale(pulse,pulse);ctx.shadowColor="#ff79c6";ctx.shadowBlur=22;ctx.fillStyle="#ff79c6";ctx.beginPath();ctx.arc(0,0,orb.r??22,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#fff1f8";ctx.beginPath();ctx.arc(-7,-8,7,0,Math.PI*2);ctx.fill();ctx.restore(); });
+  s.burstFx.forEach((fx)=>{const age=s.time-fx.at;const radius=12+age*100;ctx.save();ctx.globalAlpha=Math.max(0,1-age/.45);ctx.strokeStyle=fx.color;ctx.shadowColor=fx.color;ctx.shadowBlur=18;ctx.lineWidth=4;ctx.beginPath();ctx.arc(fx.x,fx.y,radius,0,Math.PI*2);ctx.stroke();ctx.restore();});
   // 未回収ダイヤを発光描画し、回収時は縮小・光輪・粒子で演出
   (level.diamonds ?? []).forEach((d, i) => { if (!s.diamonds.includes(i)) drawDiamond(ctx, d.x, d.y, s.time); });
   s.diamondFx.forEach((fx) => drawDiamondBurst(ctx, fx, s.time));
@@ -292,7 +297,7 @@ export function renderGame(
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
-    ctx.fillRect(p.x, p.y, 24, 32);
+    ctx.fillRect(px, py, 24, 32);
   });
   ctx.globalAlpha = 1;
   if (skin === "aurora") {

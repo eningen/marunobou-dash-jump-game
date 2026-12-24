@@ -487,6 +487,7 @@ function ParkourGame() {
           const wallKicks = s.wallKicks;
           const padsUsed = s.padBoosts;
           const diamondsBefore = s.diamonds.length;
+          const ringsBefore = s.ringsUsed; const orbsBefore = s.orbsUsed;
           const turrets = (l.walls ?? []).map((w, i) => (w.turret ? turretPhase(s, i) : ""));
           const timers = l.platforms.map((p, i) => (p.timer ? timerPhase(s, i) : ""));
           const frameInput = encodeInput(input.current);
@@ -507,6 +508,8 @@ function ParkourGame() {
           step(s, input.current, l, 1 / 120, activeSpeed);
           input.current.jump = false;
           input.current.dash = false;
+          if (s.ringsUsed > ringsBefore) { tone(780, 0, 0.08); tone(1280, 0.04, 0.14); }
+          if (s.orbsUsed > orbsBefore) { tone(660, 0, 0.07); tone(990, 0.03, 0.11); }
           if (s.diamonds.length > diamondsBefore) {
             tone(1180, 0, 0.07);
             tone(1570, 0.045, 0.12);
@@ -1373,7 +1376,7 @@ function ParkourGame() {
                 <p>
                   {level.diamonds?.length ? (
                     <>
-                      紫のダイヤを12個すべて集めてゴール！
+                      紫のダイヤを{level.diamonds.length}個すべて集めてゴール！
                       <br />
                       金色の壁は連続キックで登って渡ろう。
                     </>
@@ -1606,6 +1609,7 @@ function ParkourGame() {
                   <li><kbd>ステージ5</kbd> 数字の足場は触れてから5秒で消え、3秒後に復活。赤いトゲの床や壁は触れるとミス！</li>
                   <li><kbd>ステージ6</kbd> 数字の足場は触れてから1秒で消える！ 赤い予告のあとに飛んでくるトゲはジャンプでかわそう。紫のジャンプ台は斜め上へ。右側の壁をキックすると左のトゲ床へ飛ばされるので、右の壁はキックせず左へ少し離れてから二段ジャンプ！</li>
                   <li><kbd>ステージ7</kbd> 金色の壁を連続でキックして登るステージ。紫のダイヤを12個すべて集めてクリアすると、特殊キャラ「RAY」とガチャ5回分のコインを獲得！RAYは通常プレイの移動速度が少し速くなります（ランキングでは無効）。</li>
+                  <li><kbd>ステージ8</kbd> 水色のリングで超加速＆空中ジャンプ回復、ピンクの球で連続バウンド、黄色の床で自動加速！</li>
                   <li><kbd>チェックポイント</kbd> 旗を通過すると、落下しても最後に通過した旗から再スタート。</li>
                   <li><kbd>ダッシュ</kbd> SHIFTで向いている方向へ加速。ジャンプと組み合わせると遠くへ届きやすいよ。</li>
                 </ul>

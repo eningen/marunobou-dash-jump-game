@@ -11,6 +11,8 @@ export type Platform = {
   spikes?: boolean;
   /** 見えないけど乗れる足場 */
   ghost?: boolean;
+  conveyor?: number;
+  move?: { dx: number; dy: number; speed: number };
 };
 export type Wall = {
   x: number;
@@ -24,6 +26,8 @@ export type Wall = {
 export type JumpPad = { x: number; y: number; w: number; vx?: number; vy?: number };
 /** 紫のひし形ダイヤ（ステージ7）。触れると回収（ミスしても復活しない） */
 export type Diamond = { x: number; y: number };
+export type DashRing = { x: number; y: number; r?: number; vx: number; vy: number };
+export type BounceOrb = { x: number; y: number; r?: number; vy?: number };
 export type Level = {
   name: string;
   subtitle: string;
@@ -32,6 +36,8 @@ export type Level = {
   walls?: Wall[];
   jumpPads?: JumpPad[];
   diamonds?: Diamond[];
+  dashRings?: DashRing[];
+  orbs?: BounceOrb[];
   length: number;
   noGoal?: boolean;
   farLands?: boolean;
@@ -239,7 +245,17 @@ export const levels: Level[] = [
       { x: 5140, y: 96 }, // P18の上（ジャンプ）
     ],
   },
-];
+  // ---- ステージ8: ネオン・オーバードライブ ----
+  {
+    name: "ネオン・オーバードライブ", subtitle: "加速して、飛んで、全部ぶち抜く。", difficulty: "HYPER", length: 8600,
+    walls: [{ x: 3530, y: 130, w: 24, h: 220 }, { x: 3646, y: 190, w: 24, h: 220 }, { x: 3820, y: 170, w: 28, h: 90, turret: true }, { x: 5830, y: 260, w: 24, h: 110, spikes: true }, { x: 6860, y: 190, w: 28, h: 90, turret: true }],
+    jumpPads: [{ x: 600, y: 416, w: 60, vx: 520, vy: -700 }, { x: 4940, y: 336, w: 60, vx: 560, vy: -720 }, { x: 7020, y: 376, w: 60, vx: 560, vy: -740 }],
+    dashRings: [{ x: 840, y: 245, r: 34, vx: 660, vy: -180 }, { x: 1090, y: 210, r: 34, vx: 680, vy: -120 }, { x: 2470, y: 185, r: 34, vx: 680, vy: -160 }, { x: 5200, y: 175, r: 34, vx: 720, vy: -140 }, { x: 5980, y: 170, r: 34, vx: 680, vy: -160 }, { x: 7470, y: 175, r: 34, vx: 720, vy: -160 }, { x: 7740, y: 155, r: 34, vx: 740, vy: -150 }, { x: 8000, y: 195, r: 34, vx: 760, vy: -120 }],
+    orbs: [{ x: 1870, y: 270, r: 22, vy: -610 }, { x: 2070, y: 215, r: 22, vy: -620 }, { x: 2270, y: 260, r: 22, vy: -640 }, { x: 5690, y: 200, r: 22, vy: -610 }, { x: 7260, y: 195, r: 22, vy: -600 }],
+    platforms: [{ x: 0, y: 430, w: 260 }, { x: 320, y: 430, w: 340, conveyor: 260 }, { x: 1290, y: 310, w: 260, checkpoint: true }, { x: 1620, y: 370, w: 120, move: { dx: 0, dy: -65, speed: 1.8 } }, { x: 1820, y: 455, w: 820, spikes: true }, { x: 2720, y: 330, w: 280, checkpoint: true }, { x: 3080, y: 330, w: 150, timer: true, timerDelay: 1.5 }, { x: 3300, y: 300, w: 130, timer: true, timerDelay: 1.2 }, { x: 3490, y: 430, w: 300 }, { x: 3670, y: 200, w: 250 }, { x: 4000, y: 270, w: 140, move: { dx: 70, dy: 0, speed: 1.6 } }, { x: 4230, y: 300, w: 120, timer: true, timerDelay: 1.0 }, { x: 4410, y: 350, w: 260, checkpoint: true }, { x: 4720, y: 350, w: 280, conveyor: 280 }, { x: 5420, y: 240, w: 150, move: { dx: 0, dy: 70, speed: 2.0 } }, { x: 6180, y: 320, w: 260, checkpoint: true }, { x: 6510, y: 320, w: 260, conveyor: 300 }, { x: 6910, y: 390, w: 180, timer: true, timerDelay: 1.0 }, { x: 7160, y: 455, w: 1020, spikes: true }, { x: 8220, y: 310, w: 420, checkpoint: true }],
+    diamonds: [{ x: 960, y: 170 }, { x: 1410, y: 210 }, { x: 1965, y: 175 }, { x: 2170, y: 140 }, { x: 2580, y: 120 }, { x: 3590, y: 120 }, { x: 4860, y: 250 }, { x: 5560, y: 130 }, { x: 7600, y: 105 }, { x: 7870, y: 115 }],
+  },
+ ];
 export type TimerPhase = "idle" | "counting" | "gone";
 export type PlatformTimer = { phase: TimerPhase; remaining: number };
 export type GameState = {
@@ -255,12 +271,22 @@ export type GameState = {
   diamonds: number[];
   /** 回収エフェクト（描画用） */
   diamondFx: { index: number; x: number; y: number; at: number }[];
+  ringBoost: number; ringVx: number; ringVy: number;
+  ringsUsed: number; orbsUsed: number;
+  ringCooldowns: Record<number, number>;
+  orbCooldowns: Record<number, number>;
+  burstFx: { x: number; y: number; color: string; at: number }[];
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
 export const WALL_KICK_VX = 440;
 export const WALL_KICK_VY = -520;
 export const WALL_KICK_LOCK = 0.16;
 export const PLATFORM_TIMER = 5;
+export function platformPos(p: Platform, time: number) {
+  if (!p.move) return { x: p.x, y: p.y };
+  const wave = Math.sin(time * p.move.speed);
+  return { x: p.x + p.move.dx * wave, y: p.y + p.move.dy * wave };
+}
 export type TurretPhase = "idle" | "warn" | "fire";
 export function turretPhase(s: GameState, index: number): TurretPhase {
   const cycle = (s.time + index * 0.9) % 3;
@@ -278,13 +304,14 @@ export function createGame(): GameState {
     dash: 0, cooldown: 0, flight: 0, facing: 1, time: 0, deaths: 0,
     checkpoint: 0, won: false, trail: [], wallKick: 0, wallDir: 0,
     wallSide: 0, wallKicks: 0, timers: {}, padBoosts: 0, diamonds: [], diamondFx: [],
+    ringBoost: 0, ringVx: 0, ringVy: 0, ringsUsed: 0, orbsUsed: 0, ringCooldowns: {}, orbCooldowns: {}, burstFx: [],
   };
 }
 export function respawn(s: GameState, level: Level) {
   const p = level.platforms[s.checkpoint] ?? level.platforms[0]!;
   s.x = p.x + 50; s.y = p.y - 32; s.vx = 0; s.vy = 0; s.jumps = 0;
   s.dash = 0; s.cooldown = 0; s.flight = 0; s.grounded = true; s.trail = [];
-  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.deaths++;
+  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.ringBoost = 0; s.ringVx = 0; s.ringVy = 0; s.ringCooldowns = {}; s.orbCooldowns = {}; s.burstFx = []; s.deaths++;
   // 回収済みダイヤ（s.diamonds）は復活させない
 }
 export function timerPhase(s: GameState, index: number): TimerPhase {
@@ -325,6 +352,8 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
   s.time += dt;
   const walls = level.walls ?? [];
   s.cooldown = Math.max(0, s.cooldown - dt);
+  for (const [key, value] of Object.entries(s.ringCooldowns)) { const next = value - dt; if (next <= 0) delete s.ringCooldowns[Number(key)]; else s.ringCooldowns[Number(key)] = next; }
+  for (const [key, value] of Object.entries(s.orbCooldowns)) { const next = value - dt; if (next <= 0) delete s.orbCooldowns[Number(key)]; else s.orbCooldowns[Number(key)] = next; }
   s.coyote = s.grounded ? 0.1 : Math.max(0, s.coyote - dt);
   // Timer runs by game dt, independent of frame rate.
   level.platforms.forEach((p, i) => {
@@ -353,12 +382,15 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
   if (input.dash && s.cooldown === 0) { s.dash = 0.16; s.cooldown = 0.85; s.wallKick = 0; }
   const direction = Number(input.right) - Number(input.left);
   if (direction && s.wallKick === 0) s.facing = direction;
-  if (s.wallKick > 0) {
-    s.wallKick = Math.max(0, s.wallKick - dt); s.vx = s.wallDir * WALL_KICK_VX; s.dash = 0;
-  } else s.vx = s.dash > 0 ? s.facing * DASH_SPEED : direction * runSpeed;
-  if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
-  else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
-  else s.vy = Math.min(s.vy + 1350 * farGravityScale(s, level) * dt, 850);
+  if (s.ringBoost > 0) { s.vx = s.ringVx; s.vy = s.ringVy; s.ringBoost = Math.max(0, s.ringBoost - dt); }
+  else {
+    if (s.wallKick > 0) { s.wallKick = Math.max(0, s.wallKick - dt); s.vx = s.wallDir * WALL_KICK_VX; s.dash = 0; }
+    else s.vx = s.dash > 0 ? s.facing * DASH_SPEED : direction * runSpeed;
+    if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
+    else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
+    else s.vy = Math.min(s.vy + 1350 * farGravityScale(s, level) * dt, 850);
+  }
+  if (s.grounded) { for (const platform of level.platforms) { const pos = platformPos(platform, s.time); if (platform.conveyor && Math.abs(s.y + 32 - pos.y) < 1 && s.x + 24 > pos.x && s.x < pos.x + platform.w) { s.vx += platform.conveyor; break; } } }
   const oldBottom = s.y + 32, oldTop = s.y, oldX = s.x;
   s.x = Math.max(0, s.x + s.vx * dt);
   for (const w of walls) {
@@ -378,13 +410,16 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
       s.y = w.y + w.h; s.vy = 0;
     }
   }
+  let carriedBy: Platform | undefined;
   level.platforms.forEach((p, i) => {
     if (p.timer && timerPhase(s, i) === "gone") return;
-    if (s.vy >= 0 && oldBottom <= p.y + 1 && s.y + 32 >= p.y && s.x + 24 > p.x && s.x < p.x + p.w) {
-      s.y = p.y - 32; s.vy = 0; s.grounded = true; s.jumps = 0; s.wallKick = 0;
+    const pos = platformPos(p, s.time), prev = platformPos(p, s.time - dt);
+    if (s.vy >= 0 && oldBottom <= prev.y + 1 && s.y + 32 >= pos.y && s.x + 24 > pos.x && s.x < pos.x + p.w) {
+      s.y = pos.y - 32; s.vy = 0; s.grounded = true; s.jumps = 0; s.wallKick = 0; carriedBy = p; s.x += pos.x - prev.x;
       if (p.checkpoint) s.checkpoint = i;
     }
   });
+
   level.platforms.forEach((p, i) => {
     if (!p.timer) return;
     const delay = p.timerDelay ?? PLATFORM_TIMER;
@@ -394,6 +429,9 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
       t.phase = "counting"; t.remaining = delay;
     }
   });
+  for (let i = 0; i < (level.dashRings ?? []).length; i++) { const ring = level.dashRings![i]!; const r = ring.r ?? 34; if (s.ringCooldowns[i] || Math.hypot(s.x + 12 - ring.x, s.y + 16 - ring.y) > r + 18) continue; s.ringBoost = 0.22; s.ringVx = ring.vx; s.ringVy = ring.vy; s.jumps = 0; s.cooldown = 0; s.grounded = false; s.coyote = 0; s.wallKick = 0; s.dash = 0; s.ringsUsed++; s.ringCooldowns[i] = 0.35; s.burstFx.push({ x: ring.x, y: ring.y, color: "#67e8f9", at: s.time }); }
+  for (let i = 0; i < (level.orbs ?? []).length; i++) { const orb = level.orbs![i]!; const r = orb.r ?? 22; if (s.orbCooldowns[i] || Math.hypot(s.x + 12 - orb.x, s.y + 16 - orb.y) > r + 18) continue; s.vy = orb.vy ?? -610; s.jumps = 0; s.cooldown = 0; s.grounded = false; s.coyote = 0; s.wallKick = 0; s.dash = 0; s.orbsUsed++; s.orbCooldowns[i] = 0.35; s.burstFx.push({ x: orb.x, y: orb.y, color: "#ff79c6", at: s.time }); }
+  s.burstFx = s.burstFx.filter((fx) => s.time - fx.at <= 0.45);
   // 紫のダイヤ回収（1回のランで同じダイヤは1度だけ。ミスしても復活しない）
   const gems = level.diamonds;
   if (gems) {
