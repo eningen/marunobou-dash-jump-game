@@ -6,7 +6,7 @@ import { drawGacha, equipSkin, getMissionsData, claimMission, redeemCreatorCode 
 import { useAccount } from "./Account";
 import { usePlayer } from "./Player";
 import { GoogleButton } from "./Ranking";
-import { prizes, specialCharacter, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance, STAGE7_REWARD_COINS, SPECIAL_CHARACTER_ID, DRAGON_CHARACTER_ID } from "./rewards";
+import { prizes, specialCharacters, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance, STAGE7_REWARD_COINS, SPECIAL_CHARACTER_ID, DRAGON_CHARACTER_ID } from "./rewards";
 import { CHARACTER_CATEGORIES } from "./characters";
 import type { CharacterId } from "./characters";
 import { getMissionsList } from "./missions";
