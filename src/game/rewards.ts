@@ -13,9 +13,11 @@ export const prizes = [
 // 特殊キャラ（ガチャ対象外・ステージ7の全ダイヤ回収報酬。要参加登録）
 export const specialCharacters = [
   { id: "ray", name: "RAY（レイ）", rarity: "EX", kind: "skin", category: "special", color: "#74f0ff", description: "未来感あふれる明るい水色の特殊キャラ。通常プレイの移動速度が340になり、移動すると水色の雷の残像をまとう（ランキングでは速度アップなし）。" },
+  { id: "dragon", name: "ブレイズドラゴン", rarity: "EX", kind: "skin", category: "special", color: "#ff5b2e", description: "クリエイターコードで手に入る隠しスキン。Gキーまたはボタンで「炎の竜」を放ち、タレットを4秒間止められる（ランキングでは無効）。" },
 ] as const;
 export const specialCharacter = specialCharacters[0];
 export const SPECIAL_CHARACTER_ID = "ray";
+export const DRAGON_CHARACTER_ID = "dragon";
 export const STAGE7_REWARD_COINS = 5;
 export const STAGE7_STAGE_INDEX = STAGE7_INDEX;
 export function prizeChance(id: (typeof prizes)[number]["id"], now = Date.now()) {
