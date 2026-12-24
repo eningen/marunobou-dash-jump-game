@@ -2,12 +2,13 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Gift, Sparkles, Coins, Shirt, Wind, CheckCircle, Trophy } from "lucide-react";
-import { drawGacha, equipSkin, getMissionsData, claimMission, redeemCreatorCode } from "@/lib/rewards.functions";
+import { drawGacha, equipSkin, getMissionsData, claimMission, redeemCreatorCode, submitMarunosukeQuiz } from "@/lib/rewards.functions";
 import { useAccount } from "./Account";
 import { usePlayer } from "./Player";
 import { GoogleButton } from "./Ranking";
-import { prizes, specialCharacters, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance, STAGE7_REWARD_COINS, SPECIAL_CHARACTER_ID, DRAGON_CHARACTER_ID } from "./rewards";
+import { prizes, specialCharacters, registrationNotice, loginReward, japanDate, isSantaEventActive, prizeChance, STAGE7_REWARD_COINS, SPECIAL_CHARACTER_ID, DRAGON_CHARACTER_ID, MARUNOSUKE_CHARACTER_ID } from "./rewards";
 import { CHARACTER_CATEGORIES } from "./characters";
+import { MARUNOSUKE_QUIZ_QUESTIONS, QUIZ_LABELS } from "./marunosukeQuiz";
 import type { CharacterId } from "./characters";
 import { getMissionsList } from "./missions";
 
@@ -56,7 +57,10 @@ export default function Rewards() {
   const missionsRead = useServerFn(getMissionsData);
   const missionClaim = useServerFn(claimMission);
   const redeem = useServerFn(redeemCreatorCode); const [creatorCode, setCreatorCode] = useState(""); const [creatorMsg, setCreatorMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const creatorMut = useMutation({ mutationFn: redeem, onSuccess: (res) => { if (!res.ok) { setCreatorMsg({ ok: false, text: "コードが違うようです。ヒントを確認してみてね。" }); return; } setCreatorCode(""); setCreatorMsg({ ok: true, text: res.alreadyOwned ? "「ブレイズドラゴン」はすでに所持しています！" : "🎉 隠しスキン「ブレイズドラゴン」を獲得しました！下の持ち物から着せ替えできます。" }); refresh(); }, onError: () => setCreatorMsg({ ok: false, text: "通信エラーが発生しました。もう一度お試しください。" }) });
+  const submitQuiz = useServerFn(submitMarunosukeQuiz);
+  const [quizOpen, setQuizOpen] = useState(false); const [quizCode, setQuizCode] = useState(""); const [quizAnswers, setQuizAnswers] = useState<(number | null)[]>(() => Array(10).fill(null)); const [quizMsg, setQuizMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const creatorMut = useMutation({ mutationFn: redeem, onSuccess: (res) => { if (!res.ok) { setCreatorMsg({ ok: false, text: "コードが違うようです。ヒントを確認してみてね。" }); return; } if (res.skin === "marunosuke") { if (res.alreadyOwned) { setCreatorCode(""); setCreatorMsg({ ok: true, text: "「丸の助（まるのすけ）」はすでに所持しています！" }); refresh(); return; } if (res.requiresQuiz) { setQuizCode(creatorCode.trim()); setQuizAnswers(Array(10).fill(null)); setQuizMsg(null); setQuizOpen(true); setCreatorMsg({ ok: true, text: "コード正解！下の全10問クイズに全問正解すると「丸の助」を獲得できます。" }); return; } } setCreatorCode(""); setCreatorMsg({ ok: true, text: res.alreadyOwned ? "「ブレイズドラゴン」はすでに所持しています！" : "🎉 隠しスキン「ブレイズドラゴン」を獲得しました！下の持ち物から着せ替えできます。" }); refresh(); }, onError: () => setCreatorMsg({ ok: false, text: "通信エラーが発生しました。もう一度お試しください。" }) });
+  const quizMut = useMutation({ mutationFn: submitQuiz, onSuccess: (res) => { if (res.ok) { setQuizOpen(false); setCreatorCode(""); setQuizMsg(null); setCreatorMsg({ ok: true, text: "🎉 全10問正解！最強の隠しキャラ「丸の助（まるのすけ）」を獲得しました！" }); refresh(); return; } setQuizMsg({ ok: false, text: `結果は ${res.score} / ${res.total} 問正解。全問正解で解放されます！見直して再挑戦してね。` }); }, onError: () => setQuizMsg({ ok: false, text: "通信エラーが発生しました。もう一度お試しください。" }) }); return; } setCreatorCode(""); setCreatorMsg({ ok: true, text: res.alreadyOwned ? "「ブレイズドラゴン」はすでに所持しています！" : "🎉 隠しスキン「ブレイズドラゴン」を獲得しました！下の持ち物から着せ替えできます。" }); refresh(); }, onError: () => setCreatorMsg({ ok: false, text: "通信エラーが発生しました。もう一度お試しください。" }) });
   const missionsQuery = useQuery({ queryKey: ["player_missions", user?.id], queryFn: () => missionsRead(), enabled: Boolean(user) });
   const missionClaimMut = useMutation({ mutationFn: missionClaim, onSuccess: () => { void qc.invalidateQueries({ queryKey: ["player", user?.id] }); void qc.invalidateQueries({ queryKey: ["player_missions", user?.id] }); } });
   const request = useRef<string | null>(null);
@@ -103,6 +107,7 @@ export default function Rewards() {
         {!revealed ? <button className="reveal-button" onClick={() => setRevealed(true)}><Gift size={38} /><span>タップしてカプセルを開ける</span></button> : <><span className="rarity-badge">{result.rarity}</span><Sparkles size={36} /><h3>{result.name}</h3><p>{result.description}</p><p>持ち物に保存しました。重複分も残ります。</p><button onClick={() => { setResult(null); gacha.reset(); }}>受け取って次へ</button></>}
       </div>}
       <section className="creator-code-card" aria-label="クリエイターコード"><h3>クリエイターコード</h3><form onSubmit={(e) => { e.preventDefault(); const trimmed = creatorCode.trim(); if (!trimmed || creatorMut.isPending) return; setCreatorMsg(null); creatorMut.mutate({ data: { code: trimmed } }); }}><input type="text" value={creatorCode} onChange={(e) => setCreatorCode(e.target.value)} placeholder="コードを入力" maxLength={32} aria-label="クリエイターコード入力" /><button type="submit" disabled={!creatorCode.trim() || creatorMut.isPending}>{creatorMut.isPending ? "確認中…" : "入力"}</button></form>{creatorMsg && <p className={creatorMsg.ok ? "creator-msg ok" : "creator-msg err"} role="status">{creatorMsg.text}</p>}</section>
+      {quizOpen && <section className="marunosuke-quiz-card" aria-label="丸の助 解放クイズ"><h3>🔥 丸の助チャレンジ（全10問・全問正解で解放）</h3><p className="quiz-lead">やり込んでいれば解けるA・B・C・Dの4択問題！全部正解すると「丸の助」が手に入ります。</p><ol className="quiz-list">{MARUNOSUKE_QUIZ_QUESTIONS.map((q, qi) => <li key={q.id} className="quiz-item"><p className="quiz-question">{q.id}. {q.question}</p><div className="quiz-options">{q.options.map((opt, oi) => <button key={oi} type="button" className={`quiz-option ${quizAnswers[qi] === oi ? "selected" : ""}`} onClick={() => setQuizAnswers((prev) => prev.map((v, idx) => idx === qi ? oi : v))}><span className="quiz-label">{QUIZ_LABELS[oi]}</span><span>{opt}</span></button>)}</div></li>)}</ol>{quizMsg && <p className={quizMsg.ok ? "creator-msg ok" : "creator-msg err"} role="status">{quizMsg.text}</p>}<div className="quiz-actions"><button type="button" className="primary-button" disabled={quizMut.isPending || quizAnswers.some((a) => a === null)} onClick={() => quizMut.mutate({ data: { code: quizCode, answers: quizAnswers as number[] } })}>{quizMut.isPending ? "採点中…" : "答え合わせする"}</button><button type="button" onClick={() => setQuizOpen(false)}>閉じる</button></div></section>}
       <h3 className="inventory-heading"><Shirt size={18} /> 持ち物・着せ替え</h3>
       {(() => {
         const allInventory = [
@@ -116,7 +121,7 @@ export default function Rewards() {
           <div className="inventory-grid">
             {pageItems.map(({ type, item, categoryLabel }) => {
               const quantity = player.items.find((i) => i.item_id === item.id)?.quantity ?? 0;
-              if (type === "character") return <CharacterCard key={item.id} item={item} quantity={quantity} equipped={wallet?.equipped_skin === item.id} pending={wear.isPending} categoryLabel={categoryLabel} lockedLabel={item.id === SPECIAL_CHARACTER_ID ? `ステージ7で全ダイヤ回収（+${STAGE7_REWARD_COINS}コイン）` : item.id === DRAGON_CHARACTER_ID ? "クリエイターコードで入手" : undefined} onEquip={() => equipCharacter(item.id)} />;
+              if (type === "character") return <CharacterCard key={item.id} item={item} quantity={quantity} equipped={wallet?.equipped_skin === item.id} pending={wear.isPending} categoryLabel={categoryLabel} lockedLabel={item.id === SPECIAL_CHARACTER_ID ? `ステージ7で全ダイヤ回収（+${STAGE7_REWARD_COINS}コイン）` : item.id === DRAGON_CHARACTER_ID ? "クリエイターコードで入手" : item.id === MARUNOSUKE_CHARACTER_ID ? "隠しコード＋全10問クイズで入手" : undefined} onEquip={() => equipCharacter(item.id)} />;
               return <article className={`inventory-item rarity-${item.rarity}`} key={item.id}><small className="inventory-category-label">{categoryLabel}</small><span className="rarity-badge">{item.rarity}</span><Wind size={24} /><h4>{item.name}</h4><p>{item.description}</p><span>所持 {quantity}個</span></article>;
             })}
           </div>
