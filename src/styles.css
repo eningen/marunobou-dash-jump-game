@@ -2769,3 +2769,16 @@ footer button {
     border-radius: 14px;
   }
 }
+
+.skin-dragon { background: #ff5b2e; box-shadow: 0 0 14px #ff5b2e, 0 0 22px #ffd16b66; }
+.skin-dragon:after { background: #ffe066; }
+.creator-code-card { margin: 16px 0; padding: 14px; border: 1px solid rgba(255, 155, 69, 0.35); border-radius: 12px; background: rgba(255, 91, 46, 0.08); }
+.creator-code-card h3 { margin: 0 0 8px; font-size: 0.95rem; }
+.creator-code-card form { display: flex; gap: 8px; }
+.creator-code-card input { flex: 1; min-width: 0; padding: 8px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 0, 0, 0.3); color: inherit; }
+.creator-code-card button { padding: 8px 14px; border-radius: 8px; border: 1px solid #ff9b45; background: rgba(255, 91, 46, 0.25); color: #ffd16b; font-weight: 700; cursor: pointer; }
+.creator-code-card button:disabled { opacity: 0.5; cursor: not-allowed; }
+.creator-msg { margin: 8px 0 0; font-size: 0.85rem; }
+.creator-msg.ok { color: #63e6cf; }
+.creator-msg.err { color: #ff7865; }
+.dragon-attack-btn { border-color: #ff5b2e !important; color: #ffe066 !important; }
