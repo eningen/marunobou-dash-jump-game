@@ -5,7 +5,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { getMissionsList } from "@/game/missions";
 import { STAGE7_MAX_TICKS } from "@/game/rta";
 
-const CHARACTER_IDS = ["default", "mint", "sky", "aurora", "santa", "ray"] as const;
+const CHARACTER_IDS = ["default", "mint", "sky", "aurora", "santa", "ray", "dragon"] as const;
 const stage7ResultSchema = z.object({
   collected: z.number().int(),
   lastCollected: z.number().int(),
@@ -18,6 +18,8 @@ const stage7ResultSchema = z.object({
   characterAdded: z.boolean(),
   alreadyClaimed: z.boolean(),
 });
+
+export const redeemCreatorCode = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ code: z.string().trim().min(1).max(32) })).handler(async ({ context, data }) => { const { data: res, error } = await context.supabase.rpc("redeem_creator_code", { p_code: data.code }); if (error) throw new Error("クリエイターコードを確認できませんでした。"); return z.object({ ok: z.boolean(), skin: z.string().optional(), alreadyOwned: z.boolean().optional(), reason: z.string().optional() }).parse(res); });
 
 export const getPlayer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
