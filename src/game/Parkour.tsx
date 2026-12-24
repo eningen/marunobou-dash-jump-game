@@ -1618,6 +1618,7 @@ function ParkourGame() {
                   <li><kbd>ステージ8</kbd> 水色のリングで超加速＆空中ジャンプ回復、ピンクの球で連続バウンド、黄色の床で自動加速！</li>
                   <li><kbd>チェックポイント</kbd> 旗を通過すると、落下しても最後に通過した旗から再スタート。</li>
                   <li><kbd>ダッシュ</kbd> SHIFTで向いている方向へ加速。ジャンプと組み合わせると遠くへ届きやすいよ。</li>
+                  <li><kbd>隠しコード</kbd> ガチャ画面の「クリエイターコード」に <strong>40013</strong> を入れると、隠しスキン「ブレイズドラゴン」が手に入るよ。通常プレイで <strong>G</strong> キーまたは「炎の竜」ボタンを押すと、タレットを4秒間止められる！</li>
                 </ul>
                 <button className="primary-button" onClick={() => setHelp(null)}>わかった <Check size={17} /></button>
               </>
