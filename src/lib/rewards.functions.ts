@@ -5,7 +5,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { getMissionsList } from "@/game/missions";
 import { STAGE7_MAX_TICKS } from "@/game/rta";
 
-const CHARACTER_IDS = ["default", "mint", "sky", "aurora", "santa", "ray", "dragon"] as const;
+const CHARACTER_IDS = ["default", "mint", "sky", "aurora", "santa", "ray", "dragon", "marunosuke"] as const;
 const stage7ResultSchema = z.object({
   collected: z.number().int(),
   lastCollected: z.number().int(),
@@ -19,7 +19,7 @@ const stage7ResultSchema = z.object({
   alreadyClaimed: z.boolean(),
 });
 
-export const redeemCreatorCode = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ code: z.string().trim().min(1).max(32) })).handler(async ({ context, data }) => { const { data: res, error } = await context.supabase.rpc("redeem_creator_code", { p_code: data.code }); if (error) throw new Error("クリエイターコードを確認できませんでした。"); return z.object({ ok: z.boolean(), skin: z.string().optional(), alreadyOwned: z.boolean().optional(), reason: z.string().optional() }).parse(res); });
+export const redeemCreatorCode = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ code: z.string().trim().min(1).max(32) })).handler(async ({ context, data }) => { const { data: res, error } = await context.supabase.rpc("redeem_creator_code", { p_code: data.code }); if (error) throw new Error("クリエイターコードを確認できませんでした。"); return z.object({ ok: z.boolean(), skin: z.string().optional(), alreadyOwned: z.boolean().optional(), requiresQuiz: z.boolean().optional(), reason: z.string().optional() }).parse(res); });
 
 export const getPlayer = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -27,7 +27,7 @@ export const getPlayer = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     const [wallet, items, records, progress] = await Promise.all([
       context.supabase.from("player_wallets").select("coins,login_days,last_bonus_date,equipped_skin").eq("user_id", context.userId).maybeSingle(),
-      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(8),
+      context.supabase.from("player_items").select("item_id,quantity").eq("user_id", context.userId).order("item_id").limit(20),
       context.supabase.from("player_records").select("stage,time_ms").eq("user_id", context.userId).order("stage").limit(7),
       context.supabase.from("player_stage_progress").select("stage,best_collected,all_collected,cleared,reward_claimed").eq("user_id", context.userId).order("stage"),
     ]);
@@ -154,3 +154,5 @@ export const claimMission = createServerFn({ method: "POST" })
     if (error) throw new Error("報酬を受け取れませんでした。");
     return { coins: z.number().int().parse(coins) };
   });
+
+export const submitMarunosukeQuiz = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(z.object({ code: z.string().trim().min(1).max(32), answers: z.array(z.number().int().min(0).max(3)).length(10) })).handler(async ({ context, data }) => { const { data: res, error } = await context.supabase.rpc("unlock_marunosuke_quiz", { p_code: data.code, p_answers: data.answers }); if (error) throw new Error("クイズの判定に失敗しました。"); return z.object({ ok: z.boolean(), skin: z.string().optional(), alreadyOwned: z.boolean().optional(), reason: z.string().optional(), score: z.number().int(), total: z.number().int() }).parse(res); });
