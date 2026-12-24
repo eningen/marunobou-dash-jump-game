@@ -297,7 +297,7 @@ export function renderGame(
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
-    ctx.fillRect(px, py, 24, 32);
+    ctx.fillRect(p.x, p.y, 24, 32);
   });
   ctx.globalAlpha = 1;
   if (skin === "aurora") {
