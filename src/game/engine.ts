@@ -306,6 +306,11 @@ export const SPIKE_H = 14;
 export const RUN_SPEED = 265;
 export const DASH_SPEED = 780;
 export const RAY_SPEED = 340;
+export const MARUNOSUKE_SPEED = 370;
+export const BASE_JUMP_VY = -510;
+export const MARUNOSUKE_JUMP_VY = -565;
+export const BASE_GRAVITY = 1350;
+export const MARUNOSUKE_GRAVITY = 1100;
 export const DIAMOND_SIZE = 28;
 export function createGame(): GameState {
   return {
@@ -363,7 +368,7 @@ export function triggerFireDragon(s: GameState): boolean {
   s.dragonCooldown = DRAGON_COOLDOWN; s.dragonUses += 1;
   s.burstFx.push({ x: s.x + 12, y: s.y + 14, color: "#ff6b35", at: s.time }); return true;
 }
-export function step(s: GameState, input: Input, level: Level, dt: number, runSpeed = RUN_SPEED) {
+export function step(s: GameState, input: Input, level: Level, dt: number, runSpeed = RUN_SPEED, jumpVy = BASE_JUMP_VY, gravity = BASE_GRAVITY) {
   if (s.won) return;
   s.time += dt;
   const walls = level.walls ?? [];
@@ -395,7 +400,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
       s.wallKick = WALL_KICK_LOCK; s.grounded = false; s.coyote = 0;
       s.dash = 0; s.jumps = 1; s.wallKicks++;
     } else if (s.jumps < 2 || s.coyote > 0) {
-      s.vy = -510; s.jumps = s.grounded || s.coyote > 0 ? 1 : s.jumps + 1;
+      s.vy = jumpVy; s.jumps = s.grounded || s.coyote > 0 ? 1 : s.jumps + 1;
       s.grounded = false; s.coyote = 0; s.dash = 0; s.wallKick = 0;
     }
   }
@@ -408,7 +413,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
     else s.vx = s.dash > 0 ? s.facing * DASH_SPEED : direction * runSpeed;
     if (s.flight > 0) { s.flight = Math.max(0, s.flight - dt); s.dash = 0; s.vy = -80; }
     else if (s.dash > 0) { s.dash = Math.max(0, s.dash - dt); s.vy = 0; }
-    else s.vy = Math.min(s.vy + 1350 * farGravityScale(s, level) * dt, 850);
+    else s.vy = Math.min(s.vy + gravity * farGravityScale(s, level) * dt, 850);
   }
   if (s.grounded) { for (const platform of level.platforms) { const pos = platformPos(platform, s.time); if (platform.conveyor && Math.abs(s.y + 32 - pos.y) < 1 && s.x + 24 > pos.x && s.x < pos.x + platform.w) { s.vx += platform.conveyor; break; } } }
   const oldBottom = s.y + 32, oldTop = s.y, oldX = s.x;
