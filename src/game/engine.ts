@@ -258,6 +258,11 @@ export const levels: Level[] = [
  ];
 export type TimerPhase = "idle" | "counting" | "gone";
 export type PlatformTimer = { phase: TimerPhase; remaining: number };
+export type FireDragon = { x: number; y: number; vx: number; dir: number; age: number };
+export const DRAGON_COOLDOWN = 2.5;
+export const DRAGON_DURATION = 1.1;
+export const DRAGON_SPEED = 680;
+export const DRAGON_STUN_TIME = 4;
 export type GameState = {
   x: number; y: number; vx: number; vy: number; jumps: number; grounded: boolean;
   coyote: number; dash: number; cooldown: number; flight: number; facing: number;
@@ -276,6 +281,10 @@ export type GameState = {
   ringCooldowns: Record<number, number>;
   orbCooldowns: Record<number, number>;
   burstFx: { x: number; y: number; color: string; at: number }[];
+  fireDragons: FireDragon[];
+  dragonCooldown: number;
+  dragonUses: number;
+  turretStun: Record<number, number>;
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
 export const WALL_KICK_VX = 440;
@@ -304,14 +313,14 @@ export function createGame(): GameState {
     dash: 0, cooldown: 0, flight: 0, facing: 1, time: 0, deaths: 0,
     checkpoint: 0, won: false, trail: [], wallKick: 0, wallDir: 0,
     wallSide: 0, wallKicks: 0, timers: {}, padBoosts: 0, diamonds: [], diamondFx: [],
-    ringBoost: 0, ringVx: 0, ringVy: 0, ringsUsed: 0, orbsUsed: 0, ringCooldowns: {}, orbCooldowns: {}, burstFx: [],
+    ringBoost: 0, ringVx: 0, ringVy: 0, ringsUsed: 0, orbsUsed: 0, ringCooldowns: {}, orbCooldowns: {}, burstFx: [], fireDragons: [], dragonCooldown: 0, dragonUses: 0, turretStun: {},
   };
 }
 export function respawn(s: GameState, level: Level) {
   const p = level.platforms[s.checkpoint] ?? level.platforms[0]!;
   s.x = p.x + 50; s.y = p.y - 32; s.vx = 0; s.vy = 0; s.jumps = 0;
   s.dash = 0; s.cooldown = 0; s.flight = 0; s.grounded = true; s.trail = [];
-  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.ringBoost = 0; s.ringVx = 0; s.ringVy = 0; s.ringCooldowns = {}; s.orbCooldowns = {}; s.burstFx = []; s.deaths++;
+  s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.fireDragons = []; s.dragonCooldown = 0; s.turretStun = {}; s.ringBoost = 0; s.ringVx = 0; s.ringVy = 0; s.ringCooldowns = {}; s.orbCooldowns = {}; s.burstFx = []; s.deaths++;
   // 回収済みダイヤ（s.diamonds）は復活させない
 }
 export function timerPhase(s: GameState, index: number): TimerPhase {
@@ -347,11 +356,22 @@ function touchesSpikes(s: GameState, level: Level) {
   }
   return false;
 }
+export function triggerFireDragon(s: GameState): boolean {
+  if (s.won || s.dragonCooldown > 0) return false;
+  const dir = s.facing >= 0 ? 1 : -1;
+  s.fireDragons.push({ x: s.x + (dir > 0 ? 24 : -24), y: s.y + 10, vx: dir * DRAGON_SPEED, dir, age: 0 });
+  s.dragonCooldown = DRAGON_COOLDOWN; s.dragonUses += 1;
+  s.burstFx.push({ x: s.x + 12, y: s.y + 14, color: "#ff6b35", at: s.time }); return true;
+}
 export function step(s: GameState, input: Input, level: Level, dt: number, runSpeed = RUN_SPEED) {
   if (s.won) return;
   s.time += dt;
   const walls = level.walls ?? [];
   s.cooldown = Math.max(0, s.cooldown - dt);
+  s.dragonCooldown = Math.max(0, s.dragonCooldown - dt);
+  for (const [key, value] of Object.entries(s.turretStun)) { const next = value - dt; if (next <= 0) delete s.turretStun[Number(key)]; else s.turretStun[Number(key)] = next; }
+  for (const d of s.fireDragons) { d.x += d.vx * dt; d.age += dt; walls.forEach((w, i) => { if (!w.turret) return; if (d.x + 36 > w.x && d.x - 16 < w.x + w.w && d.y + 24 > w.y && d.y - 24 < w.y + w.h) { s.turretStun[i] = DRAGON_STUN_TIME; s.burstFx.push({ x: w.x + w.w / 2, y: w.y + w.h / 2, color: "#ff9b45", at: s.time }); } }); }
+  if (s.fireDragons.length > 0) s.fireDragons = s.fireDragons.filter((d) => d.age < DRAGON_DURATION);
   for (const [key, value] of Object.entries(s.ringCooldowns)) { const next = value - dt; if (next <= 0) delete s.ringCooldowns[Number(key)]; else s.ringCooldowns[Number(key)] = next; }
   for (const [key, value] of Object.entries(s.orbCooldowns)) { const next = value - dt; if (next <= 0) delete s.orbCooldowns[Number(key)]; else s.orbCooldowns[Number(key)] = next; }
   s.coyote = s.grounded ? 0.1 : Math.max(0, s.coyote - dt);
@@ -447,7 +467,7 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
       s.diamondFx = s.diamondFx.filter((fx) => s.time - fx.at <= 0.8);
     }
   }
-  const turretHit = (level.walls ?? []).some((w, i) => w.turret && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
+  const turretHit = (level.walls ?? []).some((w, i) => w.turret && !((s.turretStun[i] ?? 0) > 0) && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
   if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
   if (!level.noGoal && s.x > level.length - 40 && s.grounded) s.won = true;
   if (level.farLands) farLandsWarp(s);
