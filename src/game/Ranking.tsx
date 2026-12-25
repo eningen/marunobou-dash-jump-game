@@ -223,7 +223,7 @@ export default function Ranking({
       {error && <p role="alert">{error}</p>}
       <ReadBoundary key={stage}>
         <Suspense fallback={<p>ランキングを読み込み中…</p>}>
-          <Leaderboard stage={stage} onRaceGhost={onRaceGhost} />
+          <Leaderboard stage={stage} {...(onRaceGhost ? { onRaceGhost } : {})} />
         </Suspense>
       </ReadBoundary>
     </>
