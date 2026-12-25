@@ -114,7 +114,6 @@ function ParkourGame() {
     selfGhostPathRef.current = saved ? buildGhostPath(saved) : [];
     setHasSelfGhost(selfGhostPathRef.current.length > 0);
   }
-  useEffect(() => { refreshSelfGhost(selected); }, [selected]);
   async function raceGhost(ghostId: string) {
     try {
       const g = await fetchWorldGhost({ data: { ghostId } });
@@ -151,6 +150,7 @@ function ParkourGame() {
   const anchor = useRef({ x: 550, y: 280 });
   const [status, setStatus] = useState<Status>("ready");
   const [selected, setSelected] = useState(0);
+  useEffect(() => { refreshSelfGhost(selected); }, [selected]);
   const STAGES_PER_PAGE = 20;
   const [stagePage, setStagePage] = useState(0);
   const stagePageCount = Math.max(1, Math.ceil(levels.length / STAGES_PER_PAGE));
