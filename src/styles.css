@@ -2797,3 +2797,27 @@ footer button {
 .quiz-label { font-weight: 800; color: #ff8fa3; }
 .quiz-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 @media (max-width: 520px) { .quiz-options { grid-template-columns: 1fr; } }
+
+.rank-ghost-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(192, 132, 252, 0.7);
+  background: rgba(192, 132, 252, 0.16);
+  color: #f3e8ff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.rank-ghost-btn:hover { background: rgba(192, 132, 252, 0.3); }
+.ghost-toggles { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ghost-toggle {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(99, 230, 207, 0.45);
+  background: rgba(16, 28, 38, 0.55);
+  color: #cdeee7;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ghost-toggle.is-on { background: rgba(99, 230, 207, 0.22); border-color: #63e6cf; }
+.ghost-toggle.is-world.is-on { background: rgba(192, 132, 252, 0.25); border-color: #c084fc; color: #f3e8ff; }
