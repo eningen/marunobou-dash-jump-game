@@ -1,6 +1,7 @@
 import { drawFarLands, farJitter } from "./farLands";
 import { DIAMOND_SIZE, PLATFORM_TIMER, SPIKE_H, turretPhase, platformPos } from "./engine";
 import type { GameState, Level } from "./engine";
+import type { GhostDrawItem } from "./ghost";
 
 function drawDiamond(ctx: CanvasRenderingContext2D, x: number, y: number, time: number) {
   const pulse = 1 + Math.sin(time * 5 + x * 0.01) * 0.08;
@@ -52,6 +53,7 @@ export function renderGame(
   zoom: number,
   anchor: { x: number; y: number },
   skin = "default",
+  ghosts: GhostDrawItem[] = [],
 ) {
   ctx.clearRect(0, 0, width, height);
   const scale = width / 1100;
@@ -298,6 +300,28 @@ export function renderGame(
             : skin === "santa"
               ? "#ff5a5a"
               : "#ff9b45";
+  for (const ghost of ghosts) {
+    const gp = ghost.point;
+    const isWorld = ghost.kind === "world";
+    const bodyColor = isWorld ? "#c084fc" : "#63e6cf";
+    ctx.save();
+    ctx.globalAlpha = isWorld ? 0.42 : 0.34;
+    ctx.fillStyle = gp.dash > 0 ? "#ffffff" : bodyColor;
+    ctx.fillRect(gp.x, gp.y, 24, 26);
+    ctx.fillRect(gp.x + 2, gp.y + 27, 7, 5);
+    ctx.fillRect(gp.x + 15, gp.y + 27, 7, 5);
+    ctx.strokeStyle = bodyColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(gp.x, gp.y, 24, 26);
+    ctx.fillStyle = "#101c26";
+    ctx.fillRect(gp.x + (gp.facing > 0 ? 15 : 5), gp.y + 10, 4, 4);
+    ctx.globalAlpha = 0.85;
+    ctx.font = "bold 10px monospace";
+    ctx.textAlign = "center";
+    ctx.fillStyle = isWorld ? "#e9d5ff" : "#99f6e4";
+    ctx.fillText(ghost.label, gp.x + 12, gp.y - 6);
+    ctx.restore();
+  }
   s.trail.forEach((p, i) => {
     ctx.globalAlpha = (1 - i / 12) * 0.13;
     ctx.fillStyle = s.dash > 0 ? teal : playerColor;
