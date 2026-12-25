@@ -2,8 +2,10 @@ import { lovable } from "@/integrations/lovable";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { beginRun, finishRun } from "@/lib/ranking.functions";
+import { beginRun, finishRun, getWorldGhost } from "@/lib/ranking.functions";
 import { encodeInput, MAX_TICKS, STAGE7_MAX_TICKS } from "./rta";
+import { buildGhostPath, encodeGhostFrames, loadSelfGhost, sampleGhostPoint, saveSelfGhost } from "./ghost";
+import type { GhostDrawItem, GhostPoint } from "./ghost";
 import Ranking from "./Ranking";
 import Rewards from "./Rewards";
 import { PlayerProvider, usePlayer } from "./Player";
@@ -94,6 +96,42 @@ function ParkourGame() {
       setRankingMessage("ログイン状態が変わったため、通常プレイに切り替えました。");
     }
   }, [user?.id]);
+  const fetchWorldGhost = useServerFn(getWorldGhost);
+  const runFramesRef = useRef<number[]>([]);
+  const runPhysicsRef = useRef<{ runSpeed: number; jumpVy: number; gravity: number } | null>(null);
+  const selfGhostPathRef = useRef<GhostPoint[]>([]);
+  const worldGhostRef = useRef<{ stage: number; label: string; path: GhostPoint[] } | null>(null);
+  const [showSelfGhost, setShowSelfGhost] = useState(true);
+  const [showWorldGhost, setShowWorldGhost] = useState(true);
+  const [hasSelfGhost, setHasSelfGhost] = useState(false);
+  const [worldGhostLabel, setWorldGhostLabel] = useState<string | null>(null);
+  const showSelfGhostRef = useRef(true);
+  const showWorldGhostRef = useRef(true);
+  showSelfGhostRef.current = showSelfGhost;
+  showWorldGhostRef.current = showWorldGhost;
+  function refreshSelfGhost(stage: number) {
+    const saved = loadSelfGhost(stage);
+    selfGhostPathRef.current = saved ? buildGhostPath(saved) : [];
+    setHasSelfGhost(selfGhostPathRef.current.length > 0);
+  }
+  useEffect(() => { refreshSelfGhost(selected); }, [selected]);
+  async function raceGhost(ghostId: string) {
+    try {
+      const g = await fetchWorldGhost({ data: { ghostId } });
+      const path = buildGhostPath({ stage: g.stage, label: g.nickname, kind: "world", timeMs: g.time_ms, frames: g.frames });
+      worldGhostRef.current = { stage: g.stage, label: g.nickname, path };
+      setWorldGhostLabel(`${g.nickname} (${formatTime(g.time_ms / 1000)})`);
+      setShowWorldGhost(true);
+      select(g.stage);
+      setHelp(null);
+      runFramesRef.current = [];
+      runPhysicsRef.current = null;
+      changeStatus("playing");
+      canvas.current?.focus();
+    } catch {
+      setRankingMessage("ゴーストを読み込めませんでした。もう一度お試しください。");
+    }
+  }
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const game = useRef<GameState>(createGame());
@@ -386,6 +424,8 @@ function ParkourGame() {
     if (statusRef.current === "ready" || statusRef.current === "won") {
       attempt.current = null;
       game.current = createGame();
+      runFramesRef.current = [];
+      runPhysicsRef.current = null;
       resetStage7Run();
     }
     changeStatus("playing");
@@ -399,6 +439,8 @@ function ParkourGame() {
       setRankingMessage("リトライで通常プレイに切り替わりました。ランキングから再挑戦できます。");
     attempt.current = null;
     game.current = createGame();
+    runFramesRef.current = [];
+    runPhysicsRef.current = null;
     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
     resetStage7Run();
     changeStatus("playing");
@@ -421,6 +463,8 @@ function ParkourGame() {
     setIsCommandWorld(false);
     setSelected(index);
     game.current = createGame();
+    runFramesRef.current = [];
+    runPhysicsRef.current = null;
     zoom.current = 1;
     setStats({ time: 0, deaths: 0, progress: 0, checkpoint: 0, cooldown: 0, diamonds: 0 });
     resetStage7Run();
@@ -494,6 +538,7 @@ function ParkourGame() {
           const turrets = (l.walls ?? []).map((w, i) => (w.turret ? turretPhase(s, i) : ""));
           const timers = l.platforms.map((p, i) => (p.timer ? timerPhase(s, i) : ""));
           const frameInput = encodeInput(input.current);
+          if (!isCommandWorldRef.current && runFramesRef.current.length < MAX_TICKS) runFramesRef.current.push(frameInput);
           if (attempt.current) {
             if (attempt.current.frames.length >= MAX_TICKS) {
               attempt.current = null;
@@ -511,6 +556,7 @@ function ParkourGame() {
           const isRanked = Boolean(attempt.current);
           const activeJumpVy = characterJumpVy(activeSkin, isRanked);
           const activeGravity = characterGravity(activeSkin, isRanked);
+          if (!runPhysicsRef.current) runPhysicsRef.current = { runSpeed: activeSpeed, jumpVy: activeJumpVy, gravity: activeGravity };
           step(s, input.current, l, 1 / 120, activeSpeed, activeJumpVy, activeGravity);
           input.current.jump = false;
           input.current.dash = false;
@@ -562,6 +608,11 @@ function ParkourGame() {
           changeStatus("won");
           tone(880);
         } else if (s.won) {
+          if (runFramesRef.current.length > 0) {
+            const phys = runPhysicsRef.current;
+            const saved = saveSelfGhost({ stage: levelRef.current, label: "自分", kind: "self", timeMs: Math.round(s.time * 1000), frames: encodeGhostFrames(runFramesRef.current), ...(phys ? { runSpeed: phys.runSpeed, jumpVy: phys.jumpVy, gravity: phys.gravity } : {}) });
+            if (saved) refreshSelfGhost(levelRef.current);
+          }
           const recorded = attempt.current;
           reportMissionActivity(levelRef.current, recorded && levelRef.current === 0 ? Math.round(s.time * 1000) : undefined, true);
           attempt.current = null;
@@ -610,7 +661,18 @@ function ParkourGame() {
       const ctx = el.getContext("2d");
       if (ctx) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current);
+        const ghosts: GhostDrawItem[] = [];
+        if (!isCommandWorldRef.current) {
+          if (showSelfGhostRef.current && selfGhostPathRef.current.length > 0) {
+            const p = sampleGhostPoint(selfGhostPathRef.current, s.time);
+            if (p) ghosts.push({ label: "自分", kind: "self", point: p });
+          }
+          if (showWorldGhostRef.current && worldGhostRef.current && worldGhostRef.current.stage === levelRef.current) {
+            const p = sampleGhostPoint(worldGhostRef.current.path, s.time);
+            if (p) ghosts.push({ label: worldGhostRef.current.label, kind: "world", point: p });
+          }
+        }
+        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current, ghosts);
         if (isCommandWorldRef.current && isBuildingRef.current && showGridRef.current) {
           ctx.save(); ctx.scale(rect.width / 1100, rect.height / 560);
           const camera = Math.max(0, Math.min(l.length - 900, s.x - 260));
@@ -1027,6 +1089,12 @@ function ParkourGame() {
                   <button className={`palette-btn erase ${buildTool === "erase" ? "selected" : ""}`} onClick={() => { setBuildTool("erase"); buildToolRef.current = "erase"; }}>🗑️ 削除</button>
                   <span className="build-hint-text">👆 画面をタップして設置</span>
                 </div>}
+              </div>
+            )}
+            {(hasSelfGhost || worldGhostLabel) && (
+              <div className="ghost-toggles">
+                {hasSelfGhost && <button type="button" className={`ghost-toggle ${showSelfGhost ? "is-on" : ""}`} onClick={() => setShowSelfGhost((v) => !v)}>自分ゴースト {showSelfGhost ? "ON" : "OFF"}</button>}
+                {worldGhostLabel && <button type="button" className={`ghost-toggle is-world ${showWorldGhost ? "is-on" : ""}`} onClick={() => setShowWorldGhost((v) => !v)}>{worldGhostLabel} {showWorldGhost ? "ON" : "OFF"}</button>}
               </div>
             )}
             <div className="game-frame" ref={frame}>
@@ -1553,6 +1621,7 @@ function ParkourGame() {
                 onChallenge={() => void challenge()}
                 busy={beginMutation.isPending || finishMutation.isPending}
                 error={beginMutation.isError ? rankingMessage : ""}
+                onRaceGhost={(id) => void raceGhost(id)}
               />
             ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : help === "command" ? (
               <div className="command-modal-content">
