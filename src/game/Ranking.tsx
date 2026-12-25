@@ -3,7 +3,7 @@ import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-q
 import { useServerFn } from "@tanstack/react-start";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
-import { getProfile, getRankings, saveNickname } from "@/lib/ranking.functions";
+import { getProfile, getRankings, issueFriendInvite, resolveFriendInvite, saveNickname } from "@/lib/ranking.functions";
 import { useAccount } from "./Account";
 import { registrationNotice } from "./rewards";
 import { levels, formatTime } from "./engine";
@@ -167,6 +167,12 @@ class ReadBoundary extends Component<{ children: ReactNode }, { failed: boolean 
     );
   }
 }
+function FriendMatch({ stage, onRaceLoadedGhost, onStartLiveRoom }: { stage: number; onRaceLoadedGhost?: (g: { stage: number; nickname: string; time_ms: number; frames: number[] }) => void; onStartLiveRoom?: (code: string, stage: number) => void }) {
+  const issue = useServerFn(issueFriendInvite); const resolve = useServerFn(resolveFriendInvite); const [codeInput, setCodeInput] = useState(""); const [issued, setIssued] = useState<string | null>(null); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  async function make(mode: "ghost" | "live") { setBusy(true); setMsg(""); try { const res = await issue({ data: { stage, mode } }); setIssued(res.code); setMsg(mode === "ghost" ? `友達ゴースト用コード: ${res.code}` : `リアルタイム対戦コード: ${res.code}`); if (mode === "live") onStartLiveRoom?.(res.code, res.stage); } catch (e) { setMsg(e instanceof Error ? e.message : "コードを作れませんでした。"); } finally { setBusy(false); } }
+  async function join() { setBusy(true); setMsg(""); try { const res = await resolve({ data: { code: codeInput } }); if (res.mode === "ghost" && res.ghost) onRaceLoadedGhost?.(res.ghost); else if (res.mode === "live") onStartLiveRoom?.(res.code, res.stage); } catch (e) { setMsg(e instanceof Error ? e.message : "招待コードが見つかりませんでした。"); } finally { setBusy(false); } }
+  return <div className="ranking-account"><p><strong>友達対戦（登録ユーザー限定）</strong></p><div className="nickname-row"><button type="button" disabled={busy} onClick={() => void make("ghost")}>ゴースト招待コード</button><button type="button" disabled={busy} onClick={() => void make("live")}>リアルタイム招待</button></div>{issued && <p>招待コード：<strong>{issued}</strong></p>}<div className="nickname-row"><input value={codeInput} maxLength={10} placeholder="招待コードを入力" onChange={(e) => setCodeInput(e.target.value.toUpperCase())}/><button type="button" disabled={busy || !codeInput.trim()} onClick={() => void join()}>参加</button></div>{msg && <p role="status">{msg}</p>}</div>;
+}
 export default function Ranking({
   stage,
   onStage,
@@ -174,6 +180,8 @@ export default function Ranking({
   busy,
   error,
   onRaceGhost,
+  onRaceLoadedGhost,
+  onStartLiveRoom,
 }: {
   stage: number;
   onStage: (stage: number) => void;
@@ -181,6 +189,8 @@ export default function Ranking({
   busy: boolean;
   error: string;
   onRaceGhost?: (ghostId: string) => void;
+  onRaceLoadedGhost?: (g: { stage: number; nickname: string; time_ms: number; frames: number[] }) => void;
+  onStartLiveRoom?: (code: string, stage: number) => void;
 }) {
   const { user, ready } = useAccount();
   return (
@@ -211,6 +221,7 @@ export default function Ranking({
         <ReadBoundary key={user.id}>
           <Suspense fallback={<p>ニックネームを読み込み中…</p>}>
             <Profile onChallenge={onChallenge} busy={busy} />
+            <FriendMatch stage={stage} {...(onRaceLoadedGhost ? { onRaceLoadedGhost } : {})} {...(onStartLiveRoom ? { onStartLiveRoom } : {})} />
           </Suspense>
         </ReadBoundary>
       ) : (
