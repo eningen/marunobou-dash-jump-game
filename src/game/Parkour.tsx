@@ -363,7 +363,7 @@ function ParkourGame() {
       setStage7Busy(false);
     }
   }
-  function tone(frequency: number, delay = 0, duration = 0.18) {
+  function tone(frequency: number, delay = 0, duration = 0.18, type: OscillatorType = "triangle", endFrequency?: number) {
     if (!soundRef.current) return;
     try {
       const context = audio.current?.state !== "closed" && audio.current
@@ -380,11 +380,11 @@ function ParkourGame() {
       const osc = context.createOscillator(),
         gain = context.createGain();
       const at = context.currentTime + delay;
-      osc.type = "triangle";
+      osc.type = type;
       osc.frequency.setValueAtTime(frequency, at);
-      osc.frequency.exponentialRampToValueAtTime(frequency * (frequency < 250 ? 0.45 : 1.25), at + duration);
+      osc.frequency.exponentialRampToValueAtTime(endFrequency ?? frequency * (frequency < 250 ? 0.45 : 1.25), at + duration);
       gain.gain.setValueAtTime(0.001, at);
-      gain.gain.exponentialRampToValueAtTime(0.12, at + 0.01);
+      gain.gain.exponentialRampToValueAtTime(type === "sawtooth" ? 0.1 : 0.12, at + 0.01);
       gain.gain.exponentialRampToValueAtTime(0.001, at + duration);
       osc.connect(gain);
       gain.connect(sfxGain.current ?? context.destination);
@@ -600,14 +600,10 @@ function ParkourGame() {
             else tone(720, 0, 0.1);
           }
           accumulator -= 1 / 120;
-          if (s.deaths > deaths) tone(180);
-          else if (s.checkpoint !== checkpoint) {
-            reportMissionActivity();
-            tone(660);
-            tone(990, 0.12);
-          } else if (s.wallKicks > wallKicks) {
-            tone(760, 0, 0.12);
-          } else if (!grounded && s.grounded) tone(240, 0, 0.08);
+          if (s.deaths > deaths) { tone(260, 0, 0.22, "sawtooth", 70); tone(180, 0.08, 0.26, "square", 55); }
+          else if (s.checkpoint !== checkpoint) { reportMissionActivity(); tone(660); tone(990, 0.12); }
+          else if (s.wallKicks > wallKicks) { tone(420, 0, 0.07, "square", 920); tone(760, 0.04, 0.09, "triangle", 1180); }
+          else if (!grounded && s.grounded) tone(210, 0, 0.06, "triangle", 110);
           if (s.won) break;
         }
         if (s.won && isCommandWorldRef.current) {
