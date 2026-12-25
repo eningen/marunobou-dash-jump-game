@@ -117,7 +117,7 @@ function Profile({ onChallenge, busy }: { onChallenge: () => void; busy: boolean
     </div>
   );
 }
-function Leaderboard({ stage }: { stage: number }) {
+function Leaderboard({ stage, onRaceGhost }: { stage: number; onRaceGhost?: (ghostId: string) => void }) {
   const read = useServerFn(getRankings);
   const { data } = useSuspenseQuery({
     queryKey: ["rankings", stage],
@@ -138,6 +138,11 @@ function Leaderboard({ stage }: { stage: number }) {
                 {row.nickname}
                 <small>{new Date(row.achieved_at).toLocaleDateString("ja-JP")}</small>
               </span>
+              {row.ghost_id && onRaceGhost && (
+                <button type="button" className="rank-ghost-btn" onClick={() => onRaceGhost(row.ghost_id!)}>
+                  対戦
+                </button>
+              )}
               <strong>{formatTime(row.time_ms / 1000)}</strong>
             </li>
           ))}
@@ -168,12 +173,14 @@ export default function Ranking({
   onChallenge,
   busy,
   error,
+  onRaceGhost,
 }: {
   stage: number;
   onStage: (stage: number) => void;
   onChallenge: () => void;
   busy: boolean;
   error: string;
+  onRaceGhost?: (ghostId: string) => void;
 }) {
   const { user, ready } = useAccount();
   return (
@@ -216,7 +223,7 @@ export default function Ranking({
       {error && <p role="alert">{error}</p>}
       <ReadBoundary key={stage}>
         <Suspense fallback={<p>ランキングを読み込み中…</p>}>
-          <Leaderboard stage={stage} />
+          <Leaderboard stage={stage} onRaceGhost={onRaceGhost} />
         </Suspense>
       </ReadBoundary>
     </>
