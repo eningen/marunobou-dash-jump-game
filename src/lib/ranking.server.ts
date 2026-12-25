@@ -1,9 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { verifyReplay } from "@/game/rta";
-export async function readRankings(stage: number) {
+import { encodeGhostFrames } from "@/game/ghost";
+function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
-  const client = createClient<Database>(process.env["SUPABASE_URL"]!, key, {
+  return createClient<Database>(process.env["SUPABASE_URL"]!, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
       fetch: (input, init) => {
@@ -15,17 +16,26 @@ export async function readRankings(stage: number) {
       },
     },
   });
-  const { data, error } = await client
-    .from("rta_scores")
-    .select("nickname,time_ms,achieved_at")
-    .eq("stage", stage)
-    .order("time_ms")
-    .order("achieved_at")
-    .order("user_id")
-    .limit(50);
-  if (error) throw new Error("ランキングを取得できませんでした。もう一度お試しください。");
-  return data;
 }
+export async function readRankings(stage: number) {
+  const client = publicClient();
+  const [{ data, error }, { data: ghosts }] = await Promise.all([
+    client.from("rta_scores").select("user_id,nickname,time_ms,achieved_at").eq("stage", stage)
+      .order("time_ms").order("achieved_at").order("user_id").limit(50),
+    client.from("rta_ghosts" as never).select("id,user_id").eq("stage", stage),
+  ]);
+  if (error) throw new Error("ランキングを取得できませんでした。もう一度お試しください。");
+  const ghostMap = new Map<string, string>();
+  for (const g of (ghosts ?? []) as Array<{ id: string; user_id: string }>) ghostMap.set(g.user_id, g.id);
+  return data.map((row) => ({ nickname: row.nickname, time_ms: row.time_ms, achieved_at: row.achieved_at, ghost_id: ghostMap.get(row.user_id) ?? null }));
+}
+export async function readWorldGhost(ghostId: string) {
+  const client = publicClient();
+  const { data, error } = await client.from("rta_ghosts" as never).select("stage,nickname,time_ms,frames").eq("id", ghostId).single();
+  if (error || !data) throw new Error("ゴースト記録を取得できませんでした。");
+  return data as unknown as { stage: number; nickname: string; time_ms: number; frames: number[] };
+}
+
 export async function startRun(userId: string, stage: number) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   // Only a bounded number of attempts can be started each minute.
@@ -61,5 +71,22 @@ export async function submitRun(userId: string, runId: string, frames: number[])
     p_time: timeMs,
   });
   if (saveError) throw new Error("記録を保存できませんでした。ランキングから再挑戦してください。");
+
+  // 自己ベストを更新したときだけ世界ゴーストも保存（失敗してもスコア保存は維持）
+  try {
+    const [{ data: profile }, { data: existing }] = await Promise.all([
+      supabaseAdmin.from("profiles").select("nickname").eq("id", userId).single(),
+      supabaseAdmin.from("rta_ghosts" as never).select("time_ms").eq("stage", run.stage).eq("user_id", userId).maybeSingle(),
+    ]);
+    const prevTime = (existing as { time_ms?: number } | null)?.time_ms;
+    if (profile?.nickname && (prevTime === undefined || timeMs < prevTime)) {
+      await supabaseAdmin.from("rta_ghosts" as never).upsert({
+        stage: run.stage, user_id: userId, nickname: profile.nickname, time_ms: timeMs,
+        frames: encodeGhostFrames(frames), achieved_at: new Date().toISOString(),
+      } as never, { onConflict: "stage,user_id" });
+    }
+  } catch {
+    // ゴースト保存は任意
+  }
   return { timeMs };
 }
