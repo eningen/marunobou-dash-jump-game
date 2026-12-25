@@ -14,6 +14,12 @@ export const getRankings = createServerFn({ method: "GET" })
     const { readRankings } = await import("./ranking.server");
     return readRankings(data.stage);
   });
+export const getWorldGhost = createServerFn({ method: "GET" })
+  .inputValidator(z.object({ ghostId: z.string().uuid() }))
+  .handler(async ({ data }) => {
+    const { readWorldGhost } = await import("./ranking.server");
+    return readWorldGhost(data.ghostId);
+  });
 export const getProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
