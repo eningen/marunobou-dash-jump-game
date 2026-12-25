@@ -2,7 +2,7 @@ import { lovable } from "@/integrations/lovable";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { beginRun, finishRun, getWorldGhost } from "@/lib/ranking.functions";
+import { beginRun, finishRun, getRandomWorldGhost, getWorldGhost } from "@/lib/ranking.functions";
 import { encodeInput, MAX_TICKS, STAGE7_MAX_TICKS } from "./rta";
 import { buildGhostPath, encodeGhostFrames, loadSelfGhost, sampleGhostPoint, saveSelfGhost } from "./ghost";
 import type { GhostDrawItem, GhostPoint } from "./ghost";
@@ -97,6 +97,14 @@ function ParkourGame() {
     }
   }, [user?.id]);
   const fetchWorldGhost = useServerFn(getWorldGhost);
+  const fetchRandomWorldGhost = useServerFn(getRandomWorldGhost);
+  const [liveRoomCode, setLiveRoomCode] = useState<string | null>(null);
+  const liveRemoteRef = useRef<{ label: string; point: GhostPoint } | null>(null);
+  const liveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastLiveSendRef = useRef(0);
+  async function raceRandomWorldGhost() { if (selected > 6) { setRankingMessage("世界のゴースト対戦はステージ1〜7で遊べます。"); return; } try { const g = await fetchRandomWorldGhost({ data: { stage: selected } }); const path = buildGhostPath({ stage: g.stage, label: g.nickname, kind: "world", timeMs: g.time_ms, frames: g.frames }); worldGhostRef.current = { stage: g.stage, label: g.nickname, path }; setWorldGhostLabel(`${g.nickname} (${formatTime(g.time_ms / 1000)})`); setShowWorldGhost(true); setLiveRoomCode(null); select(g.stage); setHelp(null); runFramesRef.current = []; runPhysicsRef.current = null; changeStatus("playing"); canvas.current?.focus(); } catch (e) { setRankingMessage(e instanceof Error ? e.message : "世界のゴーストを読み込めませんでした。"); } }
+  function startLiveRoom(code: string, stage: number) { setLiveRoomCode(code); worldGhostRef.current = null; setWorldGhostLabel(`LIVE:${code}`); setShowWorldGhost(true); select(stage); setHelp(null); runFramesRef.current = []; runPhysicsRef.current = null; changeStatus("playing"); canvas.current?.focus(); }
+  useEffect(() => { if (!liveRoomCode) { liveRemoteRef.current = null; return; } const ch = supabase.channel(`nighthop-live-${liveRoomCode}`).on("broadcast", { event: "pos" }, ({ payload }) => { const p = payload as { userId?: string; label?: string; x?: number; y?: number; facing?: number; dash?: number; grounded?: boolean }; if (!p || p.userId === user?.id || typeof p.x !== "number" || typeof p.y !== "number") return; liveRemoteRef.current = { label: p.label || "友達", point: { t: 0, x: p.x, y: p.y, facing: p.facing ?? 1, dash: p.dash ?? 0, grounded: Boolean(p.grounded) } }; }).subscribe(); liveChannelRef.current = ch; return () => { liveChannelRef.current = null; liveRemoteRef.current = null; void supabase.removeChannel(ch); }; }, [liveRoomCode, user?.id]);
   const runFramesRef = useRef<number[]>([]);
   const runPhysicsRef = useRef<{ runSpeed: number; jumpVy: number; gravity: number } | null>(null);
   const selfGhostPathRef = useRef<GhostPoint[]>([]);
@@ -667,12 +675,14 @@ function ParkourGame() {
             const p = sampleGhostPoint(selfGhostPathRef.current, s.time);
             if (p) ghosts.push({ label: "自分", kind: "self", point: p });
           }
+          if (showWorldGhostRef.current && liveRemoteRef.current) ghosts.push({ label: liveRemoteRef.current.label, kind: "world", point: liveRemoteRef.current.point });
           if (showWorldGhostRef.current && worldGhostRef.current && worldGhostRef.current.stage === levelRef.current) {
             const p = sampleGhostPoint(worldGhostRef.current.path, s.time);
             if (p) ghosts.push({ label: worldGhostRef.current.label, kind: "world", point: p });
           }
         }
         renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current, ghosts);
+        if (liveChannelRef.current && statusRef.current === "playing" && performance.now() - lastLiveSendRef.current > 80) { lastLiveSendRef.current = performance.now(); void liveChannelRef.current.send({ type: "broadcast", event: "pos", payload: { userId: userRef.current?.id ?? "guest", label: "友達", x: s.x, y: s.y, facing: s.facing, dash: s.dash, grounded: s.grounded } }); }
         if (isCommandWorldRef.current && isBuildingRef.current && showGridRef.current) {
           ctx.save(); ctx.scale(rect.width / 1100, rect.height / 560);
           const camera = Math.max(0, Math.min(l.length - 900, s.x - 260));
@@ -1091,6 +1101,7 @@ function ParkourGame() {
                 </div>}
               </div>
             )}
+            {!isCommandWorld && selected <= 6 && <div className="ghost-toggles"><button type="button" className="ghost-toggle is-world is-on" onClick={() => void raceRandomWorldGhost()}>世界のゴーストと対戦</button></div>}
             {(hasSelfGhost || worldGhostLabel) && (
               <div className="ghost-toggles">
                 {hasSelfGhost && <button type="button" className={`ghost-toggle ${showSelfGhost ? "is-on" : ""}`} onClick={() => setShowSelfGhost((v) => !v)}>自分ゴースト {showSelfGhost ? "ON" : "OFF"}</button>}
@@ -1622,6 +1633,8 @@ function ParkourGame() {
                 busy={beginMutation.isPending || finishMutation.isPending}
                 error={beginMutation.isError ? rankingMessage : ""}
                 onRaceGhost={(id) => void raceGhost(id)}
+                onRaceLoadedGhost={(g) => { const path = buildGhostPath({ stage: g.stage, label: g.nickname, kind: "world", timeMs: g.time_ms, frames: g.frames }); worldGhostRef.current = { stage: g.stage, label: g.nickname, path }; setWorldGhostLabel(`${g.nickname} (${formatTime(g.time_ms / 1000)})`); setShowWorldGhost(true); setLiveRoomCode(null); select(g.stage); setHelp(null); runFramesRef.current = []; runPhysicsRef.current = null; changeStatus("playing"); canvas.current?.focus(); }}
+                onStartLiveRoom={(code, stage) => startLiveRoom(code, stage)}
               />
             ) : help === "rewards" ? <Rewards key={user?.id ?? "guest"} /> : help === "command" ? (
               <div className="command-modal-content">
