@@ -8,7 +8,6 @@ import {
   CHUNK_PX,
   CHUNK_WIDTH,
   SURVIVAL_BORDER_X,
-  SURVIVAL_MIN_CHUNK,
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
@@ -16,6 +15,15 @@ import {
   type BlockType,
 } from "./survivalTerrain";
 
+export const SURVIVAL_ZOOM = 0.62;
+export const HOTBAR_SIZE = 7;
+export const REACH_TILES = 5.5;
+const INVENTORY_SIZE = 21;
+const WALL_SLIDE_MAX = 175;
+const WALL_KICK_VX = 310;
+const WALL_KICK_VY = -520;
+export interface DroppedItem { id: number; type: BlockType; x: number; y: number; vx: number; vy: number; age: number; }
+export interface InventorySlot { type: BlockType; count: number; }
 export interface SurvivalState {
   world: SurvivalWorld;
   x: number;
@@ -25,6 +33,7 @@ export interface SurvivalState {
   w: number;
   h: number;
   grounded: boolean;
+  wallDir: -1 | 0 | 1;
   coyote: number;
   jumps: number;
   dashTimer: number;
@@ -36,6 +45,10 @@ export interface SurvivalState {
   seed: number;
   depthTiles: number;
   coordRight: number;
+  drops: DroppedItem[];
+  nextDropId: number;
+  inventory: (InventorySlot | null)[];
+  selectedSlot: number;
 }
 
 const MOVE_SPEED = 265;
@@ -71,6 +84,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     w: 24,
     h: 36,
     grounded: false,
+    wallDir: 0,
     coyote: 0,
     jumps: 0,
     dashTimer: 0,
@@ -82,6 +96,8 @@ export function createSurvivalState(seed?: number): SurvivalState {
     seed: world.seed,
     depthTiles: 0,
     coordRight: Number((spawn.x / RIGHT_COORD_SCALE).toFixed(1)),
+    drops: [], nextDropId: 1,
+    inventory: Array.from({ length: INVENTORY_SIZE }, () => null), selectedSlot: 0,
   };
 }
 
@@ -103,6 +119,56 @@ function collides(world: SurvivalWorld, x: number, y: number, w: number, h: numb
   return false;
 }
 
+export const BIOME_LABELS: Record<BiomeType, string> = {
+  plains: "草原", forest: "森", desert: "砂漠", mountains: "山岳", snow: "雪原",
+};
+export const BLOCK_LABELS: Record<BlockType, string> = {
+  air: "空気", grass: "草ブロック", dirt: "土", stone: "石", deepslate: "深層石",
+  bedrock: "岩盤", sand: "砂", snow: "雪", wood: "原木", leaves: "葉",
+  cactus: "サボテン", plank: "木材の足場", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
+  gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石",
+};
+export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
+  if (type === "air" || type === "bedrock") return false;
+  for (const slot of s.inventory) {
+    if (slot && slot.type === type && slot.count < 64) { slot.count = Math.min(64, slot.count + amount); return true; }
+  }
+  const empty = s.inventory.findIndex((slot) => !slot);
+  if (empty < 0) return false;
+  s.inventory[empty] = { type, count: amount }; return true;
+}
+export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
+  return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
+}
+export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: number, mode: "mine" | "place"): boolean {
+  const { wx, wy } = screenToWorld(s, sx, sy);
+  const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
+  const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
+  const tcx = tx * TILE_SIZE + TILE_SIZE * 0.5, tcy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+  if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
+  const target = s.world.getBlockAtTile(tx, ty);
+  if (mode === "mine") {
+    if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
+    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); return true;
+  }
+  const slot = s.inventory[s.selectedSlot];
+  if (!slot || slot.count <= 0 || target !== "air") return false;
+  const bx = tx * TILE_SIZE, by = ty * TILE_SIZE;
+  if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
+  if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
+  slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
+  return true;
+}
+function stepDrops(s: SurvivalState, dt: number): void {
+  const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
+  for (let i = s.drops.length - 1; i >= 0; i--) {
+    const d = s.drops[i]!; d.age += dt; d.vy = Math.min(460, d.vy + 900 * dt); d.vx *= 0.92;
+    const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt;
+    const tx = Math.floor(nx / TILE_SIZE), ty = Math.floor((ny + 6) / TILE_SIZE);
+    if (!isSolid(s.world, tx, ty)) { d.x = nx; d.y = ny; } else { d.vy = 0; d.vx = 0; d.y = ty * TILE_SIZE - 8; }
+    if (d.age > 0.18 && Math.hypot(d.x - pcx, d.y - pcy) < 48 && addToInventory(s, d.type, 1)) s.drops.splice(i, 1);
+  }
+}
 export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   const clampedDt = Math.min(dt, 0.05);
 
@@ -129,7 +195,12 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
     if (dir === 0 && Math.abs(s.vx) < 4) s.vx = 0;
   }
 
-  // コヨーテタイム & 二段ジャンプ
+  if (!s.grounded) {
+    const touchRight = collides(s.world, s.x + 2, s.y + 4, s.w, s.h - 8);
+    const touchLeft = collides(s.world, s.x - 2, s.y + 4, s.w, s.h - 8);
+    s.wallDir = touchRight ? 1 : touchLeft ? -1 : 0;
+  } else s.wallDir = 0;
+  // コヨーテタイム & 二段ジャンプ & 全壁キック
   if (s.grounded) {
     s.coyote = COYOTE_MAX;
     s.jumps = 0;
@@ -143,6 +214,9 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
       s.grounded = false;
       s.coyote = 0;
       s.jumps = 1;
+    } else if (s.wallDir !== 0) {
+      s.vx = -s.wallDir * WALL_KICK_VX; s.vy = WALL_KICK_VY;
+      s.facing = (-s.wallDir) as 1 | -1; s.wallDir = 0; s.jumps = 1;
     } else if (s.jumps < 2) {
       s.vy = JUMP_VY * 0.92;
       s.jumps = 2;
@@ -151,7 +225,8 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
 
   // 重力
   if (s.dashTimer <= 0) {
-    s.vy = Math.min(MAX_FALL, s.vy + GRAVITY * clampedDt);
+    const fallCap = s.wallDir !== 0 && s.vy > 0 ? WALL_SLIDE_MAX : MAX_FALL;
+    s.vy = Math.min(fallCap, s.vy + GRAVITY * clampedDt);
   }
 
   // X方向移動と衝突解決（1マス段差なら自動で軽く登れる補助付き）
@@ -194,6 +269,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
     s.vy = 0;
   }
 
+  stepDrops(s, clampedDt);
   // 現在地のバイオーム・座標・深さを更新
   const footTx = Math.floor((s.x + s.w * 0.5) / TILE_SIZE);
   const footTy = Math.floor((s.y + s.h) / TILE_SIZE);
@@ -248,8 +324,9 @@ export function drawSurvivalWorld(
   s: SurvivalState,
 ): void {
   // カメラをプレイヤーへ滑らかに追従
-  const targetCamX = Math.max(-SURVIVAL_BORDER_X, Math.min(SURVIVAL_BORDER_X - w, s.x - w * 0.42));
-  const targetCamY = Math.max(0, Math.min(WORLD_BOTTOM_PX - h, s.y - h * 0.55));
+  const viewW = w / SURVIVAL_ZOOM, viewH = h / SURVIVAL_ZOOM;
+  const targetCamX = Math.max(-SURVIVAL_BORDER_X, Math.min(SURVIVAL_BORDER_X - viewW, s.x - viewW * 0.45));
+  const targetCamY = Math.max(0, Math.min(WORLD_BOTTOM_PX - viewH, s.y - viewH * 0.52));
   s.camX += (targetCamX - s.camX) * 0.14;
   s.camY += (targetCamY - s.camY) * 0.14;
 
@@ -280,10 +357,11 @@ export function drawSurvivalWorld(
 
   // 見えるチャンクとタイルだけを描画（スマホ軽量化）
   const minTy = Math.max(0, Math.floor(s.camY / TILE_SIZE) - 1);
-  const maxTy = Math.min(CHUNK_HEIGHT - 1, Math.ceil((s.camY + h) / TILE_SIZE) + 1);
-  const chunks = s.world.getVisibleChunks(s.camX - CHUNK_PX, w + CHUNK_PX * 2);
+  const maxTy = Math.min(CHUNK_HEIGHT - 1, Math.ceil((s.camY + viewH) / TILE_SIZE) + 1);
+  const chunks = s.world.getVisibleChunks(s.camX - CHUNK_PX, viewW + CHUNK_PX * 2);
 
   ctx.save();
+  ctx.scale(SURVIVAL_ZOOM, SURVIVAL_ZOOM);
   ctx.translate(-Math.round(s.camX), -Math.round(s.camY));
 
   for (const chunk of chunks) {
@@ -299,6 +377,13 @@ export function drawSurvivalWorld(
     }
   }
 
+  for (const d of s.drops) {
+    const bob = Math.sin(d.age * 6) * 3, style = BLOCK_STYLES[d.type];
+    ctx.fillStyle = style.fill; ctx.fillRect(d.x - 8, d.y - 8 + bob, 16, 16);
+    if (style.top) { ctx.fillStyle = style.top; ctx.fillRect(d.x - 8, d.y - 8 + bob, 16, 5); }
+    ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.5;
+    ctx.strokeRect(d.x - 8, d.y - 8 + bob, 16, 16);
+  }
   // プレイヤー描画
   ctx.fillStyle = "#ff6b6b";
   ctx.fillRect(Math.round(s.x), Math.round(s.y), s.w, s.h);
