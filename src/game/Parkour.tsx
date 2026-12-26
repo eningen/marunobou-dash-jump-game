@@ -1739,6 +1739,16 @@ function ParkourGame() {
                       changeStatus("ready");
                       window.setTimeout(() => setHelp(null), 650);
                     }
+                    if (res.action === "ENTER_SURVIVAL") {
+                      isCommandWorldRef.current = false;
+                      setIsCommandWorld(false);
+                      survivalRef.current = createSurvivalState(res.seed);
+                      isSurvivalRef.current = true;
+                      setIsSurvival(true);
+                      attempt.current = null;
+                      changeStatus("playing");
+                      window.setTimeout(() => setHelp(null), 500);
+                    }
                   }}
                 >
                   <div className="command-input-row">
