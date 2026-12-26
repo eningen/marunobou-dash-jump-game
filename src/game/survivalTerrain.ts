@@ -9,6 +9,7 @@ export const CHUNK_PX = CHUNK_WIDTH * TILE_SIZE;
 // コマンドワールドのファーランドと同じ約12,000,000px（表示座標で右 約9,050）
 export const SURVIVAL_BORDER_X = 12_000_000;
 export const SURVIVAL_MAX_CHUNK = Math.floor(SURVIVAL_BORDER_X / CHUNK_PX);
+export const SURVIVAL_MIN_CHUNK = -SURVIVAL_MAX_CHUNK;
 
 export type BiomeType = "plains" | "forest" | "desert" | "mountains" | "snow";
 
@@ -134,9 +135,9 @@ function isCaveAt(worldX: number, y: number, surfaceY: number, seed: number): bo
   if (worldX >= -2 && worldX <= 4 && y <= surfaceY + 3) return false;
 
   const depth = y - surfaceY;
-  // 地表の穴（洞窟の入口）：ランダムに縦穴が開く
-  const entrance = valueNoise1D(worldX * 0.09, seed + 211);
-  if (depth >= 0 && depth <= 10 && entrance > 0.84) {
+  // 地表の穴（洞窟の入口）：飛び越えられる幅（およそ2〜4マス）だけ開ける
+  const entrance = valueNoise1D(worldX * 0.16, seed + 211);
+  if (depth >= 0 && depth <= 9 && entrance > 0.91) {
     return true;
   }
 
@@ -259,7 +260,7 @@ export class SurvivalWorld {
   }
 
   clampChunkIndex(cx: number): number {
-    return Math.max(0, Math.min(SURVIVAL_MAX_CHUNK, cx));
+    return Math.max(SURVIVAL_MIN_CHUNK, Math.min(SURVIVAL_MAX_CHUNK, cx));
   }
 
   getChunk(cx: number): SurvivalChunk {
@@ -274,7 +275,9 @@ export class SurvivalWorld {
   getBlockAtTile(worldX: number, y: number): BlockType {
     if (y < 0) return "air";
     if (y >= CHUNK_HEIGHT) return "bedrock";
-    if (worldX < 0 || worldX >= (SURVIVAL_MAX_CHUNK + 1) * CHUNK_WIDTH) return "bedrock";
+    const minTileX = SURVIVAL_MIN_CHUNK * CHUNK_WIDTH;
+    const maxTileX = (SURVIVAL_MAX_CHUNK + 1) * CHUNK_WIDTH;
+    if (worldX < minTileX || worldX >= maxTileX) return "bedrock";
     const cx = Math.floor(worldX / CHUNK_WIDTH);
     const lx = worldX - cx * CHUNK_WIDTH;
     const chunk = this.getChunk(cx);
@@ -283,7 +286,9 @@ export class SurvivalWorld {
 
   setBlockAtTile(worldX: number, y: number, type: BlockType): boolean {
     if (y < 0 || y >= CHUNK_HEIGHT - 1) return false;
-    if (worldX < 0 || worldX >= (SURVIVAL_MAX_CHUNK + 1) * CHUNK_WIDTH) return false;
+    const minTileX = SURVIVAL_MIN_CHUNK * CHUNK_WIDTH;
+    const maxTileX = (SURVIVAL_MAX_CHUNK + 1) * CHUNK_WIDTH;
+    if (worldX < minTileX || worldX >= maxTileX) return false;
     const cx = Math.floor(worldX / CHUNK_WIDTH);
     const lx = worldX - cx * CHUNK_WIDTH;
     const chunk = this.getChunk(cx);
