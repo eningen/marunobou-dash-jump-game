@@ -119,9 +119,6 @@ function collides(world: SurvivalWorld, x: number, y: number, w: number, h: numb
   return false;
 }
 
-export const BIOME_LABELS: Record<BiomeType, string> = {
-  plains: "草原", forest: "森", desert: "砂漠", mountains: "山岳", snow: "雪原",
-};
 export const BLOCK_LABELS: Record<BlockType, string> = {
   air: "空気", grass: "草ブロック", dirt: "土", stone: "石", deepslate: "深層石",
   bedrock: "岩盤", sand: "砂", snow: "雪", wood: "原木", leaves: "葉",
