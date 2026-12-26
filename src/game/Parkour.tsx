@@ -35,7 +35,8 @@ import {
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon, HOLLOW_STEALTH_COOLDOWN } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
-import { createSurvivalState, drawSurvivalWorld, stepSurvival, type SurvivalState } from "./survivalMode";
+import { BLOCK_LABELS, HOTBAR_SIZE, createSurvivalState, drawSurvivalWorld, interactSurvivalAtScreen, stepSurvival, type InventorySlot, type SurvivalState } from "./survivalMode";
+import { BLOCK_STYLES } from "./survivalTerrain";
 import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
 import { commandWorldCoords, formatCommandCoords } from "./commandCoords";
@@ -150,6 +151,11 @@ function ParkourGame() {
   const isCommandWorldRef = useRef(false);
   const isSurvivalRef = useRef(false);
   const survivalRef = useRef<SurvivalState | null>(null);
+  const lastSurvivalUIRef = useRef(0);
+  const [survivalTool, setSurvivalTool] = useState<"mine" | "place">("mine");
+  const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
+  const [survivalSelected, setSurvivalSelected] = useState(0);
+  const [survivalSlots, setSurvivalSlots] = useState<(InventorySlot | null)[]>([]);
   const [isSurvival, setIsSurvival] = useState(false);
   const [isBuilding, setIsBuilding] = useState(true);
   const isBuildingRef = useRef(true); isBuildingRef.current = isBuilding;
@@ -554,6 +560,11 @@ function ParkourGame() {
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           drawSurvivalWorld(ctx, rect.width, rect.height, sv);
+          if (performance.now() - lastSurvivalUIRef.current > 120) {
+            lastSurvivalUIRef.current = performance.now();
+            setSurvivalSelected(sv.selectedSlot);
+            setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
+          }
         }
         raf = requestAnimationFrame(draw);
         return;
@@ -1227,6 +1238,17 @@ function ParkourGame() {
                 </div>
               </div>
               <canvas
+                onPointerDown={(e) => {
+                  if (!isSurvivalRef.current || !survivalRef.current || survivalInvOpen) return;
+                  e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+                  const mode = e.button === 2 ? "place" : survivalTool;
+                  if (interactSurvivalAtScreen(survivalRef.current, sx, sy, mode)) {
+                    setSurvivalSlots(survivalRef.current.inventory.map((it) => (it ? { ...it } : null)));
+                  }
+                }}
+                onContextMenu={(e) => { if (isSurvivalRef.current) e.preventDefault(); }}
                 onClick={handleCanvasClick}
                 ref={canvas}
                 tabIndex={0}
