@@ -8,6 +8,7 @@ import {
   CHUNK_PX,
   CHUNK_WIDTH,
   SURVIVAL_BORDER_X,
+  SURVIVAL_MIN_CHUNK,
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
@@ -154,7 +155,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   }
 
   // X方向移動と衝突解決（1マス段差なら自動で軽く登れる補助付き）
-  const nextX = Math.max(0, Math.min(SURVIVAL_BORDER_X - s.w, s.x + s.vx * clampedDt));
+  const nextX = Math.max(-SURVIVAL_BORDER_X, Math.min(SURVIVAL_BORDER_X - s.w, s.x + s.vx * clampedDt));
   if (!collides(s.world, nextX, s.y, s.w, s.h)) {
     s.x = nextX;
   } else {
@@ -247,7 +248,7 @@ export function drawSurvivalWorld(
   s: SurvivalState,
 ): void {
   // カメラをプレイヤーへ滑らかに追従
-  const targetCamX = Math.max(0, Math.min(SURVIVAL_BORDER_X - w, s.x - w * 0.42));
+  const targetCamX = Math.max(-SURVIVAL_BORDER_X, Math.min(SURVIVAL_BORDER_X - w, s.x - w * 0.42));
   const targetCamY = Math.max(0, Math.min(WORLD_BOTTOM_PX - h, s.y - h * 0.55));
   s.camX += (targetCamX - s.camX) * 0.14;
   s.camY += (targetCamY - s.camY) * 0.14;
@@ -280,7 +281,7 @@ export function drawSurvivalWorld(
   // 見えるチャンクとタイルだけを描画（スマホ軽量化）
   const minTy = Math.max(0, Math.floor(s.camY / TILE_SIZE) - 1);
   const maxTy = Math.min(CHUNK_HEIGHT - 1, Math.ceil((s.camY + h) / TILE_SIZE) + 1);
-  const chunks = s.world.getVisibleChunks(s.camX, w);
+  const chunks = s.world.getVisibleChunks(s.camX - CHUNK_PX, w + CHUNK_PX * 2);
 
   ctx.save();
   ctx.translate(-Math.round(s.camX), -Math.round(s.camY));
@@ -308,7 +309,8 @@ export function drawSurvivalWorld(
   ctx.restore();
 
   // 左上のコンパクト情報ラベル
-  const label = `サバイバル｜${BIOME_LABELS[s.biome]}｜右 ${s.coordRight}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
+  const posLabel = s.coordRight < 0 ? `左 ${Math.abs(s.coordRight)}` : `右 ${s.coordRight}`;
+  const label = `サバイバル｜${BIOME_LABELS[s.biome]}｜${posLabel}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
   ctx.font = "600 12px system-ui, sans-serif";
   const padX = 10;
   const textW = ctx.measureText(label).width;
