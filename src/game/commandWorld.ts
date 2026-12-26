@@ -90,7 +90,8 @@ export function removeBuildObjectNear(level: Level, x: number, y: number): boole
 export type CommandResult = {
   success: boolean;
   message: string;
-  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL" | "TELEPORT" | "SUMMON_HOLLOW" | "CLEAR_HOLLOW";
+  action?: "ENTER_WORLD" | "ENTER_SURVIVAL" | "HELP" | "SET_SPEED" | "SET_GOAL" | "TELEPORT" | "SUMMON_HOLLOW" | "CLEAR_HOLLOW";
+  seed?: number;
   x?: number;
   y?: number;
   speed?: number;
@@ -103,6 +104,18 @@ export function executeCommand(rawInput: string): CommandResult {
   if (!normalized) return { success: false, message: "コマンドを入力してください。" };
   if (normalized === "give @s world") {
     return { success: true, message: "コマンドワールドへテレポートしました！", action: "ENTER_WORLD" };
+  }
+  const survivalMatch = normalized.match(/^give\s+@s\s+survival(?:\s+(\d+))?$/);
+  if (survivalMatch) {
+    const parsedSeed = survivalMatch[1] ? Number(survivalMatch[1]) : undefined;
+    return {
+      success: true,
+      message: parsedSeed
+        ? `⛏️ サバイバルワールドへ移動しました！（シード: ${parsedSeed}）`
+        : "⛏️ ランダムなサバイバルワールドへ移動しました！",
+      action: "ENTER_SURVIVAL",
+      ...(parsedSeed !== undefined ? { seed: parsedSeed } : {}),
+    };
   }
   const speedMatch = normalized.match(/^give @s speed-up\s+(\d+(?:\.\d+)?)$/);
   if (speedMatch) {
