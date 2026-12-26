@@ -28,6 +28,7 @@ export function createCommandWorldLevel(): Level {
     walls: [...(COMMAND_WORLD_LEVEL.walls ?? []).map((w) => ({ ...w })), { x: 6000, y: -1600, w: 24, h: 2020 }],
     jumpPads: (COMMAND_WORLD_LEVEL.jumpPads ?? []).map((p) => ({ ...p })),
     diamonds: [],
+    hollows: [],
   };
 }
 
@@ -80,13 +81,16 @@ export function removeBuildObjectNear(level: Level, x: number, y: number): boole
   const pads = level.jumpPads ?? [];
   const hitPad = pads.findIndex((p) => x >= p.x - GRID_SIZE && x <= p.x + p.w + GRID_SIZE && Math.abs(y - p.y) <= GRID_SIZE);
   if (hitPad >= 0) { pads.splice(hitPad, 1); return true; }
+  const hollows = level.hollows ?? [];
+  const hitHollow = hollows.findIndex((h) => Math.hypot(x - h.x, y - h.y) <= GRID_SIZE);
+  if (hitHollow >= 0) { hollows.splice(hitHollow, 1); return true; }
   return false;
 }
 
 export type CommandResult = {
   success: boolean;
   message: string;
-  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL" | "TELEPORT";
+  action?: "ENTER_WORLD" | "HELP" | "SET_SPEED" | "SET_GOAL" | "TELEPORT" | "SUMMON_HOLLOW" | "CLEAR_HOLLOW";
   x?: number;
   y?: number;
   speed?: number;
@@ -112,6 +116,12 @@ export function executeCommand(rawInput: string): CommandResult {
   }
   if (normalized === "goal on" || normalized === "set goal on" || normalized === "set goal true" || normalized === "give @s goal") {
     return { success: true, message: "🏁 ゴールのドアと機能を復活させました！", action: "SET_GOAL", goal: true };
+  }
+  if (normalized === "summon hollow" || normalized === "spawn hollow" || normalized === "give @s hollow") {
+    return { success: true, message: "👻 ホロウを召喚しました！（削除: remove hollow）", action: "SUMMON_HOLLOW" };
+  }
+  if (normalized === "remove hollow" || normalized === "clear hollow" || normalized === "kill hollow") {
+    return { success: true, message: "✨ コマンドワールドのホロウをすべて消しました！", action: "CLEAR_HOLLOW" };
   }
   const tp = parseTeleport(normalized);
   if (tp) return { success: true, message: tp.message, action: "TELEPORT", x: tp.x, y: tp.y };
