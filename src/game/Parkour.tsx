@@ -1269,7 +1269,9 @@ function ParkourGame() {
                         (p, i) => p.checkpoint && i <= stats.checkpoint,
                       ).length}
                 </span>
-{isSurvival && (
+
+              </div>
+              {isSurvival && (
               <div className="survival-hud">
                 <div className="survival-mode-toggle">
                   <button type="button" className={survivalTool === "mine" ? "active" : ""} onClick={() => setSurvivalTool("mine")}>⛏️ 掘る</button>
@@ -1294,7 +1296,6 @@ function ParkourGame() {
                 </div>}
               </div>
             )}
-              </div>
               {isCommandWorld && (status === "playing" || status === "paused") && (
                 <div
                   className="command-coords"
