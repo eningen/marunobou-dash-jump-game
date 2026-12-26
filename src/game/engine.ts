@@ -28,6 +28,30 @@ export type JumpPad = { x: number; y: number; w: number; vx?: number; vy?: numbe
 export type Diamond = { x: number; y: number };
 export type DashRing = { x: number; y: number; r?: number; vx: number; vy: number };
 export type BounceOrb = { x: number; y: number; r?: number; vy?: number };
+export type HollowDef = {
+  x: number;
+  y: number;
+  range: number;
+  minX: number;
+  maxX: number;
+  speed?: number;
+};
+export type HollowState = {
+  x: number;
+  y: number;
+  homeX: number;
+  homeY: number;
+  facing: number;
+  chasing: boolean;
+  stealth: boolean;
+  stealthTimer: number;
+  stealthCooldown: number;
+};
+export const HOLLOW_SPEED = 185;
+export const HOLLOW_RADIUS = 16;
+export const HOLLOW_STEALTH_DURATION = 5;
+export const HOLLOW_STEALTH_COOLDOWN = 10;
+
 export type Level = {
   name: string;
   subtitle: string;
@@ -38,6 +62,7 @@ export type Level = {
   diamonds?: Diamond[];
   dashRings?: DashRing[];
   orbs?: BounceOrb[];
+  hollows?: HollowDef[];
   length: number;
   noGoal?: boolean;
   farLands?: boolean;
@@ -152,6 +177,7 @@ export const levels: Level[] = [
   },
   {
     name: "パルス・カタパルト",
+    hollows: [{ x: 2520, y: 240, range: 360, minX: 2150, maxX: 2780 }],
     subtitle: "1秒の足場、迫る追尾トゲ。",
     difficulty: "CHALLENGER",
     length: 5120,
@@ -192,6 +218,7 @@ export const levels: Level[] = [
   // ---- ステージ7: ライトニング・パルクール（壁キック＋紫のダイヤ） ----
   {
     name: "ライトニング・パルクール",
+    hollows: [{ x: 1680, y: 150, range: 380, minX: 1320, maxX: 2140 }],
     subtitle: "壁を蹴って、稲妻のように。",
     difficulty: "MASTER",
     length: 5660,
@@ -247,7 +274,7 @@ export const levels: Level[] = [
   },
   // ---- ステージ8: ネオン・オーバードライブ ----
   {
-    name: "ネオン・オーバードライブ", subtitle: "加速して、飛んで、全部ぶち抜く。", difficulty: "HYPER", length: 8600,
+    name: "ネオン・オーバードライブ", hollows: [{ x: 4620, y: 240, range: 400, minX: 4380, maxX: 5050 }], subtitle: "加速して、飛んで、全部ぶち抜く。", difficulty: "HYPER", length: 8600,
     walls: [{ x: 3530, y: 130, w: 24, h: 220 }, { x: 3646, y: 190, w: 24, h: 220 }, { x: 3820, y: 170, w: 28, h: 90, turret: true }, { x: 5830, y: 260, w: 24, h: 110, spikes: true }, { x: 6860, y: 190, w: 28, h: 90, turret: true }],
     jumpPads: [{ x: 600, y: 416, w: 60, vx: 520, vy: -700 }, { x: 4940, y: 336, w: 60, vx: 560, vy: -720 }, { x: 7020, y: 376, w: 60, vx: 560, vy: -740 }],
     dashRings: [{ x: 840, y: 245, r: 34, vx: 660, vy: -180 }, { x: 1090, y: 210, r: 34, vx: 680, vy: -120 }, { x: 2470, y: 185, r: 34, vx: 680, vy: -160 }, { x: 5200, y: 175, r: 34, vx: 720, vy: -140 }, { x: 5980, y: 170, r: 34, vx: 680, vy: -160 }, { x: 7470, y: 175, r: 34, vx: 720, vy: -160 }, { x: 7740, y: 155, r: 34, vx: 740, vy: -150 }, { x: 8000, y: 195, r: 34, vx: 760, vy: -120 }],
@@ -285,6 +312,7 @@ export type GameState = {
   dragonCooldown: number;
   dragonUses: number;
   turretStun: Record<number, number>;
+  hollows: HollowState[];
 };
 export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
 export const WALL_KICK_VX = 440;
@@ -318,7 +346,7 @@ export function createGame(): GameState {
     dash: 0, cooldown: 0, flight: 0, facing: 1, time: 0, deaths: 0,
     checkpoint: 0, won: false, trail: [], wallKick: 0, wallDir: 0,
     wallSide: 0, wallKicks: 0, timers: {}, padBoosts: 0, diamonds: [], diamondFx: [],
-    ringBoost: 0, ringVx: 0, ringVy: 0, ringsUsed: 0, orbsUsed: 0, ringCooldowns: {}, orbCooldowns: {}, burstFx: [], fireDragons: [], dragonCooldown: 0, dragonUses: 0, turretStun: {},
+    ringBoost: 0, ringVx: 0, ringVy: 0, ringsUsed: 0, orbsUsed: 0, ringCooldowns: {}, orbCooldowns: {}, burstFx: [], fireDragons: [], dragonCooldown: 0, dragonUses: 0, turretStun: {}, hollows: [],
   };
 }
 export function respawn(s: GameState, level: Level) {
@@ -326,6 +354,8 @@ export function respawn(s: GameState, level: Level) {
   s.x = p.x + 50; s.y = p.y - 32; s.vx = 0; s.vy = 0; s.jumps = 0;
   s.dash = 0; s.cooldown = 0; s.flight = 0; s.grounded = true; s.trail = [];
   s.wallKick = 0; s.wallDir = 0; s.wallSide = 0; s.timers = {}; s.fireDragons = []; s.dragonCooldown = 0; s.turretStun = {}; s.ringBoost = 0; s.ringVx = 0; s.ringVy = 0; s.ringCooldowns = {}; s.orbCooldowns = {}; s.burstFx = []; s.deaths++;
+  // ホロウも初期位置・通常状態にリセット
+  s.hollows = (level.hollows ?? []).map((h) => ({ x: h.x, y: h.y, homeX: h.x, homeY: h.y, facing: -1, chasing: false, stealth: false, stealthTimer: 0, stealthCooldown: HOLLOW_STEALTH_COOLDOWN }));
   // 回収済みダイヤ（s.diamonds）は復活させない
 }
 export function timerPhase(s: GameState, index: number): TimerPhase {
@@ -472,8 +502,47 @@ export function step(s: GameState, input: Input, level: Level, dt: number, runSp
       s.diamondFx = s.diamondFx.filter((fx) => s.time - fx.at <= 0.8);
     }
   }
+  const hDefs = level.hollows ?? [];
+  if (s.hollows.length !== hDefs.length) {
+    s.hollows = hDefs.map((h) => ({
+      x: h.x, y: h.y, homeX: h.x, homeY: h.y, facing: -1,
+      chasing: false, stealth: false, stealthTimer: 0,
+      stealthCooldown: HOLLOW_STEALTH_COOLDOWN,
+    }));
+  }
+  let hollowHit = false;
+  for (let i = 0; i < hDefs.length; i++) {
+    const def = hDefs[i]!;
+    const h = s.hollows[i]!;
+    if (h.stealth) {
+      h.stealthTimer -= dt;
+      if (h.stealthTimer <= 0) {
+        h.stealth = false; h.stealthTimer = 0;
+        h.stealthCooldown = HOLLOW_STEALTH_COOLDOWN;
+      }
+    } else {
+      h.stealthCooldown -= dt;
+      if (h.stealthCooldown <= 0) {
+        h.stealth = true; h.stealthTimer = HOLLOW_STEALTH_DURATION;
+        h.stealthCooldown = 0;
+      }
+    }
+    const px = s.x + 12, py = s.y + 16;
+    const dx = px - h.x, dy = py - h.y;
+    const dist = Math.hypot(dx, dy);
+    const inBounds = px >= def.minX && px <= def.maxX;
+    h.chasing = dist <= def.range && inBounds;
+    if (h.chasing && dist > 1) {
+      const spd = def.speed ?? HOLLOW_SPEED;
+      h.x += (dx / dist) * spd * dt;
+      h.y += (dy / dist) * spd * dt;
+      h.x = Math.max(def.minX, Math.min(def.maxX, h.x));
+      h.facing = dx >= 0 ? 1 : -1;
+    }
+    if (Math.hypot(px - h.x, py - h.y) < HOLLOW_RADIUS + 14) hollowHit = true;
+  }
   const turretHit = (level.walls ?? []).some((w, i) => w.turret && !((s.turretStun[i] ?? 0) > 0) && turretPhase(s, i) === "fire" && s.y + 32 > w.y + w.h / 2 - 14 && s.y < w.y + w.h / 2 + 14 && s.x + 24 > w.x - 140 && s.x < w.x + w.w + 140);
-  if (touchesSpikes(s, level) || turretHit || s.y > 660) respawn(s, level);
+  if (touchesSpikes(s, level) || turretHit || hollowHit || s.y > 660) respawn(s, level);
   if (!level.noGoal && s.x > level.length - 40 && s.grounded) s.won = true;
   if (level.farLands) farLandsWarp(s);
   s.wallSide = wallContact(s, walls);
