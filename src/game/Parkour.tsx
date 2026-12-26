@@ -1087,6 +1087,31 @@ function ParkourGame() {
                 サバイバルを終了
               </button>
             )}
+            {isSurvival && (
+              <div className="survival-hud">
+                <div className="survival-mode-toggle">
+                  <button type="button" className={survivalTool === "mine" ? "active" : ""} onClick={() => setSurvivalTool("mine")}>⛏️ 掘る</button>
+                  <button type="button" className={survivalTool === "place" ? "active" : ""} onClick={() => setSurvivalTool("place")}>🧱 置く</button>
+                </div>
+                <div className="survival-hotbar" role="toolbar" aria-label="持ち物スロット">
+                  {Array.from({ length: HOTBAR_SIZE }).map((_, idx) => {
+                    const slot = survivalSlots[idx] ?? null;
+                    return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
+                      {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                    </button>;
+                  })}
+                  <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" onClick={() => setSurvivalInvOpen((v) => !v)}>・・・</button>
+                </div>
+                {survivalInvOpen && <div className="survival-inventory" role="dialog" aria-label="インベントリ">
+                  <div className="survival-inv-head"><span>インベントリ</span><button type="button" onClick={() => setSurvivalInvOpen(false)}>閉じる</button></div>
+                  <div className="survival-inv-grid">
+                    {survivalSlots.map((slot, idx) => <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
+                      {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                    </button>)}
+                  </div>
+                </div>}
+              </div>
+            )}
             {isCommandWorld && (
               <div className="command-world-controls">
                 <div className="command-world-banner">
