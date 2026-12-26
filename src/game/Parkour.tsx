@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon, HOLLOW_STEALTH_COOLDOWN } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
+import { createSurvivalState, drawSurvivalWorld, stepSurvival, type SurvivalState } from "./survivalMode";
 import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
 import { commandWorldCoords, formatCommandCoords } from "./commandCoords";
@@ -147,6 +148,9 @@ function ParkourGame() {
   const levelRef = useRef(0);
   const activeLevelRef = useRef(levels[0]!);
   const isCommandWorldRef = useRef(false);
+  const isSurvivalRef = useRef(false);
+  const survivalRef = useRef<SurvivalState | null>(null);
+  const [isSurvival, setIsSurvival] = useState(false);
   const [isBuilding, setIsBuilding] = useState(true);
   const isBuildingRef = useRef(true); isBuildingRef.current = isBuilding;
   const [buildTool, setBuildTool] = useState<BuildTool>("platform");
@@ -533,6 +537,27 @@ function ParkourGame() {
       last = now;
       const s = game.current,
         l = activeLevelRef.current;
+      if (isSurvivalRef.current && survivalRef.current) {
+        const sv = survivalRef.current;
+        if (statusRef.current === "playing") {
+          stepSurvival(sv, input.current, dt);
+          input.current.jump = false;
+          input.current.dash = false;
+        }
+        const rect = el.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (el.width !== Math.round(rect.width * dpr) || el.height !== Math.round(rect.height * dpr)) {
+          el.width = Math.round(rect.width * dpr);
+          el.height = Math.round(rect.height * dpr);
+        }
+        const ctx = el.getContext("2d");
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          drawSurvivalWorld(ctx, rect.width, rect.height, sv);
+        }
+        raf = requestAnimationFrame(draw);
+        return;
+      }
       if (statusRef.current === "playing") {
         accumulator += dt;
         while (accumulator >= 1 / 120) {
@@ -1037,6 +1062,20 @@ function ParkourGame() {
                 </button>
               </div>
             </div>
+            {isSurvival && (
+              <button
+                type="button"
+                className="command-exit-btn"
+                onClick={() => {
+                  isSurvivalRef.current = false;
+                  survivalRef.current = null;
+                  setIsSurvival(false);
+                  changeStatus("ready");
+                }}
+              >
+                サバイバルを終了
+              </button>
+            )}
             {isCommandWorld && (
               <div className="command-world-controls">
                 <div className="command-world-banner">
@@ -1094,6 +1133,16 @@ function ParkourGame() {
                     activeLevelRef.current.hollows = [];
                     customWorldLevelRef.current.hollows = [];
                     game.current.hollows = [];
+                  }
+                  if (res.action === "ENTER_SURVIVAL") {
+                    isCommandWorldRef.current = false;
+                    setIsCommandWorld(false);
+                    survivalRef.current = createSurvivalState(res.seed);
+                    isSurvivalRef.current = true;
+                    setIsSurvival(true);
+                    attempt.current = null;
+                    changeStatus("playing");
+                    window.setTimeout(() => setHelp(null), 500);
                   }
                   if (res.action === "ENTER_WORLD") setCommandMsg({ text: "すでにコマンドワールド内です。", success: true });
                 }}>
@@ -1702,6 +1751,7 @@ function ParkourGame() {
                 <div className="command-quick-chips">
                   <span className="command-chips-label">クイック入力:</span>
                   <button type="button" className="command-chip" onClick={() => setCommandInput("give @s world")}>give @s world</button>
+                  <button type="button" className="command-chip" onClick={() => setCommandInput("give @s survival")}>give @s survival</button>
                 </div>
                 <div className="command-notes"><p>💡 <strong>give @s world</strong>: 研究・建築用の専用ワールドへ移動します。通常ステージのランキングや記録には影響しません。</p></div>
                 <div className="command-notes"><p>🧭 コマンドワールドでは座標（左, 上, 右）を表示します。左右の1は通常速度で5秒ぶん、上の1は通常ジャンプ1回ぶんです。</p></div>
