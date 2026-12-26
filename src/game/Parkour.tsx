@@ -1233,7 +1233,7 @@ function ParkourGame() {
                 aria-label="パルクールゲーム。矢印キーで移動、スペースで二段ジャンプ、Shiftでダッシュ。"
                 data-testid="game-canvas"
               />
-              <div className="canvas-hud">
+              <div className="canvas-hud" style={{ display: isSurvival ? "none" : undefined }}>
                 <span>
                   <span className="player-dot" /> YOU
                 </span>
