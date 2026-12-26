@@ -49,6 +49,7 @@ export interface SurvivalState {
   nextDropId: number;
   inventory: (InventorySlot | null)[];
   selectedSlot: number;
+  particles: { x: number; y: number; vx: number; vy: number; color: string; life: number }[];
 }
 
 const MOVE_SPEED = 265;
@@ -98,6 +99,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     coordRight: Number((spawn.x / RIGHT_COORD_SCALE).toFixed(1)),
     drops: [], nextDropId: 1,
     inventory: Array.from({ length: INVENTORY_SIZE }, () => null), selectedSlot: 0,
+    particles: [],
   };
 }
 
@@ -137,6 +139,21 @@ export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): b
 export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
   return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
 }
+function spawnBlockParticles(s: SurvivalState, tx: number, ty: number, type: BlockType): void {
+  const style = BLOCK_STYLES[type];
+  const cx = tx * TILE_SIZE + TILE_SIZE * 0.5;
+  const cy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+  for (let i = 0; i < 8; i++) {
+    s.particles.push({
+      x: cx + (Math.random() - 0.5) * 18,
+      y: cy + (Math.random() - 0.5) * 18,
+      vx: (Math.random() - 0.5) * 190,
+      vy: -80 - Math.random() * 140,
+      color: i % 2 === 0 && style.top ? style.top : style.fill,
+      life: 0.35 + Math.random() * 0.15,
+    });
+  }
+}
 export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: number, mode: "mine" | "place"): boolean {
   const { wx, wy } = screenToWorld(s, sx, sy);
   const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
@@ -146,7 +163,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   const target = s.world.getBlockAtTile(tx, ty);
   if (mode === "mine") {
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
-    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); return true;
+    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); spawnBlockParticles(s, tx, ty, target); return true;
   }
   const slot = s.inventory[s.selectedSlot];
   if (!slot || slot.count <= 0 || target !== "air") return false;
@@ -154,6 +171,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
   slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
+  spawnBlockParticles(s, tx, ty, slot.type);
   return true;
 }
 function stepDrops(s: SurvivalState, dt: number): void {
@@ -267,6 +285,11 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   }
 
   stepDrops(s, clampedDt);
+  for (let i = s.particles.length - 1; i >= 0; i--) {
+    const p = s.particles[i]!;
+    p.life -= clampedDt; p.vy += 650 * clampedDt; p.x += p.vx * clampedDt; p.y += p.vy * clampedDt;
+    if (p.life <= 0) s.particles.splice(i, 1);
+  }
   // 現在地のバイオーム・座標・深さを更新
   const footTx = Math.floor((s.x + s.w * 0.5) / TILE_SIZE);
   const footTy = Math.floor((s.y + s.h) / TILE_SIZE);
@@ -388,6 +411,11 @@ export function drawSurvivalWorld(
   const eyeX = s.facing > 0 ? s.x + s.w - 9 : s.x + 4;
   ctx.fillRect(Math.round(eyeX), Math.round(s.y + 9), 5, 6);
 
+  for (const p of s.particles) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.4));
+    ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
+  }
+  ctx.globalAlpha = 1;
   ctx.restore();
 
   // 左上のコンパクト情報ラベル
