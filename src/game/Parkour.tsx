@@ -33,7 +33,7 @@ import {
   X,
   Zap,
 } from "lucide-react";
-import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon } from "./engine";
+import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon, HOLLOW_STEALTH_COOLDOWN } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
 import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
@@ -1074,6 +1074,26 @@ function ParkourGame() {
                     g.x = res.x; g.y = res.y ?? 300; g.vx = 0; g.vy = 0; g.dash = 0; g.trail = []; g.grounded = false;
                     const cp = farCheckpointIndex(activeLevelRef.current, res.x);
                     if (cp >= 0) g.checkpoint = cp;
+                  }
+                  if (res.action === "SUMMON_HOLLOW") {
+                    const g = game.current;
+                    const hx = g.x + g.facing * 200;
+                    const hy = Math.max(80, g.y - 60);
+                    const def = { x: hx, y: hy, range: 380, minX: Math.max(0, hx - 360), maxX: hx + 360 };
+                    const lvl = activeLevelRef.current;
+                    (lvl.hollows ??= []).push(def);
+                    customWorldLevelRef.current.hollows = lvl.hollows;
+                    g.hollows.push({
+                      x: hx, y: hy, homeX: hx, homeY: hy,
+                      facing: -g.facing, chasing: false,
+                      stealth: false, stealthTimer: 0,
+                      stealthCooldown: HOLLOW_STEALTH_COOLDOWN,
+                    });
+                  }
+                  if (res.action === "CLEAR_HOLLOW") {
+                    activeLevelRef.current.hollows = [];
+                    customWorldLevelRef.current.hollows = [];
+                    game.current.hollows = [];
                   }
                   if (res.action === "ENTER_WORLD") setCommandMsg({ text: "すでにコマンドワールド内です。", success: true });
                 }}>
