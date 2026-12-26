@@ -2821,3 +2821,34 @@ footer button {
 }
 .ghost-toggle.is-on { background: rgba(99, 230, 207, 0.22); border-color: #63e6cf; }
 .ghost-toggle.is-world.is-on { background: rgba(192, 132, 252, 0.25); border-color: #c084fc; color: #f3e8ff; }
+
+/* Minecraft-inspired survival hotbar and inventory */
+.survival-hud {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  margin-top: 8px; position: relative; z-index: 12;
+}
+.survival-mode-toggle { display: flex; gap: 6px; }
+.survival-mode-toggle button {
+  padding: 4px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(16,22,34,.8); color: #eaf0ff; font-size: 12px; font-weight: 700;
+}
+.survival-mode-toggle button.active { background: #4ea854; border-color: #a6f0a8; color: #0b140c; }
+.survival-hotbar {
+  display: flex; gap: 4px; padding: 5px; border-radius: 10px;
+  background: rgba(20,24,34,.85); border: 2px solid rgba(255,255,255,.2);
+}
+.survival-slot {
+  position: relative; width: 38px; height: 38px; border-radius: 6px;
+  border: 2px solid rgba(255,255,255,.25); background: rgba(54,60,74,.72);
+  display: flex; align-items: center; justify-content: center; padding: 0; color: #fff;
+}
+.survival-slot.selected { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
+.survival-swatch { width: 22px; height: 22px; border-radius: 3px; }
+.survival-count { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+.survival-inv-btn { font-weight: 800; letter-spacing: -1px; font-size: 12px; }
+.survival-inventory {
+  width: min(320px,92vw); padding: 10px; border-radius: 12px;
+  background: rgba(20,24,34,.96); border: 2px solid rgba(255,255,255,.24); color: #eef3ff;
+}
+.survival-inv-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
+.survival-inv-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
