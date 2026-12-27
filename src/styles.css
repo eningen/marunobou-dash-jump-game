@@ -2891,3 +2891,14 @@ footer button {
   font-weight: 700;
   text-align: center;
 }
+
+
+/* Survival 2x2 crafting interface and touch drag */
+.survival-craft-area { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:8px; padding:6px; border-radius:8px; background:rgba(255,255,255,.05); }
+.survival-craft-grid { display:grid; grid-template-columns:repeat(2,38px); gap:4px; }
+.survival-craft-slot,.survival-drag-slot { touch-action:none; user-select:none; }
+.survival-slot.held { border-color:#ffd43b; box-shadow:0 0 0 2px rgba(255,212,59,.45); }
+.survival-craft-arrow { font-size:18px; font-weight:800; color:rgba(255,255,255,.75); }
+.survival-craft-result { width:44px; height:44px; }
+.survival-craft-result.ready { border-color:#7ee787; background:rgba(78,168,84,.25); box-shadow:0 0 10px rgba(126,231,135,.35); }
+.survival-drag-ghost { position:fixed; width:28px; height:28px; border-radius:4px; transform:translate(-50%,-50%); pointer-events:none; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,.5); opacity:.9; }
