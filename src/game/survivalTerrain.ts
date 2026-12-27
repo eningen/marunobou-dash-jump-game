@@ -35,7 +35,16 @@ export type BlockType =
   | "stone_pickaxe"
   | "raw_iron"
   | "iron_ingot"
-  | "furnace";
+  | "furnace"
+  | "iron_pickaxe"
+  | "iron_axe"
+  | "iron_shovel"
+  | "iron_sword"
+  | "iron_hoe"
+  | "iron_helmet"
+  | "iron_chestplate"
+  | "iron_leggings"
+  | "iron_boots";
 
 export interface SurvivalChunk {
   cx: number;
@@ -77,6 +86,15 @@ export const BLOCK_STYLES: Record<BlockType, BlockStyle> = {
   raw_iron: { fill: "#9c8573", top: "#d8b498", solid: false, breakable: false },
   iron_ingot: { fill: "#cfd6df", top: "#ffffff", solid: false, breakable: false },
   furnace: { fill: "#5f656e", top: "#2c3038", solid: true, breakable: true },
+iron_pickaxe: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
+iron_axe: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
+iron_shovel: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
+iron_sword: { fill: "#e2e6ec", top: "#a8aeb8", solid: false, breakable: false },
+iron_hoe: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
+iron_helmet: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
+iron_chestplate: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
+iron_leggings: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
+iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
 };
 
 const BIOMES: readonly BiomeType[] = ["plains", "forest", "desert", "mountains", "snow"];
