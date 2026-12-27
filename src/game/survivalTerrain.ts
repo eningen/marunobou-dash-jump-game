@@ -452,3 +452,8 @@ export class SurvivalWorld {
     return list;
   }
 }
+
+
+export function getVillageLoot(tx: number, ty: number, seed: number, size: number) {
+  return villageLoot(tx, ty, seed, size, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));
+}
