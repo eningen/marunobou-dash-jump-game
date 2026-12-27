@@ -1287,6 +1287,12 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
       }
       break;
     }
+    case "potato": {
+      const art = ["....ooooo...", "..ooLLLLBo..", ".oLLHHBBBBo.", ".oLHBBdBBBBo", "oLBBBBBBBBBo", "oBBdBBBBdBDo", "oBBBBBBBBBDo", ".oBBBBdBBDo.", "..oDBBBDDo..", "...ooooo...."];
+      const colors: Record<string, string> = { o: "#4a2f14", L: "#e8c47a", H: "#f7dfa0", B: "#c99a52", D: "#9c7036", d: "#7a5326" };
+      art.forEach((row, y) => [...row].forEach((ch, x) => { if (colors[ch]) rect(colors[ch]!, 2 + x * 3, 5 + y * 3, 3, 3); }));
+      break;
+    }
     case "raw_iron": {
       rect("#8d7765", 10, 12, 20, 18);
       lumps(["#b9a18c", "#e2cbb5"], 7, 5, 9);
