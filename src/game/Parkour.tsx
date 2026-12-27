@@ -152,6 +152,8 @@ function ParkourGame() {
   const isSurvivalRef = useRef(false);
   const survivalRef = useRef<SurvivalState | null>(null);
   const lastSurvivalUIRef = useRef(0);
+  const lastSurvivalInvVerRef = useRef(-1);
+  const lastSurvivalSelRef = useRef(-1);
   const [survivalTool, setSurvivalTool] = useState<"mine" | "place">("mine");
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
@@ -560,9 +562,12 @@ function ParkourGame() {
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           drawSurvivalWorld(ctx, rect.width, rect.height, sv);
-          if (performance.now() - lastSurvivalUIRef.current > 120) {
-            lastSurvivalUIRef.current = performance.now();
+          if (sv.selectedSlot !== lastSurvivalSelRef.current) {
+            lastSurvivalSelRef.current = sv.selectedSlot;
             setSurvivalSelected(sv.selectedSlot);
+          }
+          if (sv.inventoryVersion !== lastSurvivalInvVerRef.current) {
+            lastSurvivalInvVerRef.current = sv.inventoryVersion;
             setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
           }
         }
