@@ -44,7 +44,8 @@ export type BlockType =
   | "iron_helmet"
   | "iron_chestplate"
   | "iron_leggings"
-  | "iron_boots";
+  | "iron_boots"
+  | "chest";
 
 export interface SurvivalChunk {
   cx: number;
