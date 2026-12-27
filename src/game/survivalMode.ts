@@ -175,6 +175,7 @@ iron_helmet: "鉄のヘルメット",
 iron_chestplate: "鉄のチェストプレート",
 iron_leggings: "鉄のレギンス",
 iron_boots: "鉄のブーツ",
+  chest: "チェスト",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -269,6 +270,15 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     ) {
       const sets = Math.min(...[0, 1, 2, 3, 5, 6, 7, 8].map((i) => grid[i]!.count));
       return { type: "furnace", count: sets, consumePerSlot: sets };
+    }
+    // チェスト：周囲8マス=板材、中央(4)=空（本家と同じレシピ）
+    if (
+      filled.length === 8 &&
+      typeAt(4) === null &&
+      [0, 1, 2, 3, 5, 6, 7, 8].every((i) => typeAt(i) === "plank")
+    ) {
+      const sets = Math.min(...[0, 1, 2, 3, 5, 6, 7, 8].map((i) => grid[i]!.count));
+      return { type: "chest", count: sets, consumePerSlot: sets };
     }
 
     const setsOf = (indices: number[]) => Math.min(...indices.map((i) => grid[i]!.count));
@@ -635,6 +645,11 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
   s.placedSolidTiles.add(tileKey(tx, ty));
   s.editedTiles.set(tileKey(tx, ty), slot.type);
+  if (slot.type === "chest") {
+    const stored = slot.chestId ? s.chestItemContents.get(slot.chestId) : undefined;
+    s.chestContents.set(tileKey(tx, ty), stored ?? Array.from({ length: CHEST_SIZE }, () => null));
+    if (slot.chestId) s.chestItemContents.delete(slot.chestId);
+  }
   slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
   s.inventoryVersion += 1;
   spawnBlockParticles(s, tx, ty, slot.type);
