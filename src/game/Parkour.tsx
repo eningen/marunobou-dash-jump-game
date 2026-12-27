@@ -52,6 +52,8 @@ import {
   moveCraftToInv,
   moveInvToCraft,
   returnCraftGridToInventory,
+  loadSurvivalState,
+  saveSurvivalState,
   setCraftMode,
   stepSurvival,
   swapCraftSlots,
@@ -245,6 +247,20 @@ function ParkourGame() {
     setSurvivalFurnaceOpen(false);
   };
   const [isSurvival, setIsSurvival] = useState(false);
+  useEffect(() => {
+    if (!isSurvival) return;
+    const saveNow = () => { if (survivalRef.current) saveSurvivalState(survivalRef.current); };
+    const timer = window.setInterval(saveNow, 10_000);
+    const onHide = () => { if (document.visibilityState === "hidden") saveNow(); };
+    window.addEventListener("pagehide", saveNow);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("pagehide", saveNow);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [isSurvival]);
+
   const [isBuilding, setIsBuilding] = useState(true);
   const isBuildingRef = useRef(true); isBuildingRef.current = isBuilding;
   const [buildTool, setBuildTool] = useState<BuildTool>("platform");
@@ -1166,18 +1182,24 @@ function ParkourGame() {
               </div>
             </div>
             {isSurvival && (
-              <button
-                type="button"
-                className="command-exit-btn"
-                onClick={() => {
+              <div style={{ display: "flex", gap: "6px" }}>
+                <button type="button" className="command-exit-btn" onClick={() => {
+                  if (survivalRef.current) { const ok = saveSurvivalState(survivalRef.current); tone(ok ? 520 : 180, 0, 0.08); }
+                }}>💾 保存</button>
+                <button type="button" className="command-exit-btn" onClick={() => {
+                  if (survivalRef.current) {
+                    returnCraftGridToInventory(survivalRef.current);
+                    returnFurnaceToInventory(survivalRef.current);
+                    saveSurvivalState(survivalRef.current);
+                  }
                   isSurvivalRef.current = false;
                   survivalRef.current = null;
+                  setSurvivalInvOpen(false);
+                  setSurvivalFurnaceOpen(false);
                   setIsSurvival(false);
                   changeStatus("ready");
-                }}
-              >
-                サバイバルを終了
-              </button>
+                }}>サバイバルを終了</button>
+              </div>
             )}
             
             {isCommandWorld && (
@@ -1241,7 +1263,8 @@ function ParkourGame() {
                   if (res.action === "ENTER_SURVIVAL") {
                     isCommandWorldRef.current = false;
                     setIsCommandWorld(false);
-                    survivalRef.current = createSurvivalState(res.seed);
+                    survivalRef.current = res.seed !== undefined ? createSurvivalState(res.seed) : (loadSurvivalState() ?? createSurvivalState());
+                    syncSurvivalUI();
                     isSurvivalRef.current = true;
                     setIsSurvival(true);
                     attempt.current = null;
@@ -2017,7 +2040,8 @@ function ParkourGame() {
                     if (res.action === "ENTER_SURVIVAL") {
                       isCommandWorldRef.current = false;
                       setIsCommandWorld(false);
-                      survivalRef.current = createSurvivalState(res.seed);
+                      survivalRef.current = res.seed !== undefined ? createSurvivalState(res.seed) : (loadSurvivalState() ?? createSurvivalState());
+                    syncSurvivalUI();
                       isSurvivalRef.current = true;
                       setIsSurvival(true);
                       attempt.current = null;
