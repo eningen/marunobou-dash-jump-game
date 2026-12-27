@@ -2846,6 +2846,14 @@ footer button {
   background: rgba(16,22,34,.8); color: #eaf0ff; font-size: 12px; font-weight: 700;
 }
 .survival-mode-toggle button.active { background: #4ea854; border-color: #a6f0a8; color: #0b140c; }
+ .survival-vitals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.survival-health { line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
+.survival-heartbar { display: block; height: 18px; width: auto; }
 .survival-hotbar {
   display: flex; gap: 4px; padding: 5px; border-radius: 10px;
   background: rgba(20,24,34,.85); border: 2px solid rgba(255,255,255,.2);
