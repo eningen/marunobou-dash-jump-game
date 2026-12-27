@@ -64,6 +64,7 @@ export interface SurvivalState {
   furnaceFuel: InventorySlot | null;
   furnaceOutput: InventorySlot | null;
   furnaceFuelLeft: number;
+  equipment: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   editedTiles: Map<string, BlockType>;
 }
 
@@ -123,6 +124,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     furnaceFuel: null,
     furnaceOutput: null,
     furnaceFuelLeft: 0,
+    equipment: { head: null, chest: null, legs: null, feet: null },
     editedTiles: new Map(),
   };
 }
@@ -414,6 +416,61 @@ const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "iron_leggings",
   "iron_boots",
 ]);
+
+const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">> = {
+  iron_helmet: "head",
+  iron_chestplate: "chest",
+  iron_leggings: "legs",
+  iron_boots: "feet",
+};
+
+const ARMOR_POINTS: Partial<Record<BlockType, number>> = {
+  iron_helmet: 2, iron_chestplate: 6, iron_leggings: 5, iron_boots: 2,
+};
+
+export function isArmorItem(type: BlockType): boolean {
+  return type in EQUIP_SLOT;
+}
+
+export function equipFromInventory(s: SurvivalState, invIdx: number): boolean {
+  const slot = s.inventory[invIdx];
+  if (!slot || slot.count <= 0) return false;
+  const part = EQUIP_SLOT[slot.type];
+  if (!part) return false;
+  const current = s.equipment[part];
+  if (current && slot.count === 1 && !canFitInInventory(s, current, 1)) return false;
+  s.equipment[part] = slot.type;
+  slot.count -= 1;
+  if (slot.count <= 0) {
+    s.inventory[invIdx] = current ? { type: current, count: 1 } : null;
+  } else if (current) {
+    if (!addToInventory(s, current, 1)) {
+      s.equipment[part] = current;
+      slot.count += 1;
+      return false;
+    }
+  }
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function unequip(s: SurvivalState, part: "head" | "chest" | "legs" | "feet"): boolean {
+  const type = s.equipment[part];
+  if (!type || !canFitInInventory(s, type, 1)) return false;
+  addToInventory(s, type, 1);
+  s.equipment[part] = null;
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function getArmorPoints(s: SurvivalState): number {
+  let total = 0;
+  for (const part of ["head", "chest", "legs", "feet"] as const) {
+    const type = s.equipment[part];
+    if (type) total += ARMOR_POINTS[type] ?? 0;
+  }
+  return total;
+}
 
 const FUEL_POWER: Partial<Record<BlockType, number>> = {
   coal_ore: 8,
@@ -788,6 +845,24 @@ export function drawSurvivalWorld(
   const eyeX = s.facing > 0 ? s.x + s.w - 9 : s.x + 4;
   ctx.fillRect(Math.round(eyeX), Math.round(s.y + 9), 5, 6);
 
+  const armorFill = "#cfd4db";
+  if (s.equipment.head) {
+    ctx.fillStyle = armorFill;
+    ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 2, s.w + 2, 13);
+  }
+  if (s.equipment.chest) {
+    ctx.fillStyle = armorFill;
+    ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) + 13, s.w + 2, 11);
+  }
+  if (s.equipment.legs) {
+    ctx.fillStyle = armorFill;
+    ctx.fillRect(Math.round(s.x), Math.round(s.y) + 24, s.w, 8);
+  }
+  if (s.equipment.feet) {
+    ctx.fillStyle = armorFill;
+    ctx.fillRect(Math.round(s.x), Math.round(s.y) + 32, s.w, 4);
+  }
+
   for (const p of s.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.4));
     ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6);
@@ -822,6 +897,7 @@ interface SurvivalSaveData {
   selectedSlot: number;
   inventory: (InventorySlot | null)[];
   furnaceFuelLeft: number;
+  equipment?: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   placedSolidTiles: string[];
   edits: [number, number, BlockType][];
 }
@@ -839,6 +915,7 @@ export function saveSurvivalState(s: SurvivalState): boolean {
       selectedSlot: s.selectedSlot,
       inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count } : null)),
       furnaceFuelLeft: s.furnaceFuelLeft,
+      equipment: { ...s.equipment },
       placedSolidTiles: Array.from(s.placedSolidTiles), edits,
     };
     window.localStorage.setItem(SURVIVAL_SAVE_KEY, JSON.stringify(data));
@@ -866,6 +943,13 @@ export function loadSurvivalState(): SurvivalState | null {
       });
     }
     if (typeof data.furnaceFuelLeft === "number" && data.furnaceFuelLeft > 0) s.furnaceFuelLeft = Math.floor(data.furnaceFuelLeft);
+    if (data.equipment) {
+      const eq = data.equipment;
+      for (const part of ["head", "chest", "legs", "feet"] as const) {
+        const t = eq[part];
+        if (t && t in BLOCK_LABELS && isArmorItem(t)) s.equipment[part] = t;
+      }
+    }
     if (Array.isArray(data.placedSolidTiles)) s.placedSolidTiles = new Set(data.placedSolidTiles.filter((k) => typeof k === "string"));
     if (Array.isArray(data.edits)) {
       for (const entry of data.edits) {
