@@ -1456,7 +1456,7 @@ function ParkourGame() {
                       <button type="button" onClick={closeSurvivalFurnace}>閉じる</button>
                     </div>
                     <div className="survival-craft-area" aria-label="精錬スロット">
-                      <button type="button" className="survival-slot" title={furnaceUI.input ? BLOCK_LABELS[furnaceUI.input.type] : "鉄の原石を入れる"} onClick={() => {
+                      <button type="button" className="survival-slot" title={furnaceUI.input ? BLOCK_LABELS[furnaceUI.input.type] : "原石（鉄・金）を入れる"} onClick={() => {
                         const sv = survivalRef.current; if (!sv) return;
                         if (survivalHeldInv !== null && putInvToFurnace(sv, survivalHeldInv, "input")) { tone(360, 0, 0.04); syncSurvivalUI(); if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null); }
                         else if (takeFurnaceSlot(sv, "input")) { tone(280, 0, 0.04); syncSurvivalUI(); }
