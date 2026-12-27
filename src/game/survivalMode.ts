@@ -12,6 +12,7 @@ import {
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
+  getVillageLoot,
   type BiomeType,
   type BlockType,
   type Dimension,
@@ -216,6 +217,8 @@ iron_boots: "鉄のブーツ",
   portal: "ネザーポータル",
   diamond_pickaxe: "ダイヤのツルハシ",
   igniter: "火打ち石",
+  bread: "パン", apple: "リンゴ", potato: "ジャガイモ", wheat: "小麦", emerald: "エメラルド",
+  sandstone: "砂岩", sandstone_wall: "砂岩の壁", snow_wall: "雪の壁", spruce_wall: "トウヒの原木", spruce_plank: "トウヒの板材",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -487,6 +490,7 @@ const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "iron_boots",
   "diamond_pickaxe",
   "igniter",
+  "bread", "apple", "emerald",
 ]);
 
 const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">> = {
@@ -559,7 +563,11 @@ const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
 export const CHEST_SIZE = 27;
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
-  if (!slots) { slots = Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots); }
+  if (!slots) {
+    const [tx, ty] = key.split(/[,:_]/).map(Number);
+    const loot = s.dimension === "overworld" ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) : null;
+    slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
+  }
   return slots;
 }
 export function chestKeyAtScreen(s: SurvivalState, sx: number, sy: number): string | null {
@@ -586,7 +594,7 @@ export function takeChestSlot(s: SurvivalState, key: string, slotIdx: number): b
   addToInventory(s, src.type, src.count); slots[slotIdx] = null; s.inventoryVersion++; return true;
 }
 function mineChest(s: SurvivalState, tx: number, ty: number): boolean {
-  const key = tileKey(tx, ty), contents = s.chestContents.get(key);
+  const key = tileKey(tx, ty), contents = getChestSlots(s, key);
   const hasItems = !!contents && contents.some((c) => c && c.count > 0);
   if (hasItems && !s.inventory.some((sl) => !sl)) return false;
   if (!s.world.setBlockAtTile(tx, ty, "air")) return false;
