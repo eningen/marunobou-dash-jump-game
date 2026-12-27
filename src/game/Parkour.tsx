@@ -63,6 +63,7 @@ import {
   returnCraftGridToInventory,
   loadSurvivalState,
   saveSurvivalState,
+  MAX_HEALTH,
   setCraftMode,
   stepSurvival,
   swapCraftSlots,
@@ -78,6 +79,7 @@ import type { GameState, Input } from "./engine";
 import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
+import SurvivalHealth from "./SurvivalHealth";
 import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed, characterJumpVy, characterGravity } from "./characters";
 import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
@@ -194,9 +196,12 @@ function ParkourGame() {
   const lastSurvivalUIRef = useRef(0);
   const lastSurvivalInvVerRef = useRef(-1);
   const lastSurvivalSelRef = useRef(-1);
+  const lastSurvivalHealthRef = useRef(MAX_HEALTH);
+  const lastSurvivalDeathsRef = useRef(0);
   const [survivalTool, setSurvivalTool] = useState<"mine" | "place">("mine");
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
+  const [survivalHealth, setSurvivalHealth] = useState(MAX_HEALTH);
   const [survivalSlots, setSurvivalSlots] = useState<(InventorySlot | null)[]>([]);
   const [survivalEquipment, setSurvivalEquipment] = useState<SurvivalState["equipment"]>({ head: null, chest: null, legs: null, feet: null });
   const [survivalArmorPoints, setSurvivalArmorPoints] = useState(0);
@@ -220,6 +225,9 @@ function ParkourGame() {
     const sv = survivalRef.current;
     if (!sv) return;
     setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
+    setSurvivalHealth(sv.health);
+    lastSurvivalHealthRef.current = sv.health;
+    lastSurvivalDeathsRef.current = sv.deaths;
     setSurvivalEquipment({ ...sv.equipment });
     setSurvivalArmorPoints(getArmorPoints(sv));
     setSurvivalCraft(sv.craftGrid.map((it) => (it ? { ...it } : null)));
@@ -687,6 +695,16 @@ function ParkourGame() {
           if (sv.selectedSlot !== lastSurvivalSelRef.current) {
             lastSurvivalSelRef.current = sv.selectedSlot;
             setSurvivalSelected(sv.selectedSlot);
+          }
+          if (sv.health !== lastSurvivalHealthRef.current || sv.deaths !== lastSurvivalDeathsRef.current) {
+            if (sv.deaths !== lastSurvivalDeathsRef.current) {
+              lastSurvivalDeathsRef.current = sv.deaths;
+              tone(150, 0, 0.3, "sawtooth", 60);
+            } else if (sv.health < lastSurvivalHealthRef.current) {
+              tone(190, 0, 0.16, "sawtooth", 90);
+            }
+            lastSurvivalHealthRef.current = sv.health;
+            setSurvivalHealth(sv.health);
           }
           if (sv.inventoryVersion !== lastSurvivalInvVerRef.current) {
             lastSurvivalInvVerRef.current = sv.inventoryVersion;
@@ -1425,6 +1443,8 @@ function ParkourGame() {
                   <button type="button" className={survivalTool === "mine" ? "active" : ""} onClick={() => setSurvivalTool("mine")}>⛏️ 掘る</button>
                   <button type="button" className={survivalTool === "place" ? "active" : ""} onClick={() => setSurvivalTool("place")}>🧱 置く</button>
                 </div>
+                <div className="survival-vitals">
+                <SurvivalHealth health={survivalHealth} />
                 <div className="survival-hotbar" role="toolbar" aria-label="持ち物スロット">
                   {Array.from({ length: HOTBAR_SIZE }).map((_, idx) => {
                     const slot = survivalSlots[idx] ?? null;
@@ -1434,6 +1454,7 @@ function ParkourGame() {
                     </button>;
                   })}
                   <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" title="インベントリ" onClick={() => (survivalInvOpen ? closeSurvivalInv() : openSurvivalCraft(2))}>・・・</button>
+                </div>
                 </div>
                 {!survivalInvOpen && survivalSlots[survivalSelected] && (
                   <div className="survival-item-name" role="status" aria-live="polite">

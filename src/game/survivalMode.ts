@@ -78,6 +78,12 @@ export interface SurvivalState {
   netherEdits: Map<string, BlockType>;
   overworldReturn: { x: number; y: number } | null;
   portalCooldown: number;
+  health: number;
+  hurtTimer: number;
+  fallStartY: number | null;
+  deaths: number;
+  notice: string;
+  noticeTimer: number;
 }
 
 const MOVE_SPEED = 265;
@@ -88,6 +94,9 @@ const DASH_TIME = 0.14;
 const DASH_COOLDOWN = 0.55;
 const COYOTE_MAX = 0.11;
 const MAX_FALL = 860;
+/** 体力はMinecraftと同じ20（ハート10個分） */
+export const MAX_HEALTH = 20;
+const FALL_DAMAGE_FREE_BLOCKS = 3;
 const WORLD_BOTTOM_PX = CHUNK_HEIGHT * TILE_SIZE;
 // コマンドワールドと同じ座標換算（通常速度265で5秒=1）
 const RIGHT_COORD_SCALE = MOVE_SPEED * 5;
@@ -116,6 +125,12 @@ export function createSurvivalState(seed?: number): SurvivalState {
     netherEdits,
     overworldReturn: null,
     portalCooldown: 0,
+    health: MAX_HEALTH,
+    hurtTimer: 0,
+    fallStartY: null,
+    deaths: 0,
+    notice: "",
+    noticeTimer: 0,
     x: spawn.x,
     y: spawn.y,
     vx: 0,
@@ -819,9 +834,43 @@ export function travelThroughNetherPortal(s: SurvivalState): void {
   s.grounded = false;
   s.wallDir = 0;
   s.dashTimer = 0;
+  s.fallStartY = null;
   s.portalCooldown = 2.5;
   s.drops = [];
   s.particles = [];
+}
+
+/** 初期地点（オーバーワールドのスポーン）へ戻す。持ち物は保持したまま */
+function respawnAtInitialPoint(s: SurvivalState): void {
+  const spawn = s.overworldWorld.getSpawnPoint();
+  s.dimension = "overworld";
+  s.world = s.overworldWorld;
+  s.editedTiles = s.overworldEdits;
+  s.x = spawn.x;
+  s.y = spawn.y;
+  s.vx = 0;
+  s.vy = 0;
+  s.grounded = false;
+  s.wallDir = 0;
+  s.dashTimer = 0;
+  s.fallStartY = null;
+  s.health = MAX_HEALTH;
+  s.portalCooldown = 1.2;
+  s.drops = [];
+  s.particles = [];
+}
+
+/** ダメージを受ける。体力が0になると初期地点へリスポーンする（アイテムは保持） */
+export function damageSurvival(s: SurvivalState, amount: number): void {
+  if (amount <= 0 || s.health <= 0) return;
+  s.health = Math.max(0, s.health - amount);
+  s.hurtTimer = 0.45;
+  if (s.health > 0) return;
+  s.deaths += 1;
+  respawnAtInitialPoint(s);
+  s.hurtTimer = 0;
+  s.notice = "死亡しました。初期地点にリスポーン（アイテムは保持）";
+  s.noticeTimer = 3;
 }
 
 function stepDrops(s: SurvivalState, dt: number): void {
@@ -839,6 +888,8 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
 
   if (s.dashCooldown > 0) s.dashCooldown = Math.max(0, s.dashCooldown - clampedDt);
   if (s.dashTimer > 0) s.dashTimer = Math.max(0, s.dashTimer - clampedDt);
+  if (s.hurtTimer > 0) s.hurtTimer = Math.max(0, s.hurtTimer - clampedDt);
+  if (s.noticeTimer > 0) s.noticeTimer = Math.max(0, s.noticeTimer - clampedDt);
 
   const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
   if (dir !== 0) s.facing = dir > 0 ? 1 : -1;
@@ -932,6 +983,19 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
       s.y = (topTile + 1) * TILE_SIZE;
     }
     s.vy = 0;
+  }
+
+  // 落下ダメージ（Minecraftと同じく落下距離4ブロック以上で「落下ブロック数 - 3」ダメージ）
+  if (s.grounded) {
+    if (s.fallStartY !== null) {
+      const fallBlocks = (s.y - s.fallStartY) / TILE_SIZE;
+      if (fallBlocks > FALL_DAMAGE_FREE_BLOCKS) {
+        damageSurvival(s, Math.max(1, Math.round(fallBlocks - FALL_DAMAGE_FREE_BLOCKS)));
+      }
+      s.fallStartY = null;
+    }
+  } else {
+    s.fallStartY = s.fallStartY === null ? s.y : Math.min(s.fallStartY, s.y);
   }
 
   stepDrops(s, clampedDt);
@@ -1545,6 +1609,10 @@ export function drawSurvivalWorld(
     ctx.fillStyle = armorFill;
     ctx.fillRect(Math.round(s.x), Math.round(s.y) + 32, s.w, 4);
   }
+  if (s.hurtTimer > 0) {
+    ctx.fillStyle = `rgba(255, 64, 64, ${Math.min(0.7, s.hurtTimer * 1.6)})`;
+    ctx.fillRect(Math.round(s.x), Math.round(s.y), s.w, s.h);
+  }
 
   for (const p of s.particles) {
     ctx.globalAlpha = Math.max(0, Math.min(1, p.life / 0.4));
@@ -1567,6 +1635,24 @@ export function drawSurvivalWorld(
   ctx.fillRect(10, 10, cachedLabelW + padX * 2, 26);
   ctx.fillStyle = "#f4f7ff";
   ctx.fillText(label, 10 + padX, 27);
+
+  if (s.noticeTimer > 0 && s.notice) {
+    let noticeSize = 14;
+    ctx.font = `700 ${noticeSize}px system-ui, sans-serif`;
+    let noticeW = ctx.measureText(s.notice).width;
+    while (noticeSize > 10 && noticeW + 28 > w - 20) {
+      noticeSize -= 1;
+      ctx.font = `700 ${noticeSize}px system-ui, sans-serif`;
+      noticeW = ctx.measureText(s.notice).width;
+    }
+    const nx = Math.max(10, (w - (noticeW + 28)) / 2);
+    ctx.globalAlpha = Math.min(1, s.noticeTimer * 2);
+    ctx.fillStyle = "rgba(60, 10, 14, 0.85)";
+    ctx.fillRect(nx, 46, noticeW + 28, 32);
+    ctx.fillStyle = "#ffe9e9";
+    ctx.fillText(s.notice, nx + 14, 67);
+    ctx.globalAlpha = 1;
+  }
 }
 
 
@@ -1591,6 +1677,7 @@ interface SurvivalSaveData {
   overworldEdits?: [number, number, BlockType][];
   netherEdits?: [number, number, BlockType][];
   overworldReturn?: { x: number; y: number } | null;
+  health?: number;
 }
 
 function encodeEdits(map: Map<string, BlockType>): [number, number, BlockType][] {
@@ -1631,6 +1718,7 @@ export function saveSurvivalState(s: SurvivalState): boolean {
       overworldEdits: encodeEdits(s.overworldEdits),
       netherEdits: encodeEdits(s.netherEdits),
       overworldReturn: s.overworldReturn ? { ...s.overworldReturn } : null,
+      health: s.health,
     };
     window.localStorage.setItem(SURVIVAL_SAVE_KEY, JSON.stringify(data));
     return true;
@@ -1679,6 +1767,9 @@ export function loadSurvivalState(): SurvivalState | null {
       s.dimension = "nether";
       s.world = s.netherWorld;
       s.editedTiles = s.netherEdits;
+    }
+    if (typeof data.health === "number" && Number.isFinite(data.health)) {
+      s.health = Math.max(1, Math.min(MAX_HEALTH, Math.round(data.health)));
     }
     s.portalCooldown = 1.2;
     s.camX = s.x - 240;
