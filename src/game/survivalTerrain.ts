@@ -45,6 +45,9 @@ export type BlockType =
   | "iron_chestplate"
   | "iron_leggings"
   | "iron_boots"
+  | "raw_gold"
+  | "gold_ingot"
+  | "diamond"
   | "chest";
 
 export interface SurvivalChunk {
@@ -86,6 +89,9 @@ export const BLOCK_STYLES: Record<BlockType, BlockStyle> = {
   stone_pickaxe: { fill: "#8f96a0", top: "#c4cad3", solid: false, breakable: false },
   raw_iron: { fill: "#9c8573", top: "#d8b498", solid: false, breakable: false },
   iron_ingot: { fill: "#cfd6df", top: "#ffffff", solid: false, breakable: false },
+  raw_gold: { fill: "#b98a34", top: "#f5c542", solid: false, breakable: false },
+  gold_ingot: { fill: "#f5c542", top: "#fff3ad", solid: false, breakable: false },
+  diamond: { fill: "#35c9dc", top: "#b6fbff", solid: false, breakable: false },
   furnace: { fill: "#5f656e", top: "#2c3038", solid: true, breakable: true },
 iron_pickaxe: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
 iron_axe: { fill: "#d9dde3", top: "#a8aeb8", solid: false, breakable: false },
