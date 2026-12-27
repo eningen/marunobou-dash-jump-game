@@ -233,7 +233,7 @@ export function setCraftMode(s: SurvivalState, mode: 2 | 3): void {
 
 export function moveInvToCraft(s: SurvivalState, invIdx: number, craftIdx: number, amount = 1): boolean {
   const src = s.inventory[invIdx];
-  if (!src || src.count <= 0 || craftIdx < 0 || craftIdx >= CRAFT_GRID_SIZE) return false;
+  if (!src || src.count <= 0 || craftIdx < 0 || craftIdx >= s.craftGrid.length) return false;
   const dst = s.craftGrid[craftIdx];
   if (dst && (dst.type !== src.type || dst.count >= 64)) return false;
   const move = Math.min(amount, src.count, dst ? 64 - dst.count : 64);
@@ -256,7 +256,8 @@ export function moveCraftToInv(s: SurvivalState, craftIdx: number): boolean {
 }
 
 export function swapCraftSlots(s: SurvivalState, fromIdx: number, toIdx: number): boolean {
-  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= CRAFT_GRID_SIZE || toIdx >= CRAFT_GRID_SIZE) return false;
+  const len = s.craftGrid.length;
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= len || toIdx >= len) return false;
   const a = s.craftGrid[fromIdx] ?? null;
   const b = s.craftGrid[toIdx] ?? null;
   if (!a) return false;
@@ -274,9 +275,9 @@ export function swapCraftSlots(s: SurvivalState, fromIdx: number, toIdx: number)
 }
 
 export function takeCraftResult(s: SurvivalState): boolean {
-  const res = getCraftResult(s.craftGrid);
+  const res = getCraftResult(s.craftGrid, s.craftMode);
   if (!res || !canFitInInventory(s, res.type, res.count)) return false;
-  for (let i = 0; i < CRAFT_GRID_SIZE; i++) {
+  for (let i = 0; i < s.craftGrid.length; i++) {
     const slot = s.craftGrid[i];
     if (!slot) continue;
     slot.count -= res.consumePerSlot;
@@ -289,7 +290,7 @@ export function takeCraftResult(s: SurvivalState): boolean {
 
 export function returnCraftGridToInventory(s: SurvivalState): void {
   let changed = false;
-  for (let i = 0; i < CRAFT_GRID_SIZE; i++) {
+  for (let i = 0; i < s.craftGrid.length; i++) {
     const slot = s.craftGrid[i];
     if (!slot) continue;
     if (canFitInInventory(s, slot.type, slot.count)) {
@@ -300,6 +301,16 @@ export function returnCraftGridToInventory(s: SurvivalState): void {
   }
   if (changed) s.inventoryVersion += 1;
 }
+
+export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number): boolean {
+  const { wx, wy } = screenToWorld(s, sx, sy);
+  const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
+  const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
+  const tcx = tx * TILE_SIZE + TILE_SIZE * 0.5, tcy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+  if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
+  return s.world.getBlockAtTile(tx, ty) === "crafting_table";
+}
+
 export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
   return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
 }
