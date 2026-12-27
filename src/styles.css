@@ -2869,3 +2869,25 @@ footer button {
 }
 .survival-inv-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; font-weight: 700; }
 .survival-inv-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 4px; }
+
+.survival-item-name {
+  padding: 2px 10px;
+  border-radius: 6px;
+  background: rgba(16, 22, 34, 0.78);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  text-shadow: 0 1px 2px #000;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+.survival-inv-selected {
+  margin-bottom: 6px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #eef3ff;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+}
