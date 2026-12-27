@@ -2,6 +2,8 @@
 // サバイバルワールドの物理・当たり判定・描画（既存ステージとは完全分離）
 
 import type { Input } from "./engine";
+import { stepHunger } from "./hunger";
+import { paintExtra } from "./itemArt";
 import {
   BLOCK_STYLES,
   CHUNK_HEIGHT,
@@ -80,6 +82,8 @@ export interface SurvivalState {
   overworldReturn: { x: number; y: number } | null;
   portalCooldown: number;
   health: number;
+  hunger: number; saturation: number; exhaustion: number; foodTimer: number;
+  eatTimer: number; eatSlot: number; lastX: number; lastJumps: number;
   hurtTimer: number;
   fallStartY: number | null;
   deaths: number;
@@ -127,6 +131,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     overworldReturn: null,
     portalCooldown: 0,
     health: MAX_HEALTH,
+    hunger: 20, saturation: 5, exhaustion: 0, foodTimer: 0, eatTimer: 0, eatSlot: 0, lastX: spawn.x, lastJumps: 0,
     hurtTimer: 0,
     fallStartY: null,
     deaths: 0,
@@ -218,7 +223,7 @@ iron_boots: "鉄のブーツ",
   diamond_pickaxe: "ダイヤのツルハシ",
   igniter: "火打ち石",
   bread: "パン", apple: "リンゴ", potato: "ジャガイモ", wheat: "小麦", emerald: "エメラルド",
-  sandstone: "砂岩", sandstone_wall: "砂岩の壁", snow_wall: "雪の壁", spruce_wall: "トウヒの原木", spruce_plank: "トウヒの板材",
+  sandstone: "砂岩", sandstone_wall: "砂岩の壁", snow_wall: "雪の壁", spruce_wall: "トウヒの原木", spruce_plank: "トウヒの板材", plank_wall: "板材の壁",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -863,6 +868,7 @@ function respawnAtInitialPoint(s: SurvivalState): void {
   s.dashTimer = 0;
   s.fallStartY = null;
   s.health = MAX_HEALTH;
+  s.hunger = 20; s.saturation = 5; s.exhaustion = 0; s.eatTimer = 0;
   s.portalCooldown = 1.2;
   s.drops = [];
   s.particles = [];
@@ -893,6 +899,7 @@ function stepDrops(s: SurvivalState, dt: number): void {
 }
 export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   const clampedDt = Math.min(dt, 0.05);
+  stepHunger(s, clampedDt);
 
   if (s.dashCooldown > 0) s.dashCooldown = Math.max(0, s.dashCooldown - clampedDt);
   if (s.dashTimer > 0) s.dashTimer = Math.max(0, s.dashTimer - clampedDt);
@@ -903,7 +910,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   if (dir !== 0) s.facing = dir > 0 ? 1 : -1;
 
   // ダッシュ
-  if (input.dash && s.dashCooldown <= 0) {
+  if (input.dash && s.dashCooldown <= 0 && s.hunger > 6) {
     s.dashTimer = DASH_TIME;
     s.dashCooldown = DASH_COOLDOWN;
     s.vx = s.facing * DASH_SPEED;
@@ -1109,6 +1116,8 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
     rect(lo, 28, 14, 6, 2);
   };
 
+  if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
+  if (paintExtra(block, rect)) return;
   switch (block) {
     case "grass": {
       rect("#7a5838", 0, 0, S, S);
@@ -1693,6 +1702,7 @@ interface SurvivalSaveData {
   netherEdits?: [number, number, BlockType][];
   overworldReturn?: { x: number; y: number } | null;
   health?: number;
+  hunger?: number; saturation?: number;
 }
 
 function encodeEdits(map: Map<string, BlockType>): [number, number, BlockType][] {
@@ -1734,6 +1744,7 @@ export function saveSurvivalState(s: SurvivalState): boolean {
       netherEdits: encodeEdits(s.netherEdits),
       overworldReturn: s.overworldReturn ? { ...s.overworldReturn } : null,
       health: s.health,
+      hunger: s.hunger, saturation: s.saturation,
     };
     window.localStorage.setItem(SURVIVAL_SAVE_KEY, JSON.stringify(data));
     return true;
@@ -1784,8 +1795,11 @@ export function loadSurvivalState(): SurvivalState | null {
       s.editedTiles = s.netherEdits;
     }
     if (typeof data.health === "number" && Number.isFinite(data.health)) {
-      s.health = Math.max(1, Math.min(MAX_HEALTH, Math.round(data.health)));
+      s.health = Math.max(1, Math.min(MAX_HEALTH, data.health));
     }
+    if (typeof data.hunger === "number") s.hunger = Math.max(0, Math.min(20, data.hunger));
+    if (typeof data.saturation === "number") s.saturation = Math.max(0, Math.min(s.hunger, data.saturation));
+    s.lastX = s.x;
     s.portalCooldown = 1.2;
     s.camX = s.x - 240;
     s.camY = Math.max(0, s.y - 220);
