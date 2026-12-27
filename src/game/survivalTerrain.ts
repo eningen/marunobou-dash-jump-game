@@ -96,6 +96,7 @@ iron_helmet: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false }
 iron_chestplate: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
 iron_leggings: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
 iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
+  chest: { fill: "#a0682e", top: "#5b3a1a", solid: true, breakable: true },
 };
 
 const BIOMES: readonly BiomeType[] = ["plains", "forest", "desert", "mountains", "snow"];
