@@ -51,6 +51,7 @@ export interface SurvivalState {
   selectedSlot: number;
   particles: { x: number; y: number; vx: number; vy: number; color: string; life: number }[];
   placedSolidTiles: Set<string>;
+  inventoryVersion: number;
 }
 
 const MOVE_SPEED = 265;
@@ -102,6 +103,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     inventory: Array.from({ length: INVENTORY_SIZE }, () => null), selectedSlot: 0,
     particles: [],
     placedSolidTiles: new Set(),
+    inventoryVersion: 0,
   };
 }
 
@@ -137,11 +139,11 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock") return false;
   for (const slot of s.inventory) {
-    if (slot && slot.type === type && slot.count < 64) { slot.count = Math.min(64, slot.count + amount); return true; }
+    if (slot && slot.type === type && slot.count < 64) { slot.count = Math.min(64, slot.count + amount); s.inventoryVersion += 1; return true; }
   }
   const empty = s.inventory.findIndex((slot) => !slot);
   if (empty < 0) return false;
-  s.inventory[empty] = { type, count: amount }; return true;
+  s.inventory[empty] = { type, count: amount }; s.inventoryVersion += 1; return true;
 }
 export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
   return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
@@ -180,6 +182,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
   s.placedSolidTiles.add(tileKey(tx, ty));
   slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
+  s.inventoryVersion += 1;
   spawnBlockParticles(s, tx, ty, slot.type);
   return true;
 }
@@ -311,6 +314,11 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   s.coordRight = Number((s.x / RIGHT_COORD_SCALE).toFixed(1));
 }
 
+let cachedBgKey = "";
+let cachedBg: CanvasGradient | null = null;
+let cachedLabel = "";
+let cachedLabelW = 0;
+
 function drawTile(
   ctx: CanvasRenderingContext2D,
   block: BlockType,
@@ -359,23 +367,28 @@ export function drawSurvivalWorld(
   s.camX += (targetCamX - s.camX) * 0.14;
   s.camY += (targetCamY - s.camY) * 0.14;
 
-  // 背景（地下に入るほど暗くなる）
+  // 背景（バイオーム・洞窟の深さ・高さが変わったときだけ作り直す）
   const caveFactor = Math.min(1, s.depthTiles / 14);
-  const bg = ctx.createLinearGradient(0, 0, 0, h);
-  if (caveFactor > 0.6) {
-    bg.addColorStop(0, "#10131c");
-    bg.addColorStop(1, "#1c202e");
-  } else if (s.biome === "desert") {
-    bg.addColorStop(0, "#63a9d9");
-    bg.addColorStop(1, "#f4d7a1");
-  } else if (s.biome === "snow") {
-    bg.addColorStop(0, "#759ec9");
-    bg.addColorStop(1, "#dcebf7");
-  } else {
-    bg.addColorStop(0, "#4f9ad8");
-    bg.addColorStop(1, "#b8e1ff");
+  const bgKey = `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
+  if (!cachedBg || cachedBgKey !== bgKey) {
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    if (caveFactor > 0.6) {
+      bg.addColorStop(0, "#10131c");
+      bg.addColorStop(1, "#1c202e");
+    } else if (s.biome === "desert") {
+      bg.addColorStop(0, "#63a9d9");
+      bg.addColorStop(1, "#f4d7a1");
+    } else if (s.biome === "snow") {
+      bg.addColorStop(0, "#759ec9");
+      bg.addColorStop(1, "#dcebf7");
+    } else {
+      bg.addColorStop(0, "#4f9ad8");
+      bg.addColorStop(1, "#b8e1ff");
+    }
+    cachedBg = bg;
+    cachedBgKey = bgKey;
   }
-  ctx.fillStyle = bg;
+  ctx.fillStyle = cachedBg;
   ctx.fillRect(0, 0, w, h);
 
   // 地下に入ったときの軽い薄暗さ
@@ -384,21 +397,27 @@ export function drawSurvivalWorld(
     ctx.fillRect(0, 0, w, h);
   }
 
-  // 見えるチャンクとタイルだけを描画（スマホ軽量化）
+  // 本当に画面に映る範囲のタイルだけ描画（スマホ軽量化）
+  const minTx = Math.floor(s.camX / TILE_SIZE) - 1;
+  const maxTx = Math.ceil((s.camX + viewW) / TILE_SIZE) + 1;
   const minTy = Math.max(0, Math.floor(s.camY / TILE_SIZE) - 1);
   const maxTy = Math.min(CHUNK_HEIGHT - 1, Math.ceil((s.camY + viewH) / TILE_SIZE) + 1);
-  const chunks = s.world.getVisibleChunks(s.camX - CHUNK_PX, viewW + CHUNK_PX * 2);
+  const chunks = s.world.getVisibleChunks(s.camX, viewW);
 
   ctx.save();
   ctx.scale(SURVIVAL_ZOOM, SURVIVAL_ZOOM);
   ctx.translate(-Math.round(s.camX), -Math.round(s.camY));
 
   for (const chunk of chunks) {
-    const basePx = chunk.cx * CHUNK_PX;
+    const baseTx = chunk.cx * CHUNK_WIDTH;
+    const basePx = baseTx * TILE_SIZE;
+    const startLx = Math.max(0, minTx - baseTx);
+    const endLx = Math.min(CHUNK_WIDTH - 1, maxTx - baseTx);
+    if (startLx > endLx) continue;
     for (let ty = minTy; ty <= maxTy; ty++) {
       const py = ty * TILE_SIZE;
       const rowOffset = ty * CHUNK_WIDTH;
-      for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+      for (let lx = startLx; lx <= endLx; lx++) {
         const block = chunk.blocks[rowOffset + lx];
         if (!block || block === "air") continue;
         drawTile(ctx, block, basePx + lx * TILE_SIZE, py);
@@ -427,14 +446,17 @@ export function drawSurvivalWorld(
   ctx.globalAlpha = 1;
   ctx.restore();
 
-  // 左上のコンパクト情報ラベル
+  // 左上のコンパクト情報ラベル（内容が変わったときだけ幅を測る）
   const posLabel = s.coordRight < 0 ? `左 ${Math.abs(s.coordRight)}` : `右 ${s.coordRight}`;
   const label = `サバイバル｜${BIOME_LABELS[s.biome]}｜${posLabel}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
   ctx.font = "600 12px system-ui, sans-serif";
   const padX = 10;
-  const textW = ctx.measureText(label).width;
+  if (label !== cachedLabel) {
+    cachedLabel = label;
+    cachedLabelW = ctx.measureText(label).width;
+  }
   ctx.fillStyle = "rgba(10, 14, 24, 0.72)";
-  ctx.fillRect(10, 10, textW + padX * 2, 26);
+  ctx.fillRect(10, 10, cachedLabelW + padX * 2, 26);
   ctx.fillStyle = "#f4f7ff";
   ctx.fillText(label, 10 + padX, 27);
 }
