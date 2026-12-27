@@ -60,6 +60,10 @@ export interface SurvivalState {
   inventoryVersion: number;
   craftGrid: (InventorySlot | null)[];
   craftMode: 2 | 3;
+  furnaceInput: InventorySlot | null;
+  furnaceFuel: InventorySlot | null;
+  furnaceOutput: InventorySlot | null;
+  furnaceFuelLeft: number;
 }
 
 const MOVE_SPEED = 265;
@@ -114,6 +118,10 @@ export function createSurvivalState(seed?: number): SurvivalState {
     inventoryVersion: 0,
     craftGrid: Array.from({ length: CRAFT_GRID_SIZE }, () => null),
     craftMode: 2,
+    furnaceInput: null,
+    furnaceFuel: null,
+    furnaceOutput: null,
+    furnaceFuelLeft: 0,
   };
 }
 
@@ -146,6 +154,8 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   cactus: "サボテン", plank: "板材", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
   gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石", crafting_table: "作業台",
   stick: "棒",
+  stone_pickaxe: "石のツルハシ", raw_iron: "鉄の原石",
+  iron_ingot: "鉄インゴット", furnace: "かまど",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -217,6 +227,29 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     if (maxR - minR === 1 && maxC - minC === 1) {
       const sets = Math.min(...filled.map((f) => f.slot.count));
       return { type: "crafting_table", count: sets, consumePerSlot: sets };
+    }
+  }
+
+  // 4) 3×3限定レシピ
+  if (size === 3) {
+    const typeAt = (i: number) => (grid[i] && grid[i]!.count > 0 ? grid[i]!.type : null);
+    // 石のツルハシ：上段(0,1,2)=石、中央縦(4,7)=棒、他=空
+    if (
+      filled.length === 5 &&
+      typeAt(0) === "stone" && typeAt(1) === "stone" && typeAt(2) === "stone" &&
+      typeAt(4) === "stick" && typeAt(7) === "stick"
+    ) {
+      const sets = Math.min(...[0, 1, 2, 4, 7].map((i) => grid[i]!.count));
+      return { type: "stone_pickaxe", count: sets, consumePerSlot: sets };
+    }
+    // かまど：周囲8マス=石、中央(4)=空
+    if (
+      filled.length === 8 &&
+      typeAt(4) === null &&
+      [0, 1, 2, 3, 5, 6, 7, 8].every((i) => typeAt(i) === "stone")
+    ) {
+      const sets = Math.min(...[0, 1, 2, 3, 5, 6, 7, 8].map((i) => grid[i]!.count));
+      return { type: "furnace", count: sets, consumePerSlot: sets };
     }
   }
 
@@ -311,6 +344,78 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
   return s.world.getBlockAtTile(tx, ty) === "crafting_table";
 }
 
+const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
+  "stick", "stone_pickaxe", "raw_iron", "iron_ingot",
+]);
+
+const FUEL_POWER: Partial<Record<BlockType, number>> = {
+  coal_ore: 8,
+  wood: 2,
+  plank: 1,
+  stick: 1,
+};
+
+export function isFurnaceAtScreen(s: SurvivalState, sx: number, sy: number): boolean {
+  const { wx, wy } = screenToWorld(s, sx, sy);
+  const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
+  const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
+  const tcx = tx * TILE_SIZE + TILE_SIZE * 0.5, tcy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+  if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
+  return s.world.getBlockAtTile(tx, ty) === "furnace";
+}
+
+export function putInvToFurnace(s: SurvivalState, invIdx: number, target: "input" | "fuel"): boolean {
+  const src = s.inventory[invIdx];
+  if (!src || src.count <= 0) return false;
+  if (target === "input" && src.type !== "raw_iron") return false;
+  if (target === "fuel" && !FUEL_POWER[src.type]) return false;
+  const key = target === "input" ? "furnaceInput" : "furnaceFuel";
+  const dst = s[key];
+  if (dst && (dst.type !== src.type || dst.count >= 64)) return false;
+  if (dst) dst.count += 1;
+  else s[key] = { type: src.type, count: 1 };
+  src.count -= 1;
+  if (src.count <= 0) s.inventory[invIdx] = null;
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function takeFurnaceSlot(s: SurvivalState, target: "input" | "fuel" | "output"): boolean {
+  const key = target === "input" ? "furnaceInput" : target === "fuel" ? "furnaceFuel" : "furnaceOutput";
+  const src = s[key];
+  if (!src || src.count <= 0 || !canFitInInventory(s, src.type, src.count)) return false;
+  addToInventory(s, src.type, src.count);
+  s[key] = null;
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function smeltFurnace(s: SurvivalState): boolean {
+  if (!s.furnaceInput || s.furnaceInput.type !== "raw_iron" || s.furnaceInput.count <= 0) return false;
+  if (s.furnaceOutput && (s.furnaceOutput.type !== "iron_ingot" || s.furnaceOutput.count >= 64)) return false;
+  if (s.furnaceFuelLeft <= 0) {
+    if (!s.furnaceFuel || s.furnaceFuel.count <= 0) return false;
+    const power = FUEL_POWER[s.furnaceFuel.type];
+    if (!power) return false;
+    s.furnaceFuel.count -= 1;
+    if (s.furnaceFuel.count <= 0) s.furnaceFuel = null;
+    s.furnaceFuelLeft = power;
+  }
+  s.furnaceFuelLeft -= 1;
+  s.furnaceInput.count -= 1;
+  if (s.furnaceInput.count <= 0) s.furnaceInput = null;
+  if (s.furnaceOutput) s.furnaceOutput.count += 1;
+  else s.furnaceOutput = { type: "iron_ingot", count: 1 };
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function returnFurnaceToInventory(s: SurvivalState): void {
+  takeFurnaceSlot(s, "input");
+  takeFurnaceSlot(s, "fuel");
+  takeFurnaceSlot(s, "output");
+}
+
 export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
   return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
 }
@@ -339,10 +444,19 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (mode === "mine") {
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
     s.placedSolidTiles.delete(tileKey(tx, ty));
-    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); spawnBlockParticles(s, tx, ty, target); return true;
+    spawnBlockParticles(s, tx, ty, target);
+    const held = s.inventory[s.selectedSlot]?.type;
+    if (target === "iron_ore") {
+      if (held === "stone_pickaxe") {
+        s.drops.push({ id: s.nextDropId++, type: "raw_iron", x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
+      }
+      return true;
+    }
+    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
+    return true;
   }
   const slot = s.inventory[s.selectedSlot];
-  if (!slot || slot.count <= 0 || slot.type === "stick" || target !== "air") return false;
+  if (!slot || slot.count <= 0 || NON_PLACEABLE.has(slot.type) || target !== "air") return false;
   const bx = tx * TILE_SIZE, by = ty * TILE_SIZE;
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
