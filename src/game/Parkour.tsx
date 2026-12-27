@@ -49,6 +49,10 @@ import {
   interactSurvivalAtScreen,
   isCraftingTableAtScreen,
   isFurnaceAtScreen,
+  chestKeyAtScreen,
+  getChestSlots,
+  putInvToChest,
+  takeChestSlot,
   putInvToFurnace,
   returnFurnaceToInventory,
   smeltFurnace,
@@ -194,6 +198,7 @@ function ParkourGame() {
   );
   const [survivalCraftMode, setSurvivalCraftMode] = useState<2 | 3>(2);
   const [survivalFurnaceOpen, setSurvivalFurnaceOpen] = useState(false);
+  const [openChestKey, setOpenChestKey] = useState<string | null>(null);
   const [furnaceUI, setFurnaceUI] = useState<{
     input: InventorySlot | null;
     fuel: InventorySlot | null;
@@ -1204,6 +1209,7 @@ function ParkourGame() {
                   survivalRef.current = null;
                   setSurvivalInvOpen(false);
                   setSurvivalFurnaceOpen(false);
+                  setOpenChestKey(null);
                   setIsSurvival(false);
                   changeStatus("ready");
                 }}>サバイバルを終了</button>
@@ -1368,6 +1374,8 @@ function ParkourGame() {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
                   const mode = e.button === 2 ? "place" : survivalTool;
+                  const chestKey = chestKeyAtScreen(survivalRef.current, sx, sy);
+                  if (chestKey && mode === "place") { setOpenChestKey(chestKey); tone(390, 0, 0.06); return; }
                   if (mode === "place" && isCraftingTableAtScreen(survivalRef.current, sx, sy)) {
                     tone(440, 0, 0.06);
                     openSurvivalCraft(3);
@@ -1423,6 +1431,22 @@ function ParkourGame() {
                 {!survivalInvOpen && survivalSlots[survivalSelected] && (
                   <div className="survival-item-name" role="status" aria-live="polite">
                     {BLOCK_LABELS[survivalSlots[survivalSelected]!.type]}
+                  </div>
+                )}
+                {openChestKey && survivalRef.current && (
+                  <div className="survival-inventory" role="dialog" aria-label="チェスト">
+                    <div className="survival-inv-head"><span>チェスト（クリックで取り出し／持ち物をクリックで1個預ける）</span><button type="button" onClick={() => setOpenChestKey(null)}>閉じる</button></div>
+                    <div className="survival-inv-grid" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))" }}>
+                      {getChestSlots(survivalRef.current, openChestKey).map((slot, i) => <button key={i} type="button" className="survival-slot" title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { const sv = survivalRef.current; if (sv && takeChestSlot(sv, openChestKey, i)) { tone(280, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
+                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                      </button>)}
+                    </div>
+                    <div className="survival-inv-selected">持ち物（タップでチェストへ1個預ける）</div>
+                    <div className="survival-inv-grid">
+                      {survivalSlots.map((slot, idx) => <button key={idx} type="button" className="survival-slot" title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { const sv = survivalRef.current; if (sv && putInvToChest(sv, idx, openChestKey)) { tone(360, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
+                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                      </button>)}
+                    </div>
                   </div>
                 )}
                 {survivalFurnaceOpen && (
