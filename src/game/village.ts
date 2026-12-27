@@ -16,7 +16,7 @@ export function villageStartChunk(region: number, seed: number): number | null {
 }
 
 const STYLE: Record<BiomeType, { wall: BlockType; roof: BlockType; flat?: boolean } | null> = {
-  plains: { wall: "wood", roof: "plank" },
+  plains: { wall: "plank_wall", roof: "plank" },
   desert: { wall: "sandstone_wall", roof: "sandstone", flat: true },
   snow: { wall: "snow_wall", roof: "spruce_plank" },
   mountains: { wall: "spruce_wall", roof: "spruce_plank" },
@@ -28,24 +28,27 @@ export type ChestKind = "house" | "smith";
 
 function build(biome: BiomeType, g: number, put: Put, chest: (x: number, y: number, k: ChestKind) => void): void {
   const st = STYLE[biome]!;
-  const house = (x: number, width: number, roof: BlockType, flat?: boolean) => {
-    for (let dy = 1; dy <= 3; dy++) { put(x, g - dy, st.wall); put(x + width - 1, g - dy, st.wall); }
-    for (let i = 0; i < width; i++) put(x + i, g - 4, roof);
-    if (flat) { put(x, g - 5, roof); put(x + width - 1, g - 5, roof); }
-    else for (let i = 1; i < width - 1; i++) put(x + i, g - 5, roof);
+  const house = (x: number, kind: ChestKind) => {
+    const wall: BlockType = st.wall, roof: BlockType = kind === "smith" ? "stone" : st.roof;
+    for (let i = 0; i < 7; i++) put(x + i, g, roof);
+    for (let dy = 2; dy <= 5; dy++) { put(x, g - dy, wall); put(x + 6, g - dy, wall); }
+    put(x + 6, g - 1, wall);
+    [7, 7, 5, 3, 1].forEach((w, row) => {
+      for (let i = 0; i < w; i++) put(x + (7 - w) / 2 + i, g - 6 - row, roof);
+    });
+    put(x + 5, g - 1, "crafting_table"); put(x + 5, g - 2, "furnace"); chest(x + 5, g - 3, kind);
   };
   const farm = (x: number, crop: BlockType) => {
     for (let i = 0; i < 5; i++) { put(x + i, g - 1, crop); put(x + i, g, "dirt"); }
   };
-  house(2, 6, st.roof, st.flat); chest(6, g - 1, "house");
+  house(2, "house");
   farm(10, "wheat");
   // 井戸
   put(18, g - 1, "stone"); put(21, g - 1, "stone");
   for (let i = 18; i <= 21; i++) put(i, g - 4, st.roof);
-  // 鍛冶屋
-  house(25, 8, "stone", true); put(27, g - 1, "furnace"); chest(31, g - 1, "smith");
-  house(35, 6, st.roof, st.flat); chest(36, g - 1, "house");
-  farm(42, "potato");
+  house(25, "smith");
+  house(35, "house");
+  farm(43, "potato");
 }
 
 export function placeVillage(
