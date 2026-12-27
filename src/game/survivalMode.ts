@@ -29,7 +29,7 @@ const WALL_SLIDE_MAX = 175;
 const WALL_KICK_VX = 310;
 const WALL_KICK_VY = -520;
 export interface DroppedItem { id: number; type: BlockType; x: number; y: number; vx: number; vy: number; age: number; }
-export interface InventorySlot { type: BlockType; count: number; }
+export interface InventorySlot { type: BlockType; count: number; chestId?: string; }
 export interface SurvivalState {
   world: SurvivalWorld;
   x: number;
@@ -64,6 +64,9 @@ export interface SurvivalState {
   furnaceFuel: InventorySlot | null;
   furnaceOutput: InventorySlot | null;
   furnaceFuelLeft: number;
+  chestContents: Map<string, (InventorySlot | null)[]>;
+  chestItemContents: Map<string, (InventorySlot | null)[]>;
+  nextChestId: number;
   equipment: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   editedTiles: Map<string, BlockType>;
 }
@@ -124,6 +127,9 @@ export function createSurvivalState(seed?: number): SurvivalState {
     furnaceFuel: null,
     furnaceOutput: null,
     furnaceFuelLeft: 0,
+    chestContents: new Map(),
+    chestItemContents: new Map(),
+    nextChestId: 1,
     equipment: { head: null, chest: null, legs: null, feet: null },
     editedTiles: new Map(),
   };
@@ -174,7 +180,7 @@ export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): b
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
   let remain = amount;
   for (const slot of s.inventory) {
-    if (slot && slot.type === type && slot.count < 64) {
+    if (slot && slot.type === type && !slot.chestId && slot.count < 64) {
       const add = Math.min(64 - slot.count, remain);
       slot.count += add;
       remain -= add;
@@ -479,6 +485,47 @@ const FUEL_POWER: Partial<Record<BlockType, number>> = {
   stick: 1,
 };
 
+export const CHEST_SIZE = 27;
+export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
+  let slots = s.chestContents.get(key);
+  if (!slots) { slots = Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots); }
+  return slots;
+}
+export function chestKeyAtScreen(s: SurvivalState, sx: number, sy: number): string | null {
+  const { wx, wy } = screenToWorld(s, sx, sy);
+  const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
+  const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
+  const tcx = tx * TILE_SIZE + TILE_SIZE * 0.5, tcy = ty * TILE_SIZE + TILE_SIZE * 0.5;
+  if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return null;
+  return s.world.getBlockAtTile(tx, ty) === "chest" ? tileKey(tx, ty) : null;
+}
+export function isChestAtScreen(s: SurvivalState, sx: number, sy: number): boolean { return chestKeyAtScreen(s, sx, sy) !== null; }
+export function putInvToChest(s: SurvivalState, invIdx: number, key: string): boolean {
+  const src = s.inventory[invIdx];
+  if (!src || src.count <= 0 || src.chestId) return false;
+  const slots = getChestSlots(s, key);
+  let dst = slots.find((sl) => sl && sl.type === src.type && !sl.chestId && sl.count < 64);
+  if (!dst) { const empty = slots.findIndex((sl) => !sl); if (empty < 0) return false; slots[empty] = { type: src.type, count: 0 }; dst = slots[empty]!; }
+  dst.count++; src.count--; if (src.count <= 0) s.inventory[invIdx] = null;
+  s.inventoryVersion++; return true;
+}
+export function takeChestSlot(s: SurvivalState, key: string, slotIdx: number): boolean {
+  const slots = getChestSlots(s, key), src = slots[slotIdx];
+  if (!src || src.count <= 0 || !canFitInInventory(s, src.type, src.count)) return false;
+  addToInventory(s, src.type, src.count); slots[slotIdx] = null; s.inventoryVersion++; return true;
+}
+function mineChest(s: SurvivalState, tx: number, ty: number): boolean {
+  const key = tileKey(tx, ty), contents = s.chestContents.get(key);
+  const hasItems = !!contents && contents.some((c) => c && c.count > 0);
+  if (hasItems && !s.inventory.some((sl) => !sl)) return false;
+  if (!s.world.setBlockAtTile(tx, ty, "air")) return false;
+  s.placedSolidTiles.delete(key); s.editedTiles.set(key, "air"); spawnBlockParticles(s, tx, ty, "chest"); s.chestContents.delete(key);
+  if (hasItems) {
+    const chestId = `c${s.nextChestId++}`; s.chestItemContents.set(chestId, contents!);
+    const empty = s.inventory.findIndex((sl) => !sl); s.inventory[empty] = { type: "chest", count: 1, chestId }; s.inventoryVersion++; return true;
+  }
+  s.drops.push({ id: s.nextDropId++, type: "chest", x: tx * TILE_SIZE + TILE_SIZE * 0.5, y: ty * TILE_SIZE + TILE_SIZE * 0.5, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); return true;
+}
 export function isFurnaceAtScreen(s: SurvivalState, sx: number, sy: number): boolean {
   const { wx, wy } = screenToWorld(s, sx, sy);
   const tx = Math.floor(wx / TILE_SIZE), ty = Math.floor(wy / TILE_SIZE);
@@ -566,6 +613,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
   const target = s.world.getBlockAtTile(tx, ty);
   if (mode === "mine") {
+    if (target === "chest") return mineChest(s, tx, ty);
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
     s.placedSolidTiles.delete(tileKey(tx, ty));
     s.editedTiles.set(tileKey(tx, ty), "air");
@@ -897,6 +945,9 @@ interface SurvivalSaveData {
   selectedSlot: number;
   inventory: (InventorySlot | null)[];
   furnaceFuelLeft: number;
+  chestContents?: [string, (InventorySlot | null)[]][];
+  chestItemContents?: [string, (InventorySlot | null)[]][];
+  nextChestId?: number;
   equipment?: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   placedSolidTiles: string[];
   edits: [number, number, BlockType][];
@@ -913,8 +964,11 @@ export function saveSurvivalState(s: SurvivalState): boolean {
     const data: SurvivalSaveData = {
       v: 1, seed: s.seed, x: s.x, y: s.y, facing: s.facing,
       selectedSlot: s.selectedSlot,
-      inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count } : null)),
+      inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count, chestId: slot.chestId } : null)),
       furnaceFuelLeft: s.furnaceFuelLeft,
+      chestContents: Array.from(s.chestContents.entries()),
+      chestItemContents: Array.from(s.chestItemContents.entries()),
+      nextChestId: s.nextChestId,
       equipment: { ...s.equipment },
       placedSolidTiles: Array.from(s.placedSolidTiles), edits,
     };
@@ -938,11 +992,16 @@ export function loadSurvivalState(): SurvivalState | null {
       s.inventory = Array.from({ length: INVENTORY_SIZE }, (_, i) => {
         const slot = data.inventory![i];
         return slot && typeof slot.count === "number" && slot.count > 0 && slot.type in BLOCK_LABELS
-          ? { type: slot.type, count: Math.min(64, Math.floor(slot.count)) }
+          ? { type: slot.type, count: Math.min(64, Math.floor(slot.count)), chestId: slot.chestId }
           : null;
       });
     }
     if (typeof data.furnaceFuelLeft === "number" && data.furnaceFuelLeft > 0) s.furnaceFuelLeft = Math.floor(data.furnaceFuelLeft);
+    for (const [source, target] of [[data.chestContents, s.chestContents], [data.chestItemContents, s.chestItemContents]] as const) {
+      if (!Array.isArray(source)) continue;
+      for (const [key, slots] of source) if (typeof key === "string" && Array.isArray(slots) && slots.length === CHEST_SIZE) target.set(key, slots.map((sl) => sl && typeof sl.count === "number" && sl.type in BLOCK_LABELS ? { type: sl.type, count: Math.min(64, Math.max(0, Math.floor(sl.count))) } : null));
+    }
+    if (typeof data.nextChestId === "number" && data.nextChestId > 0) s.nextChestId = Math.floor(data.nextChestId);
     if (data.equipment) {
       const eq = data.equipment;
       for (const part of ["head", "chest", "legs", "feet"] as const) {
