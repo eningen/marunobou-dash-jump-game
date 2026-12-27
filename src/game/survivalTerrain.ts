@@ -1,4 +1,5 @@
 // src/game/survivalTerrain.ts
+import { placeVillage, villageLoot } from "./village";
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
 export const TILE_SIZE = 40;
@@ -54,7 +55,9 @@ export type BlockType =
   | "glowstone"
   | "portal"
   | "diamond_pickaxe"
-  | "igniter";
+  | "igniter"
+  | "bread" | "apple" | "potato" | "wheat" | "emerald"
+  | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank";
 
 export type Dimension = "overworld" | "nether";
 
@@ -116,6 +119,16 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   glowstone: { fill: "#d9a13b", top: "#ffe27a", solid: true, breakable: true },
   portal: { fill: "#7b2fbe", top: "#c58cff", solid: false, breakable: false },
   diamond_pickaxe: { fill: "#35c9dc", top: "#c9fcff", solid: false, breakable: false },
+  bread: { fill: "#c48a3a", top: "#e8bc6a", solid: false, breakable: false },
+  apple: { fill: "#d33a32", top: "#5fae4a", solid: false, breakable: false },
+  potato: { fill: "#c9a25a", top: "#5fae4a", solid: false, breakable: true },
+  wheat: { fill: "#d8b84a", top: "#f0da78", solid: false, breakable: true },
+  emerald: { fill: "#22b765", top: "#9dffc4", solid: false, breakable: false },
+  sandstone: { fill: "#cfae72", top: "#e6cc94", solid: true, breakable: true },
+  sandstone_wall: { fill: "#b99a64", top: "#d8be88", solid: false, breakable: true },
+  snow_wall: { fill: "#b8ccd9", top: "#dcebf4", solid: false, breakable: true },
+  spruce_wall: { fill: "#4a3220", top: "#6a4a30", solid: false, breakable: true },
+  spruce_plank: { fill: "#6f4a2a", top: "#8d6238", solid: true, breakable: true },
   igniter: { fill: "#8b9099", top: "#ffb347", solid: false, breakable: false },
 };
 
@@ -301,6 +314,9 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
       }
     }
   }
+
+  // 4) 村
+  placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));
 
   return { cx, seed, biome, blocks, surfaceY };
 }
