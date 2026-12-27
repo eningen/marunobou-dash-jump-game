@@ -165,7 +165,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石", crafting_table: "作業台",
   stick: "棒",
   stone_pickaxe: "石のツルハシ", raw_iron: "鉄の原石",
-  iron_ingot: "鉄インゴット", furnace: "かまど",
+  iron_ingot: "鉄インゴット", raw_gold: "金の原石", gold_ingot: "金インゴット", diamond: "ダイヤ", furnace: "かまど",
 iron_pickaxe: "鉄のツルハシ",
 iron_axe: "鉄の斧",
 iron_shovel: "鉄のシャベル",
@@ -421,7 +421,7 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
 }
 
 const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
-  "stick", "stone_pickaxe", "raw_iron", "iron_ingot",
+  "stick", "stone_pickaxe", "raw_iron", "iron_ingot", "raw_gold", "gold_ingot", "diamond",
   "iron_pickaxe",
   "iron_axe",
   "iron_shovel",
@@ -495,6 +495,11 @@ const FUEL_POWER: Partial<Record<BlockType, number>> = {
   stick: 1,
 };
 
+const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
+  raw_iron: "iron_ingot",
+  raw_gold: "gold_ingot",
+};
+
 export const CHEST_SIZE = 27;
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
@@ -548,7 +553,7 @@ export function isFurnaceAtScreen(s: SurvivalState, sx: number, sy: number): boo
 export function putInvToFurnace(s: SurvivalState, invIdx: number, target: "input" | "fuel"): boolean {
   const src = s.inventory[invIdx];
   if (!src || src.count <= 0) return false;
-  if (target === "input" && src.type !== "raw_iron") return false;
+  if (target === "input" && !SMELT_RESULT[src.type]) return false;
   if (target === "fuel" && !FUEL_POWER[src.type]) return false;
   const key = target === "input" ? "furnaceInput" : "furnaceFuel";
   const dst = s[key];
@@ -572,8 +577,9 @@ export function takeFurnaceSlot(s: SurvivalState, target: "input" | "fuel" | "ou
 }
 
 export function smeltFurnace(s: SurvivalState): boolean {
-  if (!s.furnaceInput || s.furnaceInput.type !== "raw_iron" || s.furnaceInput.count <= 0) return false;
-  if (s.furnaceOutput && (s.furnaceOutput.type !== "iron_ingot" || s.furnaceOutput.count >= 64)) return false;
+  const result = s.furnaceInput ? SMELT_RESULT[s.furnaceInput.type] : undefined;
+  if (!s.furnaceInput || !result || s.furnaceInput.count <= 0) return false;
+  if (s.furnaceOutput && (s.furnaceOutput.type !== result || s.furnaceOutput.count >= 64)) return false;
   if (s.furnaceFuelLeft <= 0) {
     if (!s.furnaceFuel || s.furnaceFuel.count <= 0) return false;
     const power = FUEL_POWER[s.furnaceFuel.type];
@@ -586,7 +592,7 @@ export function smeltFurnace(s: SurvivalState): boolean {
   s.furnaceInput.count -= 1;
   if (s.furnaceInput.count <= 0) s.furnaceInput = null;
   if (s.furnaceOutput) s.furnaceOutput.count += 1;
-  else s.furnaceOutput = { type: "iron_ingot", count: 1 };
+  else s.furnaceOutput = { type: result, count: 1 };
   s.inventoryVersion += 1;
   return true;
 }
@@ -629,13 +635,21 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     s.editedTiles.set(tileKey(tx, ty), "air");
     spawnBlockParticles(s, tx, ty, target);
     const held = s.inventory[s.selectedSlot]?.type;
+    const dropItem = (type: BlockType) =>
+      s.drops.push({ id: s.nextDropId++, type, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
     if (target === "iron_ore") {
-      if (held === "stone_pickaxe" || held === "iron_pickaxe") {
-        s.drops.push({ id: s.nextDropId++, type: "raw_iron", x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
-      }
+      if (held === "stone_pickaxe" || held === "iron_pickaxe") dropItem("raw_iron");
       return true;
     }
-    s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
+    if (target === "gold_ore") {
+      if (held === "iron_pickaxe") dropItem("raw_gold");
+      return true;
+    }
+    if (target === "diamond_ore") {
+      if (held === "iron_pickaxe") dropItem("diamond");
+      return true;
+    }
+    dropItem(target);
     return true;
   }
   const slot = s.inventory[s.selectedSlot];
