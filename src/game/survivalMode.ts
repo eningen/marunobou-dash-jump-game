@@ -1021,6 +1021,21 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
     for (let i = 0; i < 6; i++) rect(i % 2 ? "#373c43" : "#474d56", 0, rng() * S, S, 2 + Math.floor(rng() * 3));
     speckles(["#343940", "#4c535d"], 12, 2, 6);
   };
+  const toolHandle = () => {
+    for (let i = 0; i < 11; i++) {
+      rect("#7a522c", 8 + i * 2, 30 - i * 2, 5, 5);
+      rect("#5b3b1e", 8 + i * 2, 33 - i * 2, 5, 2);
+    }
+  };
+  const paintPickaxe = (base: string, hi: string, lo: string) => {
+    toolHandle();
+    rect(base, 10, 6, 20, 6);
+    rect(base, 6, 8, 6, 8);
+    rect(base, 28, 8, 6, 8);
+    rect(hi, 12, 6, 16, 2);
+    rect(lo, 6, 14, 6, 2);
+    rect(lo, 28, 14, 6, 2);
+  };
 
   switch (block) {
     case "grass": {
@@ -1193,6 +1208,148 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
       rect("#3a2a12", 19, 15, 2, 3);
       break;
     }
+    case "stick": {
+      for (let i = 0; i < 11; i++) {
+        rect("#8a5f33", 6 + i * 2, 30 - i * 2, 5, 5);
+        rect("#b78550", 8 + i * 2, 30 - i * 2, 3, 3);
+      }
+      break;
+    }
+    case "raw_iron": {
+      rect("#8d7765", 10, 12, 20, 18);
+      lumps(["#b9a18c", "#e2cbb5"], 7, 5, 9);
+      speckles(["#6f5c4c", "#f1e1cf"], 6, 2, 4);
+      break;
+    }
+    case "raw_gold": {
+      rect("#9c7420", 10, 12, 20, 18);
+      lumps(["#d9a93a", "#f7d867"], 7, 5, 9);
+      speckles(["#7d5a14", "#fff0a8"], 6, 2, 4);
+      break;
+    }
+    case "iron_ingot": {
+      rect("#7f8792", 6, 14, 28, 14);
+      rect("#c6ced8", 8, 12, 24, 12);
+      rect("#f4f8fc", 10, 12, 20, 4);
+      rect("#9aa2ae", 8, 24, 24, 3);
+      rect("#ffffff", 13, 16, 7, 2);
+      break;
+    }
+    case "gold_ingot": {
+      rect("#a87a20", 6, 14, 28, 14);
+      rect("#e8b636", 8, 12, 24, 12);
+      rect("#fff3ad", 10, 12, 20, 4);
+      rect("#b8862a", 8, 24, 24, 3);
+      rect("#fffbe0", 13, 16, 7, 2);
+      break;
+    }
+    case "diamond": {
+      rect("#1b8b9c", 12, 26, 16, 4);
+      rect("#35c9dc", 12, 8, 16, 4);
+      rect("#35c9dc", 8, 12, 24, 4);
+      rect("#35c9dc", 6, 16, 28, 8);
+      rect("#35c9dc", 8, 24, 24, 4);
+      rect("#35c9dc", 12, 28, 16, 4);
+      rect("#b6fbff", 12, 8, 16, 3);
+      rect("#8bf1fb", 8, 12, 11, 4);
+      rect("#eafeff", 15, 15, 6, 5);
+      rect("#0f6c7a", 14, 30, 12, 2);
+      break;
+    }
+    case "stone_pickaxe": {
+      paintPickaxe("#8f96a0", "#c4cad3", "#5f666f");
+      break;
+    }
+    case "iron_pickaxe": {
+      paintPickaxe("#d9dde3", "#ffffff", "#9aa1ac");
+      break;
+    }
+    case "diamond_pickaxe": {
+      paintPickaxe("#35c9dc", "#c9fcff", "#1b8b9c");
+      break;
+    }
+    case "iron_axe": {
+      toolHandle();
+      rect("#d9dde3", 10, 8, 16, 8);
+      rect("#d9dde3", 8, 12, 6, 10);
+      rect("#ffffff", 12, 8, 12, 2);
+      rect("#9aa1ac", 10, 16, 12, 3);
+      break;
+    }
+    case "iron_shovel": {
+      toolHandle();
+      rect("#d9dde3", 23, 5, 12, 12);
+      rect("#d9dde3", 25, 3, 8, 4);
+      rect("#ffffff", 26, 6, 6, 4);
+      rect("#9aa1ac", 23, 15, 12, 2);
+      break;
+    }
+    case "iron_sword": {
+      for (let i = 0; i < 8; i++) {
+        rect("#d7dde5", 16 + i * 2, 24 - i * 2, 6, 6);
+        rect("#ffffff", 18 + i * 2, 24 - i * 2, 2, 2);
+      }
+      rect("#9aa1ac", 10, 24, 10, 4);
+      rect("#7a522c", 8, 28, 8, 4);
+      rect("#5b3b1e", 10, 32, 8, 4);
+      break;
+    }
+    case "iron_hoe": {
+      toolHandle();
+      rect("#d9dde3", 24, 6, 12, 5);
+      rect("#d9dde3", 31, 10, 5, 10);
+      rect("#ffffff", 24, 6, 12, 2);
+      rect("#9aa1ac", 31, 18, 5, 2);
+      break;
+    }
+    case "iron_helmet": {
+      rect("#cfd4db", 10, 8, 20, 16);
+      rect("#eef2f7", 12, 6, 16, 4);
+      rect("#9aa1ac", 8, 20, 24, 4);
+      rect("#cfd4db", 10, 24, 20, 8);
+      rect("#3a3f47", 14, 22, 12, 8);
+      break;
+    }
+    case "iron_chestplate": {
+      rect("#cfd4db", 8, 8, 24, 10);
+      rect("#cfd4db", 14, 8, 12, 22);
+      rect("#eef2f7", 10, 8, 20, 3);
+      rect("#9aa1ac", 8, 16, 24, 3);
+      rect("#7f8792", 18, 12, 4, 16);
+      rect("#9aa1ac", 14, 28, 12, 2);
+      break;
+    }
+    case "iron_leggings": {
+      rect("#cfd4db", 10, 8, 20, 8);
+      rect("#cfd4db", 10, 16, 8, 18);
+      rect("#cfd4db", 22, 16, 8, 18);
+      rect("#eef2f7", 12, 8, 16, 3);
+      rect("#9aa1ac", 10, 32, 8, 2);
+      rect("#9aa1ac", 22, 32, 8, 2);
+      break;
+    }
+    case "iron_boots": {
+      rect("#cfd4db", 8, 14, 10, 14);
+      rect("#cfd4db", 22, 14, 10, 14);
+      rect("#cfd4db", 6, 24, 14, 8);
+      rect("#cfd4db", 20, 24, 14, 8);
+      rect("#eef2f7", 8, 14, 10, 3);
+      rect("#eef2f7", 22, 14, 10, 3);
+      rect("#9aa1ac", 6, 30, 14, 2);
+      rect("#9aa1ac", 20, 30, 14, 2);
+      break;
+    }
+    case "igniter": {
+      rect("#8b9099", 6, 12, 12, 6);
+      rect("#8b9099", 4, 16, 6, 10);
+      rect("#8b9099", 6, 24, 12, 6);
+      rect("#c4cad3", 6, 12, 12, 2);
+      rect("#3a3d44", 22, 18, 12, 12);
+      rect("#5b6068", 24, 15, 8, 5);
+      rect("#ffb347", 26, 6, 4, 7);
+      rect("#fff1c9", 27, 7, 2, 4);
+      break;
+    }
     default: {
       const style = BLOCK_STYLES[block];
       rect(style.fill, 0, 0, S, S);
@@ -1225,6 +1382,34 @@ function drawPortalTile(ctx: CanvasRenderingContext2D, px: number, py: number): 
   ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
 }
 
+function getTileCanvas(block: BlockType, variant: number): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const key = `${block}:${variant}`;
+  const cached = tileTextureCache.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = TILE_SIZE;
+  canvas.height = TILE_SIZE;
+  const tctx = canvas.getContext("2d");
+  if (!tctx) return null;
+  paintBlockTexture(tctx, block, variant);
+  tileTextureCache.set(key, canvas);
+  return canvas;
+}
+
+const blockIconUrlCache = new Map<BlockType, string>();
+
+/** インベントリ等のUI用に、ワールドのブロックと同じテクスチャの画像（data URL）を返す */
+export function getBlockIconUrl(block: BlockType): string {
+  const cached = blockIconUrlCache.get(block);
+  if (cached !== undefined) return cached;
+  const canvas = getTileCanvas(block, 0);
+  if (!canvas) return "";
+  const url = canvas.toDataURL();
+  blockIconUrlCache.set(block, url);
+  return url;
+}
+
 function drawTile(
   ctx: CanvasRenderingContext2D,
   block: BlockType,
@@ -1238,25 +1423,7 @@ function drawTile(
   const tx = Math.round(px / TILE_SIZE);
   const ty = Math.round(py / TILE_SIZE);
   const variant = Math.floor(hashUnit(tx, ty, 977) * TEX_VARIANTS);
-  if (typeof document === "undefined") {
-    const style = BLOCK_STYLES[block];
-    ctx.fillStyle = style.fill;
-    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-    return;
-  }
-  const key = `${block}:${variant}`;
-  let tex = tileTextureCache.get(key);
-  if (!tex) {
-    const canvas = document.createElement("canvas");
-    canvas.width = TILE_SIZE;
-    canvas.height = TILE_SIZE;
-    const tctx = canvas.getContext("2d");
-    if (tctx) {
-      paintBlockTexture(tctx, block, variant);
-      tileTextureCache.set(key, canvas);
-      tex = canvas;
-    }
-  }
+  const tex = getTileCanvas(block, variant);
   if (tex) ctx.drawImage(tex, px, py);
   else {
     const style = BLOCK_STYLES[block];
@@ -1341,19 +1508,13 @@ export function drawSurvivalWorld(
   }
 
   for (const d of s.drops) {
-    const bob = Math.sin(d.age * 6) * 3, style = BLOCK_STYLES[d.type];
+    const bob = Math.sin(d.age * 6) * 3;
     const dx = d.x - 8, dy = d.y - 8 + bob;
-    if (d.type === "diamond_pickaxe") {
-      ctx.fillStyle = "#7a522c"; ctx.fillRect(dx + 6, dy + 4, 4, 12);
-      ctx.fillStyle = "#35c9dc"; ctx.fillRect(dx + 2, dy + 1, 12, 5);
-      ctx.fillStyle = "#c9fcff"; ctx.fillRect(dx + 3, dy + 1, 9, 2);
-      ctx.fillStyle = "#1b8b9c"; ctx.fillRect(dx + 2, dy + 5, 3, 2); ctx.fillRect(dx + 11, dy + 5, 3, 2);
-    } else if (d.type === "igniter") {
-      ctx.fillStyle = "#8b9099"; ctx.fillRect(dx + 3, dy + 5, 9, 8);
-      ctx.fillStyle = "#5e636c"; ctx.fillRect(dx + 3, dy + 10, 9, 2);
-      ctx.fillStyle = "#ffb347"; ctx.fillRect(dx + 7, dy + 1, 4, 6);
-      ctx.fillStyle = "#fff1c9"; ctx.fillRect(dx + 8, dy + 1, 2, 3);
+    const tex = getTileCanvas(d.type, 0);
+    if (tex) {
+      ctx.drawImage(tex, 0, 0, TILE_SIZE, TILE_SIZE, dx, dy, 16, 16);
     } else {
+      const style = BLOCK_STYLES[d.type];
       ctx.fillStyle = style.fill; ctx.fillRect(dx, dy, 16, 16);
       if (style.top) { ctx.fillStyle = style.top; ctx.fillRect(dx, dy, 16, 5); }
     }
