@@ -59,6 +59,7 @@ export interface SurvivalState {
   placedSolidTiles: Set<string>;
   inventoryVersion: number;
   craftGrid: (InventorySlot | null)[];
+  craftMode: 2 | 3;
 }
 
 const MOVE_SPEED = 265;
@@ -112,6 +113,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     placedSolidTiles: new Set(),
     inventoryVersion: 0,
     craftGrid: Array.from({ length: CRAFT_GRID_SIZE }, () => null),
+    craftMode: 2,
   };
 }
 
@@ -143,6 +145,7 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   bedrock: "岩盤", sand: "砂", snow: "雪", wood: "原木", leaves: "葉",
   cactus: "サボテン", plank: "板材", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
   gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石", crafting_table: "作業台",
+  stick: "棒",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -180,17 +183,52 @@ export function canFitInInventory(s: SurvivalState, type: BlockType, amount: num
   return false;
 }
 
-export function getCraftResult(grid: (InventorySlot | null)[]): CraftRecipeResult | null {
-  const filled = grid.filter((slot): slot is InventorySlot => slot !== null && slot.count > 0);
-  if (filled.length === 1 && filled[0]!.type === "wood") {
-    const c = filled[0]!.count;
+export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2): CraftRecipeResult | null {
+  const filled: { idx: number; slot: InventorySlot }[] = [];
+  for (let i = 0; i < size * size; i++) {
+    const slot = grid[i];
+    if (slot && slot.count > 0) filled.push({ idx: i, slot });
+  }
+
+  // 1) 原木 → 板材（ちょうど1マスだけ）
+  if (filled.length === 1 && filled[0]!.slot.type === "wood") {
+    const c = filled[0]!.slot.count;
     return { type: "plank", count: c * 4, consumePerSlot: c };
   }
-  if (filled.length === 4 && filled.every((slot) => slot.type === "plank")) {
-    const sets = Math.min(...filled.map((slot) => slot.count));
-    return { type: "crafting_table", count: sets, consumePerSlot: sets };
+
+  // 2) 板材 → 棒（同じ列に縦2マスだけ：左でも右でもOK、各2個なら8本）
+  if (filled.length === 2 && filled.every((f) => f.slot.type === "plank")) {
+    const a = filled[0]!;
+    const b = filled[1]!;
+    const ra = Math.floor(a.idx / size), ca = a.idx % size;
+    const rb = Math.floor(b.idx / size), cb = b.idx % size;
+    if (ca === cb && Math.abs(ra - rb) === 1) {
+      const sets = Math.min(a.slot.count, b.slot.count);
+      return { type: "stick", count: sets * 4, consumePerSlot: sets };
+    }
   }
+
+  // 3) 板材 → 作業台（2×2の四角形：2×2なら4マス全部、3×3ならどの2×2でもOK）
+  if (filled.length === 4 && filled.every((f) => f.slot.type === "plank")) {
+    const rows = filled.map((f) => Math.floor(f.idx / size));
+    const cols = filled.map((f) => f.idx % size);
+    const minR = Math.min(...rows), maxR = Math.max(...rows);
+    const minC = Math.min(...cols), maxC = Math.max(...cols);
+    if (maxR - minR === 1 && maxC - minC === 1) {
+      const sets = Math.min(...filled.map((f) => f.slot.count));
+      return { type: "crafting_table", count: sets, consumePerSlot: sets };
+    }
+  }
+
   return null;
+}
+
+export function setCraftMode(s: SurvivalState, mode: 2 | 3): void {
+  if (s.craftMode === mode && s.craftGrid.length === mode * mode) return;
+  returnCraftGridToInventory(s);
+  s.craftMode = mode;
+  s.craftGrid = Array.from({ length: mode * mode }, () => null);
+  s.inventoryVersion += 1;
 }
 
 export function moveInvToCraft(s: SurvivalState, invIdx: number, craftIdx: number, amount = 1): boolean {
@@ -293,7 +331,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); spawnBlockParticles(s, tx, ty, target); return true;
   }
   const slot = s.inventory[s.selectedSlot];
-  if (!slot || slot.count <= 0 || target !== "air") return false;
+  if (!slot || slot.count <= 0 || slot.type === "stick" || target !== "air") return false;
   const bx = tx * TILE_SIZE, by = ty * TILE_SIZE;
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
