@@ -29,7 +29,8 @@ export type BlockType =
   | "coal_ore"
   | "iron_ore"
   | "gold_ore"
-  | "diamond_ore";
+  | "diamond_ore"
+  | "crafting_table";
 
 export interface SurvivalChunk {
   cx: number;
@@ -65,6 +66,7 @@ export const BLOCK_STYLES: Record<BlockType, BlockStyle> = {
   iron_ore: { fill: "#727882", top: "#d4b49a", solid: true, breakable: true },
   gold_ore: { fill: "#6c737d", top: "#f5c542", solid: true, breakable: true },
   diamond_ore: { fill: "#3c4149", top: "#4ae8f5", solid: true, breakable: true },
+  crafting_table: { fill: "#8f6239", top: "#c79a63", solid: true, breakable: true },
 };
 
 const BIOMES: readonly BiomeType[] = ["plains", "forest", "desert", "mountains", "snow"];
