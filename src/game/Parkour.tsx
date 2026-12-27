@@ -80,6 +80,7 @@ import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
 import SurvivalHealth from "./SurvivalHealth";
+import { FOOD, eatSelected } from "./hunger";
 import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed, characterJumpVy, characterGravity } from "./characters";
 import type { CharacterId } from "./characters";
 type Status = "ready" | "playing" | "paused" | "won";
@@ -199,6 +200,7 @@ function ParkourGame() {
   const lastSurvivalHealthRef = useRef(MAX_HEALTH);
   const lastSurvivalDeathsRef = useRef(0);
   const [survivalHealth, setSurvivalHealth] = useState(MAX_HEALTH);
+  const [survivalHunger, setSurvivalHunger] = useState(20);
   const [survivalTool, setSurvivalTool] = useState<"mine" | "place">("mine");
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
@@ -696,6 +698,7 @@ function ParkourGame() {
             lastSurvivalSelRef.current = sv.selectedSlot;
             setSurvivalSelected(sv.selectedSlot);
           }
+          setSurvivalHunger(sv.hunger);
           if (sv.health !== lastSurvivalHealthRef.current || sv.deaths !== lastSurvivalDeathsRef.current) {
             if (sv.deaths !== lastSurvivalDeathsRef.current) {
               lastSurvivalDeathsRef.current = sv.deaths;
@@ -1442,9 +1445,12 @@ function ParkourGame() {
                 <div className="survival-mode-toggle">
                   <button type="button" className={survivalTool === "mine" ? "active" : ""} onClick={() => setSurvivalTool("mine")}>⛏️ 掘る</button>
                   <button type="button" className={survivalTool === "place" ? "active" : ""} onClick={() => setSurvivalTool("place")}>🧱 置く</button>
+                  {FOOD[survivalSlots[survivalSelected]?.type ?? ""] && (
+                    <button type="button" onClick={() => { if (survivalRef.current) eatSelected(survivalRef.current); }}>🍞 食べる</button>
+                  )}
                 </div>
                 <div className="survival-vitals">
-                <SurvivalHealth health={survivalHealth} />
+                <SurvivalHealth health={survivalHealth} hunger={survivalHunger} />
                 <div className="survival-hotbar" role="toolbar" aria-label="持ち物スロット">
                   {Array.from({ length: HOTBAR_SIZE }).map((_, idx) => {
                     const slot = survivalSlots[idx] ?? null;
