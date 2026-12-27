@@ -44,6 +44,11 @@ import {
   getCraftResult,
   interactSurvivalAtScreen,
   isCraftingTableAtScreen,
+  isFurnaceAtScreen,
+  putInvToFurnace,
+  returnFurnaceToInventory,
+  smeltFurnace,
+  takeFurnaceSlot,
   moveCraftToInv,
   moveInvToCraft,
   returnCraftGridToInventory,
@@ -180,6 +185,13 @@ function ParkourGame() {
     Array.from({ length: CRAFT_GRID_SIZE }, () => null),
   );
   const [survivalCraftMode, setSurvivalCraftMode] = useState<2 | 3>(2);
+  const [survivalFurnaceOpen, setSurvivalFurnaceOpen] = useState(false);
+  const [furnaceUI, setFurnaceUI] = useState<{
+    input: InventorySlot | null;
+    fuel: InventorySlot | null;
+    output: InventorySlot | null;
+    fuelLeft: number;
+  }>({ input: null, fuel: null, output: null, fuelLeft: 0 });
   const [survivalHeldInv, setSurvivalHeldInv] = useState<number | null>(null);
   const craftDragRef = useRef<{ kind: "inv" | "craft"; idx: number; startX: number; startY: number; moved: boolean } | null>(null);
   const [craftDragGhost, setCraftDragGhost] = useState<{ x: number; y: number; type: BlockType } | null>(null);
@@ -190,6 +202,12 @@ function ParkourGame() {
     setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
     setSurvivalCraft(sv.craftGrid.map((it) => (it ? { ...it } : null)));
     setSurvivalCraftMode(sv.craftMode);
+    setFurnaceUI({
+      input: sv.furnaceInput ? { ...sv.furnaceInput } : null,
+      fuel: sv.furnaceFuel ? { ...sv.furnaceFuel } : null,
+      output: sv.furnaceOutput ? { ...sv.furnaceOutput } : null,
+      fuelLeft: sv.furnaceFuelLeft,
+    });
   };
 
   const openSurvivalCraft = (mode: 2 | 3) => {
@@ -211,6 +229,20 @@ function ParkourGame() {
     setCraftDragGhost(null);
     craftDragRef.current = null;
     setSurvivalInvOpen(false);
+  };
+  const openSurvivalFurnace = () => {
+    setSurvivalInvOpen(false);
+    setSurvivalHeldInv(null);
+    syncSurvivalUI();
+    setSurvivalFurnaceOpen(true);
+  };
+  const closeSurvivalFurnace = () => {
+    if (survivalRef.current) {
+      returnFurnaceToInventory(survivalRef.current);
+      syncSurvivalUI();
+    }
+    setSurvivalHeldInv(null);
+    setSurvivalFurnaceOpen(false);
   };
   const [isSurvival, setIsSurvival] = useState(false);
   const [isBuilding, setIsBuilding] = useState(true);
@@ -1300,7 +1332,7 @@ function ParkourGame() {
               </div>
               <canvas
                 onPointerDown={(e) => {
-                  if (!isSurvivalRef.current || !survivalRef.current || survivalInvOpen) return;
+                  if (!isSurvivalRef.current || !survivalRef.current || (survivalInvOpen || survivalFurnaceOpen)) return;
                   e.preventDefault();
                   const rect = e.currentTarget.getBoundingClientRect();
                   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
@@ -1308,6 +1340,11 @@ function ParkourGame() {
                   if (mode === "place" && isCraftingTableAtScreen(survivalRef.current, sx, sy)) {
                     tone(440, 0, 0.06);
                     openSurvivalCraft(3);
+                    return;
+                  }
+                  if (mode === "place" && isFurnaceAtScreen(survivalRef.current, sx, sy)) {
+                    tone(390, 0, 0.06);
+                    openSurvivalFurnace();
                     return;
                   }
                   if (interactSurvivalAtScreen(survivalRef.current, sx, sy, mode)) {
@@ -1357,6 +1394,40 @@ function ParkourGame() {
                     {BLOCK_LABELS[survivalSlots[survivalSelected]!.type]}
                   </div>
                 )}
+                {survivalFurnaceOpen && (
+                  <div className="survival-inventory" role="dialog" aria-label="かまど">
+                    <div className="survival-inv-head">
+                      <span>かまど（残り燃料 {furnaceUI.fuelLeft}）</span>
+                      <button type="button" onClick={closeSurvivalFurnace}>閉じる</button>
+                    </div>
+                    <div className="survival-craft-area" aria-label="精錬スロット">
+                      <button type="button" className="survival-slot" title={furnaceUI.input ? BLOCK_LABELS[furnaceUI.input.type] : "鉄の原石を入れる"} onClick={() => {
+                        const sv = survivalRef.current; if (!sv) return;
+                        if (survivalHeldInv !== null && putInvToFurnace(sv, survivalHeldInv, "input")) { tone(360, 0, 0.04); syncSurvivalUI(); if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null); }
+                        else if (takeFurnaceSlot(sv, "input")) { tone(280, 0, 0.04); syncSurvivalUI(); }
+                      }}>
+                        {furnaceUI.input ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.input.type].fill, borderTop: `4px solid ${BLOCK_STYLES[furnaceUI.input.type].top}` }} /><span className="survival-count">{furnaceUI.input.count}</span></> : <span className="survival-slot-hint">原石</span>}
+                      </button>
+                      <button type="button" className="survival-slot" title={furnaceUI.fuel ? BLOCK_LABELS[furnaceUI.fuel.type] : "燃料（石炭・原木・板材・棒）"} onClick={() => {
+                        const sv = survivalRef.current; if (!sv) return;
+                        if (survivalHeldInv !== null && putInvToFurnace(sv, survivalHeldInv, "fuel")) { tone(360, 0, 0.04); syncSurvivalUI(); if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null); }
+                        else if (takeFurnaceSlot(sv, "fuel")) { tone(280, 0, 0.04); syncSurvivalUI(); }
+                      }}>
+                        {furnaceUI.fuel ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.fuel.type].fill, borderTop: BLOCK_STYLES[furnaceUI.fuel.type].top ? `4px solid ${BLOCK_STYLES[furnaceUI.fuel.type].top}` : undefined }} /><span className="survival-count">{furnaceUI.fuel.count}</span></> : <span className="survival-slot-hint">燃料</span>}
+                      </button>
+                      <button type="button" className="survival-smelt-btn" onClick={() => { const sv = survivalRef.current; if (sv && smeltFurnace(sv)) { tone(520, 0, 0.08); syncSurvivalUI(); } }}>🔥 焼く</button>
+                      <button type="button" className={`survival-slot survival-craft-result ${furnaceUI.output ? "ready" : ""}`} title={furnaceUI.output ? BLOCK_LABELS[furnaceUI.output.type] : "完成品"} onClick={() => { const sv = survivalRef.current; if (sv && takeFurnaceSlot(sv, "output")) { tone(560, 0, 0.08); syncSurvivalUI(); } }}>
+                        {furnaceUI.output ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.output.type].fill, borderTop: `4px solid ${BLOCK_STYLES[furnaceUI.output.type].top}` }} /><span className="survival-count">{furnaceUI.output.count}</span></> : <span className="survival-slot-hint">完成</span>}
+                      </button>
+                    </div>
+                    <div className="survival-inv-selected">{survivalHeldInv !== null && survivalSlots[survivalHeldInv] ? `${BLOCK_LABELS[survivalSlots[survivalHeldInv]!.type]} を選択中（原石／燃料をタップ）` : "持ち物から原石や燃料をタップして選択"}</div>
+                    <div className="survival-inv-grid">
+                      {survivalSlots.map((slot, idx) => <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""} ${survivalHeldInv === idx ? "held" : ""}`} title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); setSurvivalHeldInv((prev) => (prev === idx || !slot ? null : idx)); }}>
+                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                      </button>)}
+                    </div>
+                  </div>
+                )}
                 {survivalInvOpen && (() => {
                   const craftResult = getCraftResult(survivalCraft, survivalCraftMode);
                   const finishDrag = (e: React.PointerEvent) => {
@@ -1370,7 +1441,7 @@ function ParkourGame() {
                       const craftTarget = el?.closest("[data-craft-idx]") as HTMLElement | null;
                       const invTarget = el?.closest("[data-inv-idx]") as HTMLElement | null;
                       if (craftTarget) {
-                        const toIdx = Number(craftTarget.dataset.craftIdx);
+                        const toIdx = Number(craftTarget.dataset["craftIdx"]);
                         const ok = drag.kind === "inv" ? moveInvToCraft(sv, drag.idx, toIdx, 1) : swapCraftSlots(sv, drag.idx, toIdx);
                         if (ok) {
                           tone(360, 0, 0.04);
