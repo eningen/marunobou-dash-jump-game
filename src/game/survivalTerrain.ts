@@ -57,7 +57,7 @@ export type BlockType =
   | "diamond_pickaxe"
   | "igniter"
   | "bread" | "apple" | "potato" | "wheat" | "emerald"
-  | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank";
+  | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank" | "plank_wall";
 
 export type Dimension = "overworld" | "nether";
 
@@ -129,6 +129,7 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   snow_wall: { fill: "#b8ccd9", top: "#dcebf4", solid: false, breakable: true },
   spruce_wall: { fill: "#4a3220", top: "#6a4a30", solid: false, breakable: true },
   spruce_plank: { fill: "#6f4a2a", top: "#8d6238", solid: true, breakable: true },
+  plank_wall: { fill: "#9e7343", solid: false, breakable: true },
   igniter: { fill: "#8b9099", top: "#ffb347", solid: false, breakable: false },
 };
 
