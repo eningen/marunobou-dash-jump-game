@@ -1280,18 +1280,32 @@ function ParkourGame() {
                 <div className="survival-hotbar" role="toolbar" aria-label="持ち物スロット">
                   {Array.from({ length: HOTBAR_SIZE }).map((_, idx) => {
                     const slot = survivalSlots[idx] ?? null;
-                    return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
+                    const label = slot ? BLOCK_LABELS[slot.type] : "空";
+                    return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={label} aria-label={label} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
                       {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
                     </button>;
                   })}
-                  <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" onClick={() => setSurvivalInvOpen((v) => !v)}>・・・</button>
+                  <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" title="インベントリ" onClick={() => setSurvivalInvOpen((v) => !v)}>・・・</button>
                 </div>
+                {!survivalInvOpen && survivalSlots[survivalSelected] && (
+                  <div className="survival-item-name" role="status" aria-live="polite">
+                    {BLOCK_LABELS[survivalSlots[survivalSelected]!.type]}
+                  </div>
+                )}
                 {survivalInvOpen && <div className="survival-inventory" role="dialog" aria-label="インベントリ">
                   <div className="survival-inv-head"><span>インベントリ</span><button type="button" onClick={() => setSurvivalInvOpen(false)}>閉じる</button></div>
+                  <div className="survival-inv-selected">
+                    {survivalSlots[survivalSelected]
+                      ? `${BLOCK_LABELS[survivalSlots[survivalSelected]!.type]} × ${survivalSlots[survivalSelected]!.count}`
+                      : "空のスロット"}
+                  </div>
                   <div className="survival-inv-grid">
-                    {survivalSlots.map((slot, idx) => <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
-                      {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
-                    </button>)}
+                    {survivalSlots.map((slot, idx) => {
+                      const label = slot ? BLOCK_LABELS[slot.type] : "空";
+                      return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={label} aria-label={label} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
+                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                      </button>;
+                    })}
                   </div>
                 </div>}
               </div>
