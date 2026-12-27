@@ -2902,3 +2902,45 @@ footer button {
 .survival-craft-result { width:44px; height:44px; }
 .survival-craft-result.ready { border-color:#7ee787; background:rgba(78,168,84,.25); box-shadow:0 0 10px rgba(126,231,135,.35); }
 .survival-drag-ghost { position:fixed; width:28px; height:28px; border-radius:4px; transform:translate(-50%,-50%); pointer-events:none; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,.5); opacity:.9; }
+
+
+/* Compact survival inventory/crafting layout for mobile viewport */
+.survival-inventory {
+  width: min(356px, 94vw);
+  max-height: calc(100% - 88px);
+  overflow-y: auto;
+  padding: 6px 8px;
+}
+.survival-inv-head {
+  margin-bottom: 4px;
+  font-size: 12px;
+}
+.survival-craft-area {
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 4px;
+}
+.survival-craft-grid {
+  grid-template-columns: repeat(2, 30px);
+  gap: 3px;
+}
+.survival-inventory .survival-slot {
+  width: 30px;
+  height: 30px;
+}
+.survival-inventory .survival-swatch {
+  width: 18px;
+  height: 18px;
+}
+.survival-craft-result {
+  width: 34px !important;
+  height: 34px !important;
+}
+.survival-inv-selected {
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.survival-inv-grid {
+  gap: 3px;
+}
