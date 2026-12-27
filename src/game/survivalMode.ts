@@ -64,6 +64,7 @@ export interface SurvivalState {
   furnaceFuel: InventorySlot | null;
   furnaceOutput: InventorySlot | null;
   furnaceFuelLeft: number;
+  editedTiles: Map<string, BlockType>;
 }
 
 const MOVE_SPEED = 265;
@@ -122,6 +123,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     furnaceFuel: null,
     furnaceOutput: null,
     furnaceFuelLeft: 0,
+    editedTiles: new Map(),
   };
 }
 
@@ -444,6 +446,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (mode === "mine") {
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
     s.placedSolidTiles.delete(tileKey(tx, ty));
+    s.editedTiles.set(tileKey(tx, ty), "air");
     spawnBlockParticles(s, tx, ty, target);
     const held = s.inventory[s.selectedSlot]?.type;
     if (target === "iron_ore") {
@@ -461,6 +464,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
   s.placedSolidTiles.add(tileKey(tx, ty));
+  s.editedTiles.set(tileKey(tx, ty), slot.type);
   slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
   s.inventoryVersion += 1;
   spawnBlockParticles(s, tx, ty, slot.type);
@@ -739,4 +743,83 @@ export function drawSurvivalWorld(
   ctx.fillRect(10, 10, cachedLabelW + padX * 2, 26);
   ctx.fillStyle = "#f4f7ff";
   ctx.fillText(label, 10 + padX, 27);
+}
+
+
+const SURVIVAL_SAVE_KEY = "nighthop_survival_save_v1";
+
+interface SurvivalSaveData {
+  v: 1;
+  seed: number;
+  x: number;
+  y: number;
+  facing: 1 | -1;
+  selectedSlot: number;
+  inventory: (InventorySlot | null)[];
+  furnaceFuelLeft: number;
+  placedSolidTiles: string[];
+  edits: [number, number, BlockType][];
+}
+
+export function saveSurvivalState(s: SurvivalState): boolean {
+  try {
+    const edits: [number, number, BlockType][] = [];
+    for (const [k, type] of s.editedTiles.entries()) {
+      const [txStr, tyStr] = k.split(",");
+      const tx = Number(txStr), ty = Number(tyStr);
+      if (Number.isFinite(tx) && Number.isFinite(ty)) edits.push([tx, ty, type]);
+    }
+    const data: SurvivalSaveData = {
+      v: 1, seed: s.seed, x: s.x, y: s.y, facing: s.facing,
+      selectedSlot: s.selectedSlot,
+      inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count } : null)),
+      furnaceFuelLeft: s.furnaceFuelLeft,
+      placedSolidTiles: Array.from(s.placedSolidTiles), edits,
+    };
+    window.localStorage.setItem(SURVIVAL_SAVE_KEY, JSON.stringify(data));
+    return true;
+  } catch { return false; }
+}
+
+export function loadSurvivalState(): SurvivalState | null {
+  try {
+    const raw = window.localStorage.getItem(SURVIVAL_SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<SurvivalSaveData>;
+    if (data.v !== 1 || typeof data.seed !== "number") return null;
+    const s = createSurvivalState(data.seed);
+    if (typeof data.x === "number") s.x = data.x;
+    if (typeof data.y === "number") s.y = data.y;
+    if (data.facing === 1 || data.facing === -1) s.facing = data.facing;
+    if (typeof data.selectedSlot === "number") s.selectedSlot = Math.max(0, Math.min(INVENTORY_SIZE - 1, Math.floor(data.selectedSlot)));
+    if (Array.isArray(data.inventory)) {
+      s.inventory = Array.from({ length: INVENTORY_SIZE }, (_, i) => {
+        const slot = data.inventory![i];
+        return slot && typeof slot.count === "number" && slot.count > 0 && slot.type in BLOCK_LABELS
+          ? { type: slot.type, count: Math.min(64, Math.floor(slot.count)) }
+          : null;
+      });
+    }
+    if (typeof data.furnaceFuelLeft === "number" && data.furnaceFuelLeft > 0) s.furnaceFuelLeft = Math.floor(data.furnaceFuelLeft);
+    if (Array.isArray(data.placedSolidTiles)) s.placedSolidTiles = new Set(data.placedSolidTiles.filter((k) => typeof k === "string"));
+    if (Array.isArray(data.edits)) {
+      for (const entry of data.edits) {
+        if (!Array.isArray(entry) || entry.length !== 3) continue;
+        const [tx, ty, type] = entry;
+        if (typeof tx !== "number" || typeof ty !== "number" || !(type in BLOCK_LABELS)) continue;
+        s.world.setBlockAtTile(tx, ty, type);
+        s.editedTiles.set(tileKey(tx, ty), type);
+      }
+    }
+    s.camX = s.x - 240;
+    s.camY = Math.max(0, s.y - 220);
+    s.depthTiles = Math.max(0, Math.floor(s.y / TILE_SIZE));
+    s.coordRight = Number((s.x / RIGHT_COORD_SCALE).toFixed(1));
+    s.inventoryVersion += 1;
+    return s;
+  } catch { return null; }
+}
+
+export function clearSurvivalSave(): void {
+  try { window.localStorage.removeItem(SURVIVAL_SAVE_KEY); } catch { /* ignore */ }
 }
