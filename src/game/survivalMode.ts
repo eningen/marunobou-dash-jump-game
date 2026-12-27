@@ -50,6 +50,7 @@ export interface SurvivalState {
   inventory: (InventorySlot | null)[];
   selectedSlot: number;
   particles: { x: number; y: number; vx: number; vy: number; color: string; life: number }[];
+  placedSolidTiles: Set<string>;
 }
 
 const MOVE_SPEED = 265;
@@ -100,22 +101,28 @@ export function createSurvivalState(seed?: number): SurvivalState {
     drops: [], nextDropId: 1,
     inventory: Array.from({ length: INVENTORY_SIZE }, () => null), selectedSlot: 0,
     particles: [],
+    placedSolidTiles: new Set(),
   };
 }
 
-function isSolid(world: SurvivalWorld, tx: number, ty: number): boolean {
-  const block = world.getBlockAtTile(tx, ty);
-  return BLOCK_STYLES[block].solid;
+function tileKey(tx: number, ty: number): string {
+  return `${tx},${ty}`;
 }
 
-function collides(world: SurvivalWorld, x: number, y: number, w: number, h: number): boolean {
+function isSolid(s: SurvivalState, tx: number, ty: number): boolean {
+  const block = s.world.getBlockAtTile(tx, ty);
+  if (block === "air") return false;
+  return BLOCK_STYLES[block].solid || s.placedSolidTiles.has(tileKey(tx, ty));
+}
+
+function collides(s: SurvivalState, x: number, y: number, w: number, h: number): boolean {
   const minTx = Math.floor(x / TILE_SIZE);
   const maxTx = Math.floor((x + w - 0.01) / TILE_SIZE);
   const minTy = Math.floor(y / TILE_SIZE);
   const maxTy = Math.floor((y + h - 0.01) / TILE_SIZE);
   for (let ty = minTy; ty <= maxTy; ty++) {
     for (let tx = minTx; tx <= maxTx; tx++) {
-      if (isSolid(world, tx, ty)) return true;
+      if (isSolid(s, tx, ty)) return true;
     }
   }
   return false;
@@ -163,6 +170,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   const target = s.world.getBlockAtTile(tx, ty);
   if (mode === "mine") {
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
+    s.placedSolidTiles.delete(tileKey(tx, ty));
     s.drops.push({ id: s.nextDropId++, type: target, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 }); spawnBlockParticles(s, tx, ty, target); return true;
   }
   const slot = s.inventory[s.selectedSlot];
@@ -170,6 +178,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   const bx = tx * TILE_SIZE, by = ty * TILE_SIZE;
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
+  s.placedSolidTiles.add(tileKey(tx, ty));
   slot.count -= 1; if (slot.count <= 0) s.inventory[s.selectedSlot] = null;
   spawnBlockParticles(s, tx, ty, slot.type);
   return true;
@@ -180,7 +189,7 @@ function stepDrops(s: SurvivalState, dt: number): void {
     const d = s.drops[i]!; d.age += dt; d.vy = Math.min(460, d.vy + 900 * dt); d.vx *= 0.92;
     const nx = d.x + d.vx * dt, ny = d.y + d.vy * dt;
     const tx = Math.floor(nx / TILE_SIZE), ty = Math.floor((ny + 6) / TILE_SIZE);
-    if (!isSolid(s.world, tx, ty)) { d.x = nx; d.y = ny; } else { d.vy = 0; d.vx = 0; d.y = ty * TILE_SIZE - 8; }
+    if (!isSolid(s, tx, ty)) { d.x = nx; d.y = ny; } else { d.vy = 0; d.vx = 0; d.y = ty * TILE_SIZE - 8; }
     if (d.age > 0.18 && Math.hypot(d.x - pcx, d.y - pcy) < 48 && addToInventory(s, d.type, 1)) s.drops.splice(i, 1);
   }
 }
@@ -211,8 +220,8 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   }
 
   if (!s.grounded) {
-    const touchRight = collides(s.world, s.x + 2, s.y + 4, s.w, s.h - 8);
-    const touchLeft = collides(s.world, s.x - 2, s.y + 4, s.w, s.h - 8);
+    const touchRight = collides(s, s.x + 2, s.y + 4, s.w, s.h - 8);
+    const touchLeft = collides(s, s.x - 2, s.y + 4, s.w, s.h - 8);
     s.wallDir = touchRight ? 1 : touchLeft ? -1 : 0;
   } else s.wallDir = 0;
   // コヨーテタイム & 二段ジャンプ & 全壁キック
@@ -246,12 +255,12 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
 
   // X方向移動と衝突解決（1マス段差なら自動で軽く登れる補助付き）
   const nextX = Math.max(-SURVIVAL_BORDER_X, Math.min(SURVIVAL_BORDER_X - s.w, s.x + s.vx * clampedDt));
-  if (!collides(s.world, nextX, s.y, s.w, s.h)) {
+  if (!collides(s, nextX, s.y, s.w, s.h)) {
     s.x = nextX;
   } else {
     // 足元が地面にあって、1マス分だけ上へ避ければ通れる場合は少し押し上げ
     const stepUpY = s.y - TILE_SIZE;
-    if (s.grounded && stepUpY >= 0 && !collides(s.world, nextX, stepUpY, s.w, s.h)) {
+    if (s.grounded && stepUpY >= 0 && !collides(s, nextX, stepUpY, s.w, s.h)) {
       s.x = nextX;
       s.y = stepUpY;
     } else {
@@ -269,7 +278,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
 
   // Y方向移動と衝突解決（穴に入るとそのまま洞窟へ落ちる）
   const nextY = Math.max(0, Math.min(WORLD_BOTTOM_PX - s.h, s.y + s.vy * clampedDt));
-  if (!collides(s.world, s.x, nextY, s.w, s.h)) {
+  if (!collides(s, s.x, nextY, s.w, s.h)) {
     s.y = nextY;
     s.grounded = false;
   } else {
