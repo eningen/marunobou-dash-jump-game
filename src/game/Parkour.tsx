@@ -35,8 +35,24 @@ import {
 } from "lucide-react";
 import { createGame, levels, step, respawn, formatTime, timerPhase, timerRemaining, turretPhase, PLATFORM_TIMER, triggerFireDragon, HOLLOW_STEALTH_COOLDOWN } from "./engine";
 import { COMMAND_WORLD_LEVEL, createCommandWorldLevel, executeCommand, drawBuildGrid, placeBuildObject, removeBuildObjectNear } from "./commandWorld";
-import { BLOCK_LABELS, HOTBAR_SIZE, createSurvivalState, drawSurvivalWorld, interactSurvivalAtScreen, stepSurvival, type InventorySlot, type SurvivalState } from "./survivalMode";
-import { BLOCK_STYLES } from "./survivalTerrain";
+import {
+  BLOCK_LABELS,
+  CRAFT_GRID_SIZE,
+  HOTBAR_SIZE,
+  createSurvivalState,
+  drawSurvivalWorld,
+  getCraftResult,
+  interactSurvivalAtScreen,
+  moveCraftToInv,
+  moveInvToCraft,
+  returnCraftGridToInventory,
+  stepSurvival,
+  swapCraftSlots,
+  takeCraftResult,
+  type InventorySlot,
+  type SurvivalState,
+} from "./survivalMode";
+import { BLOCK_STYLES, type BlockType } from "./survivalTerrain";
 import { farCheckpointIndex } from "./farLands";
 import type { BuildTool } from "./commandWorld";
 import { commandWorldCoords, formatCommandCoords } from "./commandCoords";
@@ -158,6 +174,30 @@ function ParkourGame() {
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
   const [survivalSlots, setSurvivalSlots] = useState<(InventorySlot | null)[]>([]);
+  const [survivalCraft, setSurvivalCraft] = useState<(InventorySlot | null)[]>(() =>
+    Array.from({ length: CRAFT_GRID_SIZE }, () => null),
+  );
+  const [survivalHeldInv, setSurvivalHeldInv] = useState<number | null>(null);
+  const craftDragRef = useRef<{ kind: "inv" | "craft"; idx: number; startX: number; startY: number; moved: boolean } | null>(null);
+  const [craftDragGhost, setCraftDragGhost] = useState<{ x: number; y: number; type: BlockType } | null>(null);
+
+  const syncSurvivalUI = () => {
+    const sv = survivalRef.current;
+    if (!sv) return;
+    setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
+    setSurvivalCraft(sv.craftGrid.map((it) => (it ? { ...it } : null)));
+  };
+
+  const closeSurvivalInv = () => {
+    if (survivalRef.current) {
+      returnCraftGridToInventory(survivalRef.current);
+      syncSurvivalUI();
+    }
+    setSurvivalHeldInv(null);
+    setCraftDragGhost(null);
+    craftDragRef.current = null;
+    setSurvivalInvOpen(false);
+  };
   const [isSurvival, setIsSurvival] = useState(false);
   const [isBuilding, setIsBuilding] = useState(true);
   const isBuildingRef = useRef(true); isBuildingRef.current = isBuilding;
@@ -569,6 +609,7 @@ function ParkourGame() {
           if (sv.inventoryVersion !== lastSurvivalInvVerRef.current) {
             lastSurvivalInvVerRef.current = sv.inventoryVersion;
             setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
+            setSurvivalCraft(sv.craftGrid.map((it) => (it ? { ...it } : null)));
           }
         }
         raf = requestAnimationFrame(draw);
@@ -1290,29 +1331,104 @@ function ParkourGame() {
                       {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
                     </button>;
                   })}
-                  <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" title="インベントリ" onClick={() => setSurvivalInvOpen((v) => !v)}>・・・</button>
+                  <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" title="インベントリ" onClick={() => (survivalInvOpen ? closeSurvivalInv() : setSurvivalInvOpen(true))}>・・・</button>
                 </div>
                 {!survivalInvOpen && survivalSlots[survivalSelected] && (
                   <div className="survival-item-name" role="status" aria-live="polite">
                     {BLOCK_LABELS[survivalSlots[survivalSelected]!.type]}
                   </div>
                 )}
-                {survivalInvOpen && <div className="survival-inventory" role="dialog" aria-label="インベントリ">
-                  <div className="survival-inv-head"><span>インベントリ</span><button type="button" onClick={() => setSurvivalInvOpen(false)}>閉じる</button></div>
-                  <div className="survival-inv-selected">
-                    {survivalSlots[survivalSelected]
-                      ? `${BLOCK_LABELS[survivalSlots[survivalSelected]!.type]} × ${survivalSlots[survivalSelected]!.count}`
-                      : "空のスロット"}
-                  </div>
-                  <div className="survival-inv-grid">
-                    {survivalSlots.map((slot, idx) => {
-                      const label = slot ? BLOCK_LABELS[slot.type] : "空";
-                      return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={label} aria-label={label} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
-                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
-                      </button>;
-                    })}
-                  </div>
-                </div>}
+                {survivalInvOpen && (() => {
+                  const craftResult = getCraftResult(survivalCraft);
+                  const finishDrag = (e: React.PointerEvent) => {
+                    const drag = craftDragRef.current;
+                    craftDragRef.current = null;
+                    setCraftDragGhost(null);
+                    const sv = survivalRef.current;
+                    if (!drag || !sv) return;
+                    if (drag.moved) {
+                      const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+                      const craftTarget = el?.closest("[data-craft-idx]") as HTMLElement | null;
+                      const invTarget = el?.closest("[data-inv-idx]") as HTMLElement | null;
+                      if (craftTarget) {
+                        const toIdx = Number(craftTarget.dataset.craftIdx);
+                        const ok = drag.kind === "inv" ? moveInvToCraft(sv, drag.idx, toIdx, 1) : swapCraftSlots(sv, drag.idx, toIdx);
+                        if (ok) {
+                          tone(360, 0, 0.04);
+                          syncSurvivalUI();
+                          if (drag.kind === "inv" && !sv.inventory[drag.idx]) setSurvivalHeldInv(null);
+                        }
+                      } else if (invTarget && drag.kind === "craft") {
+                        if (moveCraftToInv(sv, drag.idx)) {
+                          tone(280, 0, 0.04);
+                          syncSurvivalUI();
+                        }
+                      }
+                      return;
+                    }
+                    if (drag.kind === "inv") {
+                      sv.selectedSlot = drag.idx;
+                      setSurvivalSelected(drag.idx);
+                      setSurvivalHeldInv((prev) => (prev === drag.idx || !sv.inventory[drag.idx] ? null : drag.idx));
+                    } else {
+                      if (survivalHeldInv !== null && moveInvToCraft(sv, survivalHeldInv, drag.idx, 1)) {
+                        tone(360, 0, 0.04);
+                        syncSurvivalUI();
+                        if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null);
+                      } else if (moveCraftToInv(sv, drag.idx)) {
+                        tone(280, 0, 0.04);
+                        syncSurvivalUI();
+                      }
+                    }
+                  };
+                  return (
+                    <div className="survival-inventory" role="dialog" aria-label="インベントリ"
+                      onPointerMove={(e) => {
+                        const drag = craftDragRef.current;
+                        const sv = survivalRef.current;
+                        if (!drag || !sv) return;
+                        if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) drag.moved = true;
+                        if (drag.moved) {
+                          const src = drag.kind === "inv" ? sv.inventory[drag.idx] : sv.craftGrid[drag.idx];
+                          if (src) setCraftDragGhost({ x: e.clientX, y: e.clientY, type: src.type });
+                        }
+                      }}
+                      onPointerUp={finishDrag}
+                      onPointerCancel={() => { craftDragRef.current = null; setCraftDragGhost(null); }}>
+                      <div className="survival-inv-head"><span>インベントリ・クラフト</span><button type="button" onClick={closeSurvivalInv}>閉じる</button></div>
+                      <div className="survival-craft-area" aria-label="2×2クラフト">
+                        <div className="survival-craft-grid">
+                          {survivalCraft.map((slot, idx) => {
+                            const label = slot ? BLOCK_LABELS[slot.type] : "クラフト空きマス";
+                            return <button key={idx} type="button" data-craft-idx={idx} className="survival-slot survival-craft-slot" title={label} aria-label={label}
+                              onPointerDown={(e) => { e.preventDefault(); craftDragRef.current = { kind: "craft", idx, startX: e.clientX, startY: e.clientY, moved: false }; }}>
+                              {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                            </button>;
+                          })}
+                        </div>
+                        <span className="survival-craft-arrow" aria-hidden="true">→</span>
+                        <button type="button" className={`survival-slot survival-craft-result ${craftResult ? "ready" : ""}`} title={craftResult ? BLOCK_LABELS[craftResult.type] : "完成品なし"} aria-label={craftResult ? `${BLOCK_LABELS[craftResult.type]}を${craftResult.count}個作る` : "完成品なし"} disabled={!craftResult}
+                          onClick={() => { const sv = survivalRef.current; if (sv && takeCraftResult(sv)) { tone(520, 0, 0.08); syncSurvivalUI(); } }}>
+                          {craftResult && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[craftResult.type].fill, borderTop: BLOCK_STYLES[craftResult.type].top ? `4px solid ${BLOCK_STYLES[craftResult.type].top}` : undefined }} /><span className="survival-count">{craftResult.count}</span></>}
+                        </button>
+                      </div>
+                      <div className="survival-inv-selected">
+                        {survivalSlots[survivalSelected] ? `${BLOCK_LABELS[survivalSlots[survivalSelected]!.type]} × ${survivalSlots[survivalSelected]!.count}` : "空のスロット"}
+                        {survivalHeldInv !== null && survivalSlots[survivalHeldInv] ? "（マスをタップで1個置く）" : ""}
+                      </div>
+                      <div className="survival-inv-grid">
+                        {survivalSlots.map((slot, idx) => {
+                          const label = slot ? BLOCK_LABELS[slot.type] : "空";
+                          return <button key={idx} type="button" data-inv-idx={idx} className={`survival-slot survival-drag-slot ${survivalSelected === idx ? "selected" : ""} ${survivalHeldInv === idx ? "held" : ""}`} title={label} aria-label={label}
+                            onPointerDown={(e) => { e.preventDefault(); craftDragRef.current = { kind: "inv", idx, startX: e.clientX, startY: e.clientY, moved: false }; }}>
+                            {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                          </button>;
+                        })}
+                      </div>
+                      {craftDragGhost && <span className="survival-drag-ghost" style={{ left: craftDragGhost.x, top: craftDragGhost.y, background: BLOCK_STYLES[craftDragGhost.type].fill, borderTop: BLOCK_STYLES[craftDragGhost.type].top ? `4px solid ${BLOCK_STYLES[craftDragGhost.type].top}` : undefined }} />}
+                    </div>
+                  );
+                })()}
               </div>
             )}
               {isCommandWorld && (status === "playing" || status === "paused") && (
