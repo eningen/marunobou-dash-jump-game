@@ -17,6 +17,12 @@ import {
 
 export const SURVIVAL_ZOOM = 0.62;
 export const HOTBAR_SIZE = 7;
+export const CRAFT_GRID_SIZE = 4;
+export interface CraftRecipeResult {
+  type: BlockType;
+  count: number;
+  consumePerSlot: number;
+}
 export const REACH_TILES = 5.5;
 const INVENTORY_SIZE = 21;
 const WALL_SLIDE_MAX = 175;
@@ -52,6 +58,7 @@ export interface SurvivalState {
   particles: { x: number; y: number; vx: number; vy: number; color: string; life: number }[];
   placedSolidTiles: Set<string>;
   inventoryVersion: number;
+  craftGrid: (InventorySlot | null)[];
 }
 
 const MOVE_SPEED = 265;
@@ -104,6 +111,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     particles: [],
     placedSolidTiles: new Set(),
     inventoryVersion: 0,
+    craftGrid: Array.from({ length: CRAFT_GRID_SIZE }, () => null),
   };
 }
 
@@ -133,17 +141,126 @@ function collides(s: SurvivalState, x: number, y: number, w: number, h: number):
 export const BLOCK_LABELS: Record<BlockType, string> = {
   air: "空気", grass: "草ブロック", dirt: "土", stone: "石", deepslate: "深層石",
   bedrock: "岩盤", sand: "砂", snow: "雪", wood: "原木", leaves: "葉",
-  cactus: "サボテン", plank: "木材の足場", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
-  gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石",
+  cactus: "サボテン", plank: "板材", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
+  gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石", crafting_table: "作業台",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
-  if (type === "air" || type === "bedrock") return false;
+  if (type === "air" || type === "bedrock" || amount <= 0) return false;
+  let remain = amount;
   for (const slot of s.inventory) {
-    if (slot && slot.type === type && slot.count < 64) { slot.count = Math.min(64, slot.count + amount); s.inventoryVersion += 1; return true; }
+    if (slot && slot.type === type && slot.count < 64) {
+      const add = Math.min(64 - slot.count, remain);
+      slot.count += add;
+      remain -= add;
+      if (remain === 0) { s.inventoryVersion += 1; return true; }
+    }
   }
-  const empty = s.inventory.findIndex((slot) => !slot);
-  if (empty < 0) return false;
-  s.inventory[empty] = { type, count: amount }; s.inventoryVersion += 1; return true;
+  while (remain > 0) {
+    const empty = s.inventory.findIndex((slot) => !slot);
+    if (empty < 0) {
+      if (remain < amount) s.inventoryVersion += 1;
+      return false;
+    }
+    const put = Math.min(64, remain);
+    s.inventory[empty] = { type, count: put };
+    remain -= put;
+  }
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function canFitInInventory(s: SurvivalState, type: BlockType, amount: number): boolean {
+  if (type === "air" || type === "bedrock" || amount <= 0) return false;
+  let cap = 0;
+  for (const slot of s.inventory) {
+    if (!slot) cap += 64;
+    else if (slot.type === type && slot.count < 64) cap += 64 - slot.count;
+    if (cap >= amount) return true;
+  }
+  return false;
+}
+
+export function getCraftResult(grid: (InventorySlot | null)[]): CraftRecipeResult | null {
+  const filled = grid.filter((slot): slot is InventorySlot => slot !== null && slot.count > 0);
+  if (filled.length === 1 && filled[0]!.type === "wood") {
+    const c = filled[0]!.count;
+    return { type: "plank", count: c * 4, consumePerSlot: c };
+  }
+  if (filled.length === 4 && filled.every((slot) => slot.type === "plank")) {
+    const sets = Math.min(...filled.map((slot) => slot.count));
+    return { type: "crafting_table", count: sets, consumePerSlot: sets };
+  }
+  return null;
+}
+
+export function moveInvToCraft(s: SurvivalState, invIdx: number, craftIdx: number, amount = 1): boolean {
+  const src = s.inventory[invIdx];
+  if (!src || src.count <= 0 || craftIdx < 0 || craftIdx >= CRAFT_GRID_SIZE) return false;
+  const dst = s.craftGrid[craftIdx];
+  if (dst && (dst.type !== src.type || dst.count >= 64)) return false;
+  const move = Math.min(amount, src.count, dst ? 64 - dst.count : 64);
+  if (move <= 0) return false;
+  if (dst) dst.count += move;
+  else s.craftGrid[craftIdx] = { type: src.type, count: move };
+  src.count -= move;
+  if (src.count <= 0) s.inventory[invIdx] = null;
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function moveCraftToInv(s: SurvivalState, craftIdx: number): boolean {
+  const src = s.craftGrid[craftIdx];
+  if (!src || src.count <= 0 || !canFitInInventory(s, src.type, src.count)) return false;
+  addToInventory(s, src.type, src.count);
+  s.craftGrid[craftIdx] = null;
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function swapCraftSlots(s: SurvivalState, fromIdx: number, toIdx: number): boolean {
+  if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= CRAFT_GRID_SIZE || toIdx >= CRAFT_GRID_SIZE) return false;
+  const a = s.craftGrid[fromIdx] ?? null;
+  const b = s.craftGrid[toIdx] ?? null;
+  if (!a) return false;
+  if (b && b.type === a.type && b.count < 64) {
+    const move = Math.min(a.count, 64 - b.count);
+    b.count += move;
+    a.count -= move;
+    if (a.count <= 0) s.craftGrid[fromIdx] = null;
+  } else {
+    s.craftGrid[toIdx] = a;
+    s.craftGrid[fromIdx] = b;
+  }
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function takeCraftResult(s: SurvivalState): boolean {
+  const res = getCraftResult(s.craftGrid);
+  if (!res || !canFitInInventory(s, res.type, res.count)) return false;
+  for (let i = 0; i < CRAFT_GRID_SIZE; i++) {
+    const slot = s.craftGrid[i];
+    if (!slot) continue;
+    slot.count -= res.consumePerSlot;
+    if (slot.count <= 0) s.craftGrid[i] = null;
+  }
+  addToInventory(s, res.type, res.count);
+  s.inventoryVersion += 1;
+  return true;
+}
+
+export function returnCraftGridToInventory(s: SurvivalState): void {
+  let changed = false;
+  for (let i = 0; i < CRAFT_GRID_SIZE; i++) {
+    const slot = s.craftGrid[i];
+    if (!slot) continue;
+    if (canFitInInventory(s, slot.type, slot.count)) {
+      addToInventory(s, slot.type, slot.count);
+      s.craftGrid[i] = null;
+      changed = true;
+    }
+  }
+  if (changed) s.inventoryVersion += 1;
 }
 export function screenToWorld(s: SurvivalState, sx: number, sy: number) {
   return { wx: sx / SURVIVAL_ZOOM + s.camX, wy: sy / SURVIVAL_ZOOM + s.camY };
