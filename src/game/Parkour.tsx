@@ -42,6 +42,10 @@ import {
   createSurvivalState,
   drawSurvivalWorld,
   getCraftResult,
+  isArmorItem,
+  equipFromInventory,
+  unequip,
+  getArmorPoints,
   interactSurvivalAtScreen,
   isCraftingTableAtScreen,
   isFurnaceAtScreen,
@@ -183,6 +187,8 @@ function ParkourGame() {
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
   const [survivalSlots, setSurvivalSlots] = useState<(InventorySlot | null)[]>([]);
+  const [survivalEquipment, setSurvivalEquipment] = useState<SurvivalState["equipment"]>({ head: null, chest: null, legs: null, feet: null });
+  const [survivalArmorPoints, setSurvivalArmorPoints] = useState(0);
   const [survivalCraft, setSurvivalCraft] = useState<(InventorySlot | null)[]>(() =>
     Array.from({ length: CRAFT_GRID_SIZE }, () => null),
   );
@@ -202,6 +208,8 @@ function ParkourGame() {
     const sv = survivalRef.current;
     if (!sv) return;
     setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
+    setSurvivalEquipment({ ...sv.equipment });
+    setSurvivalArmorPoints(getArmorPoints(sv));
     setSurvivalCraft(sv.craftGrid.map((it) => (it ? { ...it } : null)));
     setSurvivalCraftMode(sv.craftMode);
     setFurnaceUI({
@@ -1480,6 +1488,16 @@ function ParkourGame() {
                       return;
                     }
                     if (drag.kind === "inv") {
+                      const tapped = sv.inventory[drag.idx];
+                      if (tapped && isArmorItem(tapped.type)) {
+                        if (equipFromInventory(sv, drag.idx)) {
+                          tone(520, 0, 0.08);
+                          syncSurvivalUI();
+                          saveSurvivalState(sv);
+                          setSurvivalHeldInv(null);
+                        }
+                        return;
+                      }
                       sv.selectedSlot = drag.idx;
                       setSurvivalSelected(drag.idx);
                       setSurvivalHeldInv((prev) => (prev === drag.idx || !sv.inventory[drag.idx] ? null : drag.idx));
@@ -1509,6 +1527,18 @@ function ParkourGame() {
                       onPointerUp={finishDrag}
                       onPointerCancel={() => { craftDragRef.current = null; setCraftDragGhost(null); }}>
                       <div className="survival-inv-head"><span>{survivalCraftMode === 3 ? "作業台（3×3）" : "インベントリ・クラフト"}</span><button type="button" onClick={closeSurvivalInv}>閉じる</button></div>
+                                            <div className="survival-equipment-panel" aria-label="装備中の防具">
+                        <span className="survival-equipment-title">装備</span>
+                        {(["head", "chest", "legs", "feet"] as const).map((part) => {
+                          const label = { head: "頭", chest: "胴", legs: "脚", feet: "足" }[part];
+                          const type = survivalEquipment[part];
+                          return <button key={part} type="button" className="survival-slot survival-equipment-slot" title={type ? `${BLOCK_LABELS[type]}を外す` : `${label}（空）`} aria-label={type ? `${BLOCK_LABELS[type]}を外す` : `${label}装備なし`} disabled={!type}
+                            onClick={() => { const sv = survivalRef.current; if (sv && unequip(sv, part)) { tone(280, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
+                            {type ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[type].fill, borderTop: BLOCK_STYLES[type].top ? `4px solid ${BLOCK_STYLES[type].top}` : undefined }} /><span className="survival-equipment-label">{label}</span></> : <span className="survival-slot-hint">{label}</span>}
+                          </button>;
+                        })}
+                        <span className="survival-armor-points">防御 {survivalArmorPoints}</span>
+                      </div>
                       <div className="survival-craft-area" aria-label="2×2クラフト">
                         <div className={`survival-craft-grid ${survivalCraftMode === 3 ? "is-3x3" : ""}`}>
                           {survivalCraft.map((slot, idx) => {
