@@ -158,6 +158,15 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   stick: "棒",
   stone_pickaxe: "石のツルハシ", raw_iron: "鉄の原石",
   iron_ingot: "鉄インゴット", furnace: "かまど",
+iron_pickaxe: "鉄のツルハシ",
+iron_axe: "鉄の斧",
+iron_shovel: "鉄のシャベル",
+iron_sword: "鉄の剣",
+iron_hoe: "鉄のクワ",
+iron_helmet: "鉄のヘルメット",
+iron_chestplate: "鉄のチェストプレート",
+iron_leggings: "鉄のレギンス",
+iron_boots: "鉄のブーツ",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -252,6 +261,53 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     ) {
       const sets = Math.min(...[0, 1, 2, 3, 5, 6, 7, 8].map((i) => grid[i]!.count));
       return { type: "furnace", count: sets, consumePerSlot: sets };
+    }
+
+    const setsOf = (indices: number[]) => Math.min(...indices.map((i) => grid[i]!.count));
+    const matches = (items: Record<number, BlockType>, empty: number[] = []) =>
+      filled.length === Object.keys(items).length &&
+      Object.entries(items).every(([i, type]) => typeAt(Number(i)) === type) &&
+      empty.every((i) => typeAt(i) === null);
+
+    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" })) {
+      const sets = setsOf([0, 1, 2, 4, 7]);
+      return { type: "iron_pickaxe", count: sets, consumePerSlot: sets };
+    }
+    const axeA = matches({ 0: "iron_ingot", 1: "iron_ingot", 3: "iron_ingot", 4: "stick", 7: "stick" });
+    const axeB = matches({ 1: "iron_ingot", 2: "iron_ingot", 5: "iron_ingot", 3: "stick", 6: "stick" });
+    if (axeA || axeB) {
+      const sets = setsOf(axeA ? [0, 1, 3, 4, 7] : [1, 2, 5, 3, 6]);
+      return { type: "iron_axe", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 1: "iron_ingot", 4: "stick", 7: "stick" })) {
+      const sets = setsOf([1, 4, 7]);
+      return { type: "iron_shovel", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 1: "iron_ingot", 4: "iron_ingot", 7: "stick" })) {
+      const sets = setsOf([1, 4, 7]);
+      return { type: "iron_sword", count: sets, consumePerSlot: sets };
+    }
+    const hoeA = matches({ 0: "iron_ingot", 1: "iron_ingot", 4: "stick", 7: "stick" });
+    const hoeB = matches({ 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" });
+    if (hoeA || hoeB) {
+      const sets = setsOf(hoeA ? [0, 1, 4, 7] : [1, 2, 4, 7]);
+      return { type: "iron_hoe", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 5: "iron_ingot" })) {
+      const sets = setsOf([0, 1, 2, 3, 5]);
+      return { type: "iron_helmet", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 0: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 4: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 7: "iron_ingot", 8: "iron_ingot" }, [1])) {
+      const sets = setsOf([0, 2, 3, 4, 5, 6, 7, 8]);
+      return { type: "iron_chestplate", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 8: "iron_ingot" })) {
+      const sets = setsOf([0, 1, 2, 3, 5, 6, 8]);
+      return { type: "iron_leggings", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 3: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 8: "iron_ingot" })) {
+      const sets = setsOf([3, 5, 6, 8]);
+      return { type: "iron_boots", count: sets, consumePerSlot: sets };
     }
   }
 
@@ -348,6 +404,15 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
 
 const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "stick", "stone_pickaxe", "raw_iron", "iron_ingot",
+  "iron_pickaxe",
+  "iron_axe",
+  "iron_shovel",
+  "iron_sword",
+  "iron_hoe",
+  "iron_helmet",
+  "iron_chestplate",
+  "iron_leggings",
+  "iron_boots",
 ]);
 
 const FUEL_POWER: Partial<Record<BlockType, number>> = {
@@ -450,7 +515,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     spawnBlockParticles(s, tx, ty, target);
     const held = s.inventory[s.selectedSlot]?.type;
     if (target === "iron_ore") {
-      if (held === "stone_pickaxe") {
+      if (held === "stone_pickaxe" || held === "iron_pickaxe") {
         s.drops.push({ id: s.nextDropId++, type: "raw_iron", x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
       }
       return true;
