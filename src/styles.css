@@ -2881,6 +2881,7 @@ footer button {
   letter-spacing: 0.02em;
   pointer-events: none;
 }
+.survival-recipe-hint { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: rgba(126, 231, 135, .1); border: 1px solid rgba(126, 231, 135, .25); font-size: 11px; line-height: 1.45; color: #d9f7dc; }
 .survival-inv-selected {
   margin-bottom: 6px;
   padding: 4px 8px;

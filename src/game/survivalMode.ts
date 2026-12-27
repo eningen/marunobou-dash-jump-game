@@ -7,12 +7,14 @@ import {
   CHUNK_HEIGHT,
   CHUNK_PX,
   CHUNK_WIDTH,
+  NETHER_FLOOR_Y,
   SURVIVAL_BORDER_X,
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
   type BiomeType,
   type BlockType,
+  type Dimension,
 } from "./survivalTerrain";
 
 export const SURVIVAL_ZOOM = 0.62;
@@ -69,6 +71,13 @@ export interface SurvivalState {
   nextChestId: number;
   equipment: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   editedTiles: Map<string, BlockType>;
+  dimension: Dimension;
+  overworldWorld: SurvivalWorld;
+  netherWorld: SurvivalWorld;
+  overworldEdits: Map<string, BlockType>;
+  netherEdits: Map<string, BlockType>;
+  overworldReturn: { x: number; y: number } | null;
+  portalCooldown: number;
 }
 
 const MOVE_SPEED = 265;
@@ -93,10 +102,20 @@ const BIOME_LABELS: Record<BiomeType, string> = {
 
 export function createSurvivalState(seed?: number): SurvivalState {
   const world = new SurvivalWorld(seed ?? createRandomSeed());
+  const netherWorld = new SurvivalWorld(world.seed, "nether");
+  const overworldEdits = new Map<string, BlockType>();
+  const netherEdits = new Map<string, BlockType>();
   const spawn = world.getSpawnPoint();
   const biome = world.getChunk(0).biome;
   return {
     world,
+    dimension: "overworld",
+    overworldWorld: world,
+    netherWorld,
+    overworldEdits,
+    netherEdits,
+    overworldReturn: null,
+    portalCooldown: 0,
     x: spawn.x,
     y: spawn.y,
     vx: 0,
@@ -131,7 +150,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     chestItemContents: new Map(),
     nextChestId: 1,
     equipment: { head: null, chest: null, legs: null, feet: null },
-    editedTiles: new Map(),
+    editedTiles: overworldEdits,
   };
 }
 
@@ -176,6 +195,12 @@ iron_chestplate: "鉄のチェストプレート",
 iron_leggings: "鉄のレギンス",
 iron_boots: "鉄のブーツ",
   chest: "チェスト",
+  obsidian: "黒曜石",
+  netherrack: "ネザーラック",
+  glowstone: "グロウストーン",
+  portal: "ネザーポータル",
+  diamond_pickaxe: "ダイヤのツルハシ",
+  igniter: "火打ち石",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -250,7 +275,17 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     }
   }
 
-  // 4) 3×3限定レシピ
+  // 4) 火打ち石：鉄インゴット＋石炭鉱石（置き場所はどこでもOK・2×2でも3×3でも作れる）
+  if (
+    filled.length === 2 &&
+    filled.some((f) => f.slot.type === "iron_ingot") &&
+    filled.some((f) => f.slot.type === "coal_ore")
+  ) {
+    const sets = Math.min(...filled.map((f) => f.slot.count));
+    return { type: "igniter", count: sets, consumePerSlot: sets };
+  }
+
+  // 5) 3×3限定レシピ
   if (size === 3) {
     const typeAt = (i: number) => (grid[i] && grid[i]!.count > 0 ? grid[i]!.type : null);
     // 石のツルハシ：上段(0,1,2)=石、中央縦(4,7)=棒、他=空
@@ -290,6 +325,10 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" })) {
       const sets = setsOf([0, 1, 2, 4, 7]);
       return { type: "iron_pickaxe", count: sets, consumePerSlot: sets };
+    }
+    if (matches({ 0: "diamond", 1: "diamond", 2: "diamond", 4: "stick", 7: "stick" })) {
+      const sets = setsOf([0, 1, 2, 4, 7]);
+      return { type: "diamond_pickaxe", count: sets, consumePerSlot: sets };
     }
     const axeA = matches({ 0: "iron_ingot", 1: "iron_ingot", 3: "iron_ingot", 4: "stick", 7: "stick" });
     const axeB = matches({ 1: "iron_ingot", 2: "iron_ingot", 5: "iron_ingot", 3: "stick", 6: "stick" });
@@ -431,6 +470,8 @@ const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "iron_chestplate",
   "iron_leggings",
   "iron_boots",
+  "diamond_pickaxe",
+  "igniter",
 ]);
 
 const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">> = {
@@ -628,32 +669,37 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   const tcx = tx * TILE_SIZE + TILE_SIZE * 0.5, tcy = ty * TILE_SIZE + TILE_SIZE * 0.5;
   if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
   const target = s.world.getBlockAtTile(tx, ty);
+  const held = s.inventory[s.selectedSlot]?.type;
+  const hasPickaxe = held === "stone_pickaxe" || held === "iron_pickaxe" || held === "diamond_pickaxe";
   if (mode === "mine") {
     if (target === "chest") return mineChest(s, tx, ty);
+    // 黒曜石はダイヤのツルハシでしか壊せない（他の道具ではまるで歯が立たない）
+    if (target === "obsidian" && held !== "diamond_pickaxe") return false;
     if (target === "air" || !BLOCK_STYLES[target].breakable || !s.world.setBlockAtTile(tx, ty, "air")) return false;
     s.placedSolidTiles.delete(tileKey(tx, ty));
     s.editedTiles.set(tileKey(tx, ty), "air");
     spawnBlockParticles(s, tx, ty, target);
-    const held = s.inventory[s.selectedSlot]?.type;
     const dropItem = (type: BlockType) =>
       s.drops.push({ id: s.nextDropId++, type, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
     if (target === "iron_ore") {
-      if (held === "stone_pickaxe" || held === "iron_pickaxe") dropItem("raw_iron");
+      if (hasPickaxe) dropItem("raw_iron");
       return true;
     }
     if (target === "gold_ore") {
-      if (held === "iron_pickaxe") dropItem("raw_gold");
+      if (held === "iron_pickaxe" || held === "diamond_pickaxe") dropItem("raw_gold");
       return true;
     }
     if (target === "diamond_ore") {
-      if (held === "iron_pickaxe") dropItem("diamond");
+      if (held === "iron_pickaxe" || held === "diamond_pickaxe") dropItem("diamond");
       return true;
     }
     dropItem(target);
     return true;
   }
   const slot = s.inventory[s.selectedSlot];
-  if (!slot || slot.count <= 0 || NON_PLACEABLE.has(slot.type) || target !== "air") return false;
+  if (!slot || slot.count <= 0) return false;
+  if (slot.type === "igniter") return tryIgnitePortal(s, tx, ty);
+  if (NON_PLACEABLE.has(slot.type) || target !== "air") return false;
   const bx = tx * TILE_SIZE, by = ty * TILE_SIZE;
   if (bx < s.x + s.w && bx + TILE_SIZE > s.x && by < s.y + s.h && by + TILE_SIZE > s.y) return false;
   if (!s.world.setBlockAtTile(tx, ty, slot.type)) return false;
@@ -669,6 +715,115 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   spawnBlockParticles(s, tx, ty, slot.type);
   return true;
 }
+
+const PORTAL_MIN_W = 2;
+const PORTAL_MIN_H = 3;
+const PORTAL_MAX_W = 8;
+const PORTAL_MAX_H = 8;
+const NETHER_ARRIVAL = { x: 2 * TILE_SIZE + 8, y: NETHER_FLOOR_Y * TILE_SIZE - 36 };
+
+function floodPortalInterior(s: SurvivalState, sx: number, sy: number): { minX: number; maxX: number; minY: number; maxY: number } | null {
+  const start = s.world.getBlockAtTile(sx, sy);
+  if (start !== "air" && start !== "portal") return null;
+  const seen = new Set<string>();
+  const stack: [number, number][] = [[sx, sy]];
+  let minX = sx, maxX = sx, minY = sy, maxY = sy;
+  while (stack.length > 0) {
+    const [x, y] = stack.pop()!;
+    const k = tileKey(x, y);
+    if (seen.has(k)) continue;
+    const block = s.world.getBlockAtTile(x, y);
+    if (block !== "air" && block !== "portal") continue;
+    seen.add(k);
+    if (seen.size > 300) return null;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  const w = maxX - minX + 1;
+  const h = maxY - minY + 1;
+  if (w < PORTAL_MIN_W || h < PORTAL_MIN_H || w > PORTAL_MAX_W || h > PORTAL_MAX_H) return null;
+  if (seen.size !== w * h) return null;
+  return { minX, maxX, minY, maxY };
+}
+
+/** 火打ち石で黒曜石の枠に火をつけ、ネザーポータルを作る */
+export function tryIgnitePortal(s: SurvivalState, tx: number, ty: number): boolean {
+  const target = s.world.getBlockAtTile(tx, ty);
+  const seeds: [number, number][] = [];
+  if (target === "air" || target === "portal") seeds.push([tx, ty]);
+  else if (target === "obsidian") {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const neighbor = s.world.getBlockAtTile(tx + dx, ty + dy);
+      if (neighbor === "air" || neighbor === "portal") seeds.push([tx + dx, ty + dy]);
+    }
+  }
+  for (const [sx, sy] of seeds) {
+    const box = floodPortalInterior(s, sx, sy);
+    if (!box) continue;
+    let ringOk = true;
+    for (let x = box.minX - 1; x <= box.maxX + 1 && ringOk; x++) {
+      for (let y = box.minY - 1; y <= box.maxY + 1; y++) {
+        const onRing = x === box.minX - 1 || x === box.maxX + 1 || y === box.minY - 1 || y === box.maxY + 1;
+        if (onRing && s.world.getBlockAtTile(x, y) !== "obsidian") { ringOk = false; break; }
+      }
+    }
+    if (!ringOk) continue;
+    for (let x = box.minX; x <= box.maxX; x++) {
+      for (let y = box.minY; y <= box.maxY; y++) {
+        if (s.world.getBlockAtTile(x, y) === "portal") continue;
+        if (!s.world.setBlockAtTile(x, y, "portal")) return false;
+        s.editedTiles.set(tileKey(x, y), "portal");
+        spawnBlockParticles(s, x, y, "portal");
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+function touchesPortal(s: SurvivalState): boolean {
+  const inset = 6;
+  const minTx = Math.floor((s.x + inset) / TILE_SIZE);
+  const maxTx = Math.floor((s.x + s.w - inset - 0.01) / TILE_SIZE);
+  const minTy = Math.floor((s.y + inset) / TILE_SIZE);
+  const maxTy = Math.floor((s.y + s.h - inset - 0.01) / TILE_SIZE);
+  for (let ty = minTy; ty <= maxTy; ty++) {
+    for (let tx = minTx; tx <= maxTx; tx++) {
+      if (s.world.getBlockAtTile(tx, ty) === "portal") return true;
+    }
+  }
+  return false;
+}
+
+/** ネザーポータルに触れたときの次元移動 */
+export function travelThroughNetherPortal(s: SurvivalState): void {
+  if (s.dimension === "overworld") {
+    s.dimension = "nether";
+    s.world = s.netherWorld;
+    s.editedTiles = s.netherEdits;
+    s.x = NETHER_ARRIVAL.x;
+    s.y = NETHER_ARRIVAL.y;
+  } else {
+    const back = s.overworldReturn ?? s.overworldWorld.getSpawnPoint();
+    s.dimension = "overworld";
+    s.world = s.overworldWorld;
+    s.editedTiles = s.overworldEdits;
+    s.x = back.x;
+    s.y = back.y;
+  }
+  s.vx = 0;
+  s.vy = 0;
+  s.grounded = false;
+  s.wallDir = 0;
+  s.dashTimer = 0;
+  s.portalCooldown = 2.5;
+  s.drops = [];
+  s.particles = [];
+}
+
 function stepDrops(s: SurvivalState, dt: number): void {
   const pcx = s.x + s.w * 0.5, pcy = s.y + s.h * 0.5;
   for (let i = s.drops.length - 1; i >= 0; i--) {
@@ -785,6 +940,14 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
     p.life -= clampedDt; p.vy += 650 * clampedDt; p.x += p.vx * clampedDt; p.y += p.vy * clampedDt;
     if (p.life <= 0) s.particles.splice(i, 1);
   }
+  // ネザーポータルに触れていたら次元移動（連続ワープ防止のクールダウン付き）
+  if (s.portalCooldown > 0) s.portalCooldown = Math.max(0, s.portalCooldown - clampedDt);
+  const touchingPortal = touchesPortal(s);
+  if (!touchingPortal && s.grounded && s.dimension === "overworld") {
+    s.overworldReturn = { x: s.x, y: s.y };
+  }
+  if (touchingPortal && s.portalCooldown <= 0) travelThroughNetherPortal(s);
+
   // 現在地のバイオーム・座標・深さを更新
   const footTx = Math.floor((s.x + s.w * 0.5) / TILE_SIZE);
   const footTy = Math.floor((s.y + s.h) / TILE_SIZE);
@@ -802,38 +965,303 @@ let cachedBg: CanvasGradient | null = null;
 let cachedLabel = "";
 let cachedLabelW = 0;
 
+const TEX_VARIANTS = 4;
+const tileTextureCache = new Map<string, HTMLCanvasElement>();
+
+function hashUnit(a: number, b: number, c: number): number {
+  let h = (a * 374761393 + b * 668265263 + c * 1442695041) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+function makeRng(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** 1マス分のブロックテクスチャを描く（ブロックごとに見た目を大きく変えて判別しやすくする） */
+function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, variant: number): void {
+  const S = TILE_SIZE;
+  const rng = makeRng(block.charCodeAt(0) * 977 + block.length * 131 + variant * 7919);
+  const rect = (color: string, x: number, y: number, w: number, h: number) => {
+    c.fillStyle = color;
+    c.fillRect(Math.floor(x), Math.floor(y), w, h);
+  };
+  const speckles = (colors: string[], count: number, min = 2, max = 5) => {
+    for (let i = 0; i < count; i++) {
+      const w = min + Math.floor(rng() * (max - min + 1));
+      const h = min + Math.floor(rng() * (max - min + 1));
+      rect(colors[Math.floor(rng() * colors.length)]!, rng() * (S - w), rng() * (S - h), w, h);
+    }
+  };
+  const lumps = (colors: string[], count: number, min = 5, max = 9) => {
+    for (let i = 0; i < count; i++) {
+      const w = min + Math.floor(rng() * (max - min + 1));
+      const h = min + Math.floor(rng() * (max - min + 1));
+      const x = rng() * (S - w);
+      const y = rng() * (S - h);
+      rect(colors[0]!, x, y, w, h);
+      if (colors[1]) rect(colors[1]!, x + 1, y + 1, Math.max(2, Math.floor(w * 0.45)), Math.max(2, Math.floor(h * 0.4)));
+    }
+  };
+  const stoneBase = () => {
+    rect("#737a84", 0, 0, S, S);
+    for (let i = 0; i < 4; i++) rect(rng() < 0.5 ? "#6d747e" : "#7b828c", 0, rng() * S, S, 2 + Math.floor(rng() * 3));
+    speckles(["#666d77", "#7f8791", "#6c737d"], 16, 3, 7);
+    speckles(["#8a929c"], 6, 1, 3);
+  };
+  const deepslateBase = () => {
+    rect("#3f444c", 0, 0, S, S);
+    for (let i = 0; i < 6; i++) rect(i % 2 ? "#373c43" : "#474d56", 0, rng() * S, S, 2 + Math.floor(rng() * 3));
+    speckles(["#343940", "#4c535d"], 12, 2, 6);
+  };
+
+  switch (block) {
+    case "grass": {
+      rect("#7a5838", 0, 0, S, S);
+      speckles(["#6a4a2c", "#8a6644", "#5f4227"], 16, 2, 6);
+      rect("#3f8f45", 0, 0, S, 8);
+      for (let x = 0; x < S; x += 2) {
+        const drop = 2 + Math.floor(rng() * 5);
+        rect(rng() < 0.5 ? "#4ea854" : "#3f8f45", x, 7, 2, drop);
+      }
+      for (let i = 0; i < 8; i++) rect(rng() < 0.5 ? "#63bd6a" : "#2f7a3a", rng() * (S - 2), 1 + rng() * 7, 2, 2);
+      break;
+    }
+    case "dirt": {
+      rect("#7a5838", 0, 0, S, S);
+      speckles(["#6a4a2c", "#8a6644", "#5f4227", "#73512f"], 24, 2, 6);
+      speckles(["#9a8a74"], 3, 2, 4);
+      break;
+    }
+    case "stone": {
+      stoneBase();
+      for (let i = 0; i < 2; i++) {
+        let x = rng() * S;
+        let y = rng() * S;
+        for (let step = 0; step < 4; step++) {
+          rect("#565c66", x, y, 3, 2);
+          x += (rng() - 0.5) * 10;
+          y += 3 + rng() * 3;
+        }
+      }
+      break;
+    }
+    case "deepslate": {
+      deepslateBase();
+      for (let i = 0; i < 3; i++) rect("#545b66", rng() * S, rng() * S, 2 + rng() * 4, 2);
+      break;
+    }
+    case "bedrock": {
+      rect("#24272d", 0, 0, S, S);
+      lumps(["#15171b", "#2f333b"], 10, 5, 10);
+      speckles(["#3a3e47", "#0f1114"], 10, 2, 4);
+      break;
+    }
+    case "sand": {
+      rect("#e0c68c", 0, 0, S, S);
+      for (let i = 0; i < 4; i++) rect("#d2b87c", 0, rng() * S, S, 2);
+      speckles(["#cfb476", "#f0dba6", "#c8a86a"], 26, 1, 4);
+      break;
+    }
+    case "snow": {
+      rect("#eaf3fb", 0, 0, S, S);
+      rect("#ffffff", 0, 0, S, 10);
+      speckles(["#d6e6f5", "#ffffff", "#c9dcef"], 16, 2, 5);
+      break;
+    }
+    case "wood": {
+      rect("#6d4828", 0, 0, S, S);
+      for (let x = 0; x < S; x += 3) {
+        rect(["#57381f", "#7d5732", "#4f3218", "#6a4526"][Math.floor(rng() * 4)]!, x, 0, 2 + Math.floor(rng() * 2), S);
+      }
+      lumps(["#3f2813", "#8a6238"], 3, 4, 7);
+      break;
+    }
+    case "leaves": {
+      rect("#2a7038", 0, 0, S, S);
+      lumps(["#3f9a4e", "#57b765"], 11, 5, 9);
+      speckles(["#1f5c30", "#6bc979", "#245f33"], 14, 2, 4);
+      break;
+    }
+    case "cactus": {
+      rect("#3f9142", 0, 0, S, S);
+      for (const x of [7, 18, 29]) rect("#2f7334", x, 0, 3, S);
+      for (const x of [9, 20, 31]) rect("#5bb05e", x, 0, 1, S);
+      for (let y = 2; y < S; y += 6) {
+        rect("#d7f5b0", 5 + rng() * 4, y, 2, 2);
+        rect("#d7f5b0", 37, y + 2, 2, 2);
+      }
+      break;
+    }
+    case "plank": {
+      rect("#a37846", 0, 0, S, S);
+      speckles(["#966c3c", "#b08350", "#8c6236"], 16, 4, 9);
+      rect("#6f4f2c", 0, 13, S, 2);
+      rect("#6f4f2c", 0, 27, S, 2);
+      for (let i = 0; i < 3; i++) rect("#6f4f2c", 8 + i * 13 + rng() * 3, i * 13, 2, 12);
+      rect("#d9c9a3", 4, 4, 2, 2);
+      rect("#d9c9a3", 34, 18, 2, 2);
+      rect("#d9c9a3", 12, 32, 2, 2);
+      break;
+    }
+    case "coal_ore": {
+      stoneBase();
+      lumps(["#1b1d21", "#3a3f47"], 5, 5, 9);
+      break;
+    }
+    case "iron_ore": {
+      stoneBase();
+      lumps(["#c9a181", "#f3d4b3"], 5, 5, 9);
+      break;
+    }
+    case "gold_ore": {
+      stoneBase();
+      lumps(["#e8b636", "#fff08a"], 5, 5, 9);
+      break;
+    }
+    case "diamond_ore": {
+      deepslateBase();
+      lumps(["#3fd6e6", "#d6fdff"], 5, 5, 9);
+      break;
+    }
+    case "obsidian": {
+      rect("#17112b", 0, 0, S, S);
+      for (let i = 0; i < 9; i++) {
+        const x = rng() * S;
+        const y = rng() * S;
+        const len = 5 + rng() * 10;
+        rect(["#2b1f45", "#3d2a6b", "#241a3d"][Math.floor(rng() * 3)]!, x, y, len, 2);
+        rect("#4c3690", x + 2, y + 2, len * 0.5, 1);
+      }
+      speckles(["#9d7bff", "#6d4fce", "#c7b0ff"], 7, 1, 3);
+      break;
+    }
+    case "netherrack": {
+      rect("#6e2a2a", 0, 0, S, S);
+      lumps(["#8a3535", "#a04444"], 8, 4, 8);
+      speckles(["#521f1f", "#4a1a1a", "#7a2f2f"], 14, 2, 5);
+      break;
+    }
+    case "glowstone": {
+      rect("#d9a13b", 0, 0, S, S);
+      lumps(["#ffe27a", "#fff3b0"], 8, 4, 8);
+      speckles(["#a8732a", "#fffbe0", "#f5c95a"], 12, 2, 4);
+      break;
+    }
+    case "crafting_table": {
+      rect("#8f6239", 0, 0, S, S);
+      speckles(["#7d5530", "#a0744a"], 14, 4, 9);
+      rect("#5d3c1e", 0, 0, S, 3);
+      rect("#5d3c1e", 0, S - 3, S, 3);
+      rect("#5d3c1e", 0, 0, 3, S);
+      rect("#5d3c1e", S - 3, 0, 3, S);
+      rect("#5d3c1e", 14, 3, 2, S - 6);
+      rect("#5d3c1e", 25, 3, 2, S - 6);
+      rect("#5d3c1e", 3, 14, S - 6, 2);
+      rect("#5d3c1e", 3, 25, S - 6, 2);
+      rect("#c79a63", 5, 5, 7, 2);
+      rect("#2f333b", 29, 28, 6, 6);
+      break;
+    }
+    case "furnace": {
+      stoneBase();
+      rect("#2c3038", 0, 0, S, 6);
+      rect("#1b1d21", 9, 14, 22, 23);
+      rect("#0f1013", 10, 27, 20, 9);
+      rect("#ff8a3d", 13, 30, 5, 5);
+      rect("#ffd166", 21, 29, 4, 6);
+      rect("#b34a1f", 27, 31, 3, 4);
+      rect("#3a3f47", 0, 38, S, 2);
+      break;
+    }
+    case "chest": {
+      rect("#a0682e", 0, 0, S, S);
+      speckles(["#8c5a26", "#b47a3c", "#7d4e20"], 14, 4, 9);
+      rect("#5b3a1a", 0, 0, S, 3);
+      rect("#5b3a1a", 0, S - 3, S, 3);
+      rect("#5b3a1a", 0, 0, 3, S);
+      rect("#5b3a1a", S - 3, 0, 3, S);
+      rect("#5b3a1a", 0, 13, S, 4);
+      rect("#f0c248", 17, 11, 6, 9);
+      rect("#3a2a12", 19, 15, 2, 3);
+      break;
+    }
+    default: {
+      const style = BLOCK_STYLES[block];
+      rect(style.fill, 0, 0, S, S);
+      if (style.top) rect(style.top, 0, 0, S, 6);
+      break;
+    }
+  }
+}
+
+function drawPortalTile(ctx: CanvasRenderingContext2D, px: number, py: number): void {
+  const t = typeof performance !== "undefined" ? performance.now() / 1000 : 0;
+  const g = ctx.createLinearGradient(px, py, px + TILE_SIZE, py + TILE_SIZE);
+  g.addColorStop(0, "rgba(72, 26, 140, 0.92)");
+  g.addColorStop(0.5, "rgba(150, 74, 235, 0.9)");
+  g.addColorStop(1, "rgba(84, 34, 160, 0.92)");
+  ctx.fillStyle = g;
+  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+  for (let i = 0; i < 4; i++) {
+    const phase = ((t * 0.35 + i * 0.25) % 1 + 1) % 1;
+    const x = px + 4 + ((phase * (TILE_SIZE + 12) + i * 11) % (TILE_SIZE - 8));
+    ctx.fillStyle = i % 2 ? "rgba(214,170,255,0.75)" : "rgba(240,216,255,0.55)";
+    ctx.fillRect(x, py + 2 + i * 9, 3, 6);
+  }
+  const twinkle = Math.floor(t * 3) % 3;
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.fillRect(px + 9 + twinkle * 9, py + 11 + twinkle * 6, 2, 2);
+  ctx.fillRect(px + 26 - twinkle * 5, py + 27 - twinkle * 4, 2, 2);
+  ctx.strokeStyle = "rgba(26,8,52,0.85)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+}
+
 function drawTile(
   ctx: CanvasRenderingContext2D,
   block: BlockType,
   px: number,
   py: number,
 ): void {
-  const style = BLOCK_STYLES[block];
-  ctx.fillStyle = style.fill;
-  ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-
-  // 表層の帯（草・雪）
-  if (block === "grass" || block === "snow") {
-    ctx.fillStyle = style.top ?? style.fill;
-    ctx.fillRect(px, py, TILE_SIZE, 9);
+  if (block === "portal") {
+    drawPortalTile(ctx, px, py);
     return;
   }
-
-  // 鉱石のドット
-  if (block === "coal_ore" || block === "iron_ore" || block === "gold_ore" || block === "diamond_ore") {
-    ctx.fillStyle = style.top ?? style.fill;
-    ctx.fillRect(px + 6, py + 8, 7, 7);
-    ctx.fillRect(px + 22, py + 12, 8, 8);
-    ctx.fillRect(px + 12, py + 24, 9, 7);
-    ctx.fillRect(px + 27, py + 27, 6, 6);
+  const tx = Math.round(px / TILE_SIZE);
+  const ty = Math.round(py / TILE_SIZE);
+  const variant = Math.floor(hashUnit(tx, ty, 977) * TEX_VARIANTS);
+  if (typeof document === "undefined") {
+    const style = BLOCK_STYLES[block];
+    ctx.fillStyle = style.fill;
+    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
     return;
   }
-
-  // 廃坑の木の足場
-  if (block === "plank") {
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    ctx.fillRect(px, py + 12, TILE_SIZE, 2);
-    ctx.fillRect(px, py + 26, TILE_SIZE, 2);
+  const key = `${block}:${variant}`;
+  let tex = tileTextureCache.get(key);
+  if (!tex) {
+    const canvas = document.createElement("canvas");
+    canvas.width = TILE_SIZE;
+    canvas.height = TILE_SIZE;
+    const tctx = canvas.getContext("2d");
+    if (tctx) {
+      paintBlockTexture(tctx, block, variant);
+      tileTextureCache.set(key, canvas);
+      tex = canvas;
+    }
+  }
+  if (tex) ctx.drawImage(tex, px, py);
+  else {
+    const style = BLOCK_STYLES[block];
+    ctx.fillStyle = style.fill;
+    ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
   }
 }
 
@@ -851,11 +1279,15 @@ export function drawSurvivalWorld(
   s.camY += (targetCamY - s.camY) * 0.14;
 
   // 背景（バイオーム・洞窟の深さ・高さが変わったときだけ作り直す）
-  const caveFactor = Math.min(1, s.depthTiles / 14);
-  const bgKey = `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
+  const isNether = s.dimension === "nether";
+  const caveFactor = isNether ? 0 : Math.min(1, s.depthTiles / 14);
+  const bgKey = isNether ? `nether:${Math.round(h)}` : `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
   if (!cachedBg || cachedBgKey !== bgKey) {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    if (caveFactor > 0.6) {
+    if (isNether) {
+      bg.addColorStop(0, "#1c070d");
+      bg.addColorStop(1, "#4a1620");
+    } else if (caveFactor > 0.6) {
       bg.addColorStop(0, "#10131c");
       bg.addColorStop(1, "#1c202e");
     } else if (s.biome === "desert") {
@@ -910,10 +1342,23 @@ export function drawSurvivalWorld(
 
   for (const d of s.drops) {
     const bob = Math.sin(d.age * 6) * 3, style = BLOCK_STYLES[d.type];
-    ctx.fillStyle = style.fill; ctx.fillRect(d.x - 8, d.y - 8 + bob, 16, 16);
-    if (style.top) { ctx.fillStyle = style.top; ctx.fillRect(d.x - 8, d.y - 8 + bob, 16, 5); }
+    const dx = d.x - 8, dy = d.y - 8 + bob;
+    if (d.type === "diamond_pickaxe") {
+      ctx.fillStyle = "#7a522c"; ctx.fillRect(dx + 6, dy + 4, 4, 12);
+      ctx.fillStyle = "#35c9dc"; ctx.fillRect(dx + 2, dy + 1, 12, 5);
+      ctx.fillStyle = "#c9fcff"; ctx.fillRect(dx + 3, dy + 1, 9, 2);
+      ctx.fillStyle = "#1b8b9c"; ctx.fillRect(dx + 2, dy + 5, 3, 2); ctx.fillRect(dx + 11, dy + 5, 3, 2);
+    } else if (d.type === "igniter") {
+      ctx.fillStyle = "#8b9099"; ctx.fillRect(dx + 3, dy + 5, 9, 8);
+      ctx.fillStyle = "#5e636c"; ctx.fillRect(dx + 3, dy + 10, 9, 2);
+      ctx.fillStyle = "#ffb347"; ctx.fillRect(dx + 7, dy + 1, 4, 6);
+      ctx.fillStyle = "#fff1c9"; ctx.fillRect(dx + 8, dy + 1, 2, 3);
+    } else {
+      ctx.fillStyle = style.fill; ctx.fillRect(dx, dy, 16, 16);
+      if (style.top) { ctx.fillStyle = style.top; ctx.fillRect(dx, dy, 16, 5); }
+    }
     ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.5;
-    ctx.strokeRect(d.x - 8, d.y - 8 + bob, 16, 16);
+    ctx.strokeRect(dx, dy, 16, 16);
   }
   // プレイヤー描画
   ctx.fillStyle = "#ff6b6b";
@@ -949,7 +1394,8 @@ export function drawSurvivalWorld(
 
   // 左上のコンパクト情報ラベル（内容が変わったときだけ幅を測る）
   const posLabel = s.coordRight < 0 ? `左 ${Math.abs(s.coordRight)}` : `右 ${s.coordRight}`;
-  const label = `サバイバル｜${BIOME_LABELS[s.biome]}｜${posLabel}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
+  const placeLabel = s.dimension === "nether" ? "ネザー" : `サバイバル｜${BIOME_LABELS[s.biome]}`;
+  const label = `${placeLabel}｜${posLabel}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
   ctx.font = "600 12px system-ui, sans-serif";
   const padX = 10;
   if (label !== cachedLabel) {
@@ -980,26 +1426,50 @@ interface SurvivalSaveData {
   equipment?: { head: BlockType | null; chest: BlockType | null; legs: BlockType | null; feet: BlockType | null };
   placedSolidTiles: string[];
   edits: [number, number, BlockType][];
+  dimension?: Dimension;
+  overworldEdits?: [number, number, BlockType][];
+  netherEdits?: [number, number, BlockType][];
+  overworldReturn?: { x: number; y: number } | null;
+}
+
+function encodeEdits(map: Map<string, BlockType>): [number, number, BlockType][] {
+  const edits: [number, number, BlockType][] = [];
+  for (const [k, type] of map.entries()) {
+    const [txStr, tyStr] = k.split(",");
+    const tx = Number(txStr), ty = Number(tyStr);
+    if (Number.isFinite(tx) && Number.isFinite(ty)) edits.push([tx, ty, type]);
+  }
+  return edits;
+}
+
+function applyEdits(world: SurvivalWorld, map: Map<string, BlockType>, entries: unknown): void {
+  if (!Array.isArray(entries)) return;
+  for (const entry of entries) {
+    if (!Array.isArray(entry) || entry.length !== 3) continue;
+    const [tx, ty, type] = entry as [unknown, unknown, unknown];
+    if (typeof tx !== "number" || typeof ty !== "number" || typeof type !== "string" || !(type in BLOCK_LABELS)) continue;
+    world.setBlockAtTile(tx, ty, type as BlockType);
+    map.set(tileKey(tx, ty), type as BlockType);
+  }
 }
 
 export function saveSurvivalState(s: SurvivalState): boolean {
   try {
-    const edits: [number, number, BlockType][] = [];
-    for (const [k, type] of s.editedTiles.entries()) {
-      const [txStr, tyStr] = k.split(",");
-      const tx = Number(txStr), ty = Number(tyStr);
-      if (Number.isFinite(tx) && Number.isFinite(ty)) edits.push([tx, ty, type]);
-    }
     const data: SurvivalSaveData = {
       v: 1, seed: s.seed, x: s.x, y: s.y, facing: s.facing,
       selectedSlot: s.selectedSlot,
-      inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count, chestId: slot.chestId } : null)),
+      inventory: s.inventory.map((slot) => (slot ? { type: slot.type, count: slot.count, ...(slot.chestId ? { chestId: slot.chestId } : {}) } : null)),
       furnaceFuelLeft: s.furnaceFuelLeft,
       chestContents: Array.from(s.chestContents.entries()),
       chestItemContents: Array.from(s.chestItemContents.entries()),
       nextChestId: s.nextChestId,
       equipment: { ...s.equipment },
-      placedSolidTiles: Array.from(s.placedSolidTiles), edits,
+      placedSolidTiles: Array.from(s.placedSolidTiles),
+      edits: encodeEdits(s.editedTiles),
+      dimension: s.dimension,
+      overworldEdits: encodeEdits(s.overworldEdits),
+      netherEdits: encodeEdits(s.netherEdits),
+      overworldReturn: s.overworldReturn ? { ...s.overworldReturn } : null,
     };
     window.localStorage.setItem(SURVIVAL_SAVE_KEY, JSON.stringify(data));
     return true;
@@ -1021,7 +1491,7 @@ export function loadSurvivalState(): SurvivalState | null {
       s.inventory = Array.from({ length: INVENTORY_SIZE }, (_, i) => {
         const slot = data.inventory![i];
         return slot && typeof slot.count === "number" && slot.count > 0 && slot.type in BLOCK_LABELS
-          ? { type: slot.type, count: Math.min(64, Math.floor(slot.count)), chestId: slot.chestId }
+          ? { type: slot.type, count: Math.min(64, Math.floor(slot.count)), ...(slot.chestId ? { chestId: slot.chestId } : {}) }
           : null;
       });
     }
@@ -1039,15 +1509,17 @@ export function loadSurvivalState(): SurvivalState | null {
       }
     }
     if (Array.isArray(data.placedSolidTiles)) s.placedSolidTiles = new Set(data.placedSolidTiles.filter((k) => typeof k === "string"));
-    if (Array.isArray(data.edits)) {
-      for (const entry of data.edits) {
-        if (!Array.isArray(entry) || entry.length !== 3) continue;
-        const [tx, ty, type] = entry;
-        if (typeof tx !== "number" || typeof ty !== "number" || !(type in BLOCK_LABELS)) continue;
-        s.world.setBlockAtTile(tx, ty, type);
-        s.editedTiles.set(tileKey(tx, ty), type);
-      }
+    applyEdits(s.overworldWorld, s.overworldEdits, Array.isArray(data.overworldEdits) ? data.overworldEdits : data.edits);
+    applyEdits(s.netherWorld, s.netherEdits, data.netherEdits);
+    if (data.overworldReturn && typeof data.overworldReturn.x === "number" && typeof data.overworldReturn.y === "number") {
+      s.overworldReturn = { x: data.overworldReturn.x, y: data.overworldReturn.y };
     }
+    if (data.dimension === "nether") {
+      s.dimension = "nether";
+      s.world = s.netherWorld;
+      s.editedTiles = s.netherEdits;
+    }
+    s.portalCooldown = 1.2;
     s.camX = s.x - 240;
     s.camY = Math.max(0, s.y - 220);
     s.depthTiles = Math.max(0, Math.floor(s.y / TILE_SIZE));

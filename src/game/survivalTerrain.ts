@@ -35,6 +35,9 @@ export type BlockType =
   | "stone_pickaxe"
   | "raw_iron"
   | "iron_ingot"
+  | "raw_gold"
+  | "gold_ingot"
+  | "diamond"
   | "furnace"
   | "iron_pickaxe"
   | "iron_axe"
@@ -45,10 +48,15 @@ export type BlockType =
   | "iron_chestplate"
   | "iron_leggings"
   | "iron_boots"
-  | "raw_gold"
-  | "gold_ingot"
-  | "diamond"
-  | "chest";
+  | "chest"
+  | "obsidian"
+  | "netherrack"
+  | "glowstone"
+  | "portal"
+  | "diamond_pickaxe"
+  | "igniter";
+
+export type Dimension = "overworld" | "nether";
 
 export interface SurvivalChunk {
   cx: number;
@@ -103,6 +111,12 @@ iron_chestplate: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: fal
 iron_leggings: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
 iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   chest: { fill: "#a0682e", top: "#5b3a1a", solid: true, breakable: true },
+  obsidian: { fill: "#17112b", top: "#3f2d6b", solid: true, breakable: true },
+  netherrack: { fill: "#6e2a2a", top: "#8a3535", solid: true, breakable: true },
+  glowstone: { fill: "#d9a13b", top: "#ffe27a", solid: true, breakable: true },
+  portal: { fill: "#7b2fbe", top: "#c58cff", solid: false, breakable: false },
+  diamond_pickaxe: { fill: "#35c9dc", top: "#c9fcff", solid: false, breakable: false },
+  igniter: { fill: "#8b9099", top: "#ffb347", solid: false, breakable: false },
 };
 
 const BIOMES: readonly BiomeType[] = ["plains", "forest", "desert", "mountains", "snow"];
@@ -227,7 +241,10 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
       } else if (depth <= 3) {
         blocks[idx(lx, y)] = biome === "desert" ? "sand" : "dirt";
       } else if (y >= 44) {
-        blocks[idx(lx, y)] = pickOre(worldX, y, seed) ?? "deepslate";
+        const ore = pickOre(worldX, y, seed);
+        if (ore) blocks[idx(lx, y)] = ore;
+        else if (y >= 50 && hash2(worldX, y, seed + 733) < 0.014) blocks[idx(lx, y)] = "obsidian";
+        else blocks[idx(lx, y)] = "deepslate";
       } else {
         blocks[idx(lx, y)] = pickOre(worldX, y, seed) ?? "stone";
       }
@@ -288,13 +305,73 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
   return { cx, seed, biome, blocks, surfaceY };
 }
 
+/** ネザーの帰還ポータル位置（チャンク0に固定生成） */
+export const NETHER_FLOOR_Y = 41;
+export const NETHER_PORTAL_INTERIOR = { minX: 5, maxX: 6, minY: 37, maxY: 40 } as const;
+
+function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
+  const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
+  const surfaceY: number[] = new Array<number>(CHUNK_WIDTH).fill(NETHER_FLOOR_Y);
+
+  if (cx === 0) {
+    // スポーン地点は平らな床＋天上で固定し、帰還用ポータルを建てておく
+    for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+      blocks[idx(lx, 0)] = "bedrock";
+      for (let y = 1; y <= 6; y++) blocks[idx(lx, y)] = "netherrack";
+      for (let y = NETHER_FLOOR_Y; y < CHUNK_HEIGHT; y++) {
+        blocks[idx(lx, y)] = y === CHUNK_HEIGHT - 1 ? "bedrock" : "netherrack";
+      }
+      if (lx % 4 === 1) blocks[idx(lx, 7)] = "glowstone";
+    }
+    for (let x = 4; x <= 7; x++) {
+      blocks[idx(x, NETHER_PORTAL_INTERIOR.minY - 1)] = "obsidian";
+      blocks[idx(x, NETHER_FLOOR_Y)] = "obsidian";
+    }
+    for (let y = NETHER_PORTAL_INTERIOR.minY - 1; y <= NETHER_PORTAL_INTERIOR.maxY; y++) {
+      blocks[idx(4, y)] = "obsidian";
+      blocks[idx(7, y)] = "obsidian";
+    }
+    for (let x = NETHER_PORTAL_INTERIOR.minX; x <= NETHER_PORTAL_INTERIOR.maxX; x++) {
+      for (let y = NETHER_PORTAL_INTERIOR.minY; y <= NETHER_PORTAL_INTERIOR.maxY; y++) {
+        blocks[idx(x, y)] = "portal";
+      }
+    }
+    return { cx, seed, biome: "plains", blocks, surfaceY };
+  }
+
+  for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+    const worldX = cx * CHUNK_WIDTH + lx;
+    const floorY = Math.max(34, Math.min(45, Math.round(NETHER_FLOOR_Y + (valueNoise1D(worldX * 0.07, seed + 43) - 0.5) * 12)));
+    const ceilY = Math.max(3, Math.min(7, Math.round(6 + (valueNoise1D(worldX * 0.09, seed + 71) - 0.5) * 5)));
+    surfaceY[lx] = floorY;
+    blocks[idx(lx, 0)] = "bedrock";
+    for (let y = 1; y <= ceilY; y++) blocks[idx(lx, y)] = "netherrack";
+    for (let y = floorY; y < CHUNK_HEIGHT; y++) {
+      blocks[idx(lx, y)] = y === CHUNK_HEIGHT - 1 ? "bedrock" : "netherrack";
+    }
+    const r = hash2(worldX, 1, seed + 131);
+    if (r < 0.14) {
+      const gy = ceilY + 1 + Math.floor(hash2(worldX, 2, seed + 149) * 3);
+      if (gy < floorY - 6) {
+        blocks[idx(lx, gy)] = "glowstone";
+        if (r < 0.05 && gy + 1 < floorY - 6) blocks[idx(lx, gy + 1)] = "glowstone";
+      }
+    }
+    if (hash2(worldX, 3, seed + 173) < 0.05) blocks[idx(lx, floorY)] = "obsidian";
+  }
+
+  return { cx, seed, biome: "plains", blocks, surfaceY };
+}
+
 /** プレイヤー周辺だけ生成してキャッシュするシンプルなワールド管理 */
 export class SurvivalWorld {
   readonly seed: number;
+  readonly dimension: Dimension;
   private readonly chunks = new Map<number, SurvivalChunk>();
 
-  constructor(seed: number = createRandomSeed()) {
+  constructor(seed: number = createRandomSeed(), dimension: Dimension = "overworld") {
     this.seed = seed;
+    this.dimension = dimension;
   }
 
   clampChunkIndex(cx: number): number {
@@ -305,7 +382,7 @@ export class SurvivalWorld {
     const clamped = this.clampChunkIndex(cx);
     const cached = this.chunks.get(clamped);
     if (cached) return cached;
-    const generated = generateChunk(clamped, this.seed);
+    const generated = this.dimension === "nether" ? generateNetherChunk(clamped, this.seed) : generateChunk(clamped, this.seed);
     this.chunks.set(clamped, generated);
     return generated;
   }

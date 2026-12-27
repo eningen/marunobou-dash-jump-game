@@ -1579,6 +1579,9 @@ function ParkourGame() {
                           {craftResult && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[craftResult.type].fill, borderTop: BLOCK_STYLES[craftResult.type].top ? `4px solid ${BLOCK_STYLES[craftResult.type].top}` : undefined }} /><span className="survival-count">{craftResult.count}</span></>}
                         </button>
                       </div>
+                      <div className="survival-recipe-hint">
+                        ダイヤのツルハシ＝ダイヤ×3（上段）＋棒×2（作業台3×3）／火打ち石＝鉄インゴット＋石炭鉱石／黒曜石で内側2×3以上の枠を作り、火打ち石で着火するとネザーへ行けます
+                      </div>
                       <div className="survival-inv-selected">
                         {survivalSlots[survivalSelected] ? `${BLOCK_LABELS[survivalSlots[survivalSelected]!.type]} × ${survivalSlots[survivalSelected]!.count}` : "空のスロット"}
                         {survivalHeldInv !== null && survivalSlots[survivalHeldInv] ? "（マスをタップで1個置く）" : ""}
