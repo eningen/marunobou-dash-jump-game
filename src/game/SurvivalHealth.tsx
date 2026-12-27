@@ -34,9 +34,9 @@ function heartPixels(state: HeartState) {
   return rects;
 }
 
-export default function SurvivalHealth({ health }: { health: number }) {
+export default function SurvivalHealth({ health, hunger }: { health: number; hunger: number }) {
   const heartCount = Math.ceil(MAX_HEALTH / 2);
-  const clamped = Math.max(0, Math.min(MAX_HEALTH, health));
+  const clamped = Math.ceil(Math.max(0, Math.min(MAX_HEALTH, health)));
   const states: HeartState[] = Array.from({ length: heartCount }, (_, i) => {
     if (clamped >= (i + 1) * 2) return "full";
     if (clamped === i * 2 + 1) return "half";
@@ -64,6 +64,11 @@ export default function SurvivalHealth({ health }: { health: number }) {
           <use key={i} href={`#survival-heart-${state}`} x={i * 10} y={0} />
         ))}
       </svg>
+      <div aria-label={`満腹度 ${hunger} / 20`} style={{ fontSize: 14, letterSpacing: 1 }}>
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} style={{ opacity: hunger >= i * 2 + 2 ? 1 : hunger === i * 2 + 1 ? 0.6 : 0.2 }}>🍗</span>
+        ))}
+      </div>
     </div>
   );
 }
