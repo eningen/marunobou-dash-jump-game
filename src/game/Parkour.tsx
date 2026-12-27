@@ -51,6 +51,7 @@ import {
   isFurnaceAtScreen,
   chestKeyAtScreen,
   getChestSlots,
+  getBlockIconUrl,
   putInvToChest,
   takeChestSlot,
   putInvToFurnace,
@@ -83,6 +84,12 @@ type Status = "ready" | "playing" | "paused" | "won";
 type Stage7RewardResult = Awaited<ReturnType<typeof completeStage7>>;
 const SFX_VOLUME_KEY = "nighthop.sfx.volume.v1";
 const STAGE7_PENDING_KEY = "nighthop.pendingStage7";
+function swatchStyle(type: BlockType) {
+  const url = getBlockIconUrl(type);
+  if (url) return { backgroundImage: `url(${url})`, backgroundSize: "cover", backgroundPosition: "center" };
+  const style = BLOCK_STYLES[type];
+  return { background: style.fill, borderTop: style.top ? `4px solid ${style.top}` : undefined };
+}
 export default function Parkour() {
   return <PlayerProvider><ParkourGame /></PlayerProvider>;
 }
@@ -1423,7 +1430,7 @@ function ParkourGame() {
                     const slot = survivalSlots[idx] ?? null;
                     const label = slot ? BLOCK_LABELS[slot.type] : "空";
                     return <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""}`} title={label} aria-label={label} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); }}>
-                      {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                      {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                     </button>;
                   })}
                   <button type="button" className="survival-slot survival-inv-btn" aria-label="インベントリ" title="インベントリ" onClick={() => (survivalInvOpen ? closeSurvivalInv() : openSurvivalCraft(2))}>・・・</button>
@@ -1438,13 +1445,13 @@ function ParkourGame() {
                     <div className="survival-inv-head"><span>チェスト（クリックで取り出し／持ち物をクリックで1個預ける）</span><button type="button" onClick={() => setOpenChestKey(null)}>閉じる</button></div>
                     <div className="survival-inv-grid" style={{ gridTemplateColumns: "repeat(9, minmax(0, 1fr))" }}>
                       {getChestSlots(survivalRef.current, openChestKey).map((slot, i) => <button key={i} type="button" className="survival-slot" title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { const sv = survivalRef.current; if (sv && takeChestSlot(sv, openChestKey, i)) { tone(280, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
-                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                        {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                       </button>)}
                     </div>
                     <div className="survival-inv-selected">持ち物（タップでチェストへ1個預ける）</div>
                     <div className="survival-inv-grid">
                       {survivalSlots.map((slot, idx) => <button key={idx} type="button" className="survival-slot" title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { const sv = survivalRef.current; if (sv && putInvToChest(sv, idx, openChestKey)) { tone(360, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
-                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                        {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                       </button>)}
                     </div>
                   </div>
@@ -1461,24 +1468,24 @@ function ParkourGame() {
                         if (survivalHeldInv !== null && putInvToFurnace(sv, survivalHeldInv, "input")) { tone(360, 0, 0.04); syncSurvivalUI(); if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null); }
                         else if (takeFurnaceSlot(sv, "input")) { tone(280, 0, 0.04); syncSurvivalUI(); }
                       }}>
-                        {furnaceUI.input ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.input.type].fill, borderTop: `4px solid ${BLOCK_STYLES[furnaceUI.input.type].top}` }} /><span className="survival-count">{furnaceUI.input.count}</span></> : <span className="survival-slot-hint">原石</span>}
+                        {furnaceUI.input ? <><span className="survival-swatch" style={swatchStyle(furnaceUI.input.type)} /><span className="survival-count">{furnaceUI.input.count}</span></> : <span className="survival-slot-hint">原石</span>}
                       </button>
                       <button type="button" className="survival-slot" title={furnaceUI.fuel ? BLOCK_LABELS[furnaceUI.fuel.type] : "燃料（石炭・原木・板材・棒）"} onClick={() => {
                         const sv = survivalRef.current; if (!sv) return;
                         if (survivalHeldInv !== null && putInvToFurnace(sv, survivalHeldInv, "fuel")) { tone(360, 0, 0.04); syncSurvivalUI(); if (!sv.inventory[survivalHeldInv]) setSurvivalHeldInv(null); }
                         else if (takeFurnaceSlot(sv, "fuel")) { tone(280, 0, 0.04); syncSurvivalUI(); }
                       }}>
-                        {furnaceUI.fuel ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.fuel.type].fill, borderTop: BLOCK_STYLES[furnaceUI.fuel.type].top ? `4px solid ${BLOCK_STYLES[furnaceUI.fuel.type].top}` : undefined }} /><span className="survival-count">{furnaceUI.fuel.count}</span></> : <span className="survival-slot-hint">燃料</span>}
+                        {furnaceUI.fuel ? <><span className="survival-swatch" style={swatchStyle(furnaceUI.fuel.type)} /><span className="survival-count">{furnaceUI.fuel.count}</span></> : <span className="survival-slot-hint">燃料</span>}
                       </button>
                       <button type="button" className="survival-smelt-btn" onClick={() => { const sv = survivalRef.current; if (sv && smeltFurnace(sv)) { tone(520, 0, 0.08); syncSurvivalUI(); } }}>🔥 焼く</button>
                       <button type="button" className={`survival-slot survival-craft-result ${furnaceUI.output ? "ready" : ""}`} title={furnaceUI.output ? BLOCK_LABELS[furnaceUI.output.type] : "完成品"} onClick={() => { const sv = survivalRef.current; if (sv && takeFurnaceSlot(sv, "output")) { tone(560, 0, 0.08); syncSurvivalUI(); } }}>
-                        {furnaceUI.output ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[furnaceUI.output.type].fill, borderTop: `4px solid ${BLOCK_STYLES[furnaceUI.output.type].top}` }} /><span className="survival-count">{furnaceUI.output.count}</span></> : <span className="survival-slot-hint">完成</span>}
+                        {furnaceUI.output ? <><span className="survival-swatch" style={swatchStyle(furnaceUI.output.type)} /><span className="survival-count">{furnaceUI.output.count}</span></> : <span className="survival-slot-hint">完成</span>}
                       </button>
                     </div>
                     <div className="survival-inv-selected">{survivalHeldInv !== null && survivalSlots[survivalHeldInv] ? `${BLOCK_LABELS[survivalSlots[survivalHeldInv]!.type]} を選択中（原石／燃料をタップ）` : "持ち物から原石や燃料をタップして選択"}</div>
                     <div className="survival-inv-grid">
                       {survivalSlots.map((slot, idx) => <button key={idx} type="button" className={`survival-slot ${survivalSelected === idx ? "selected" : ""} ${survivalHeldInv === idx ? "held" : ""}`} title={slot ? BLOCK_LABELS[slot.type] : "空"} onClick={() => { if (survivalRef.current) survivalRef.current.selectedSlot = idx; setSurvivalSelected(idx); setSurvivalHeldInv((prev) => (prev === idx || !slot ? null : idx)); }}>
-                        {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                        {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                       </button>)}
                     </div>
                   </div>
@@ -1558,7 +1565,7 @@ function ParkourGame() {
                           const type = survivalEquipment[part];
                           return <button key={part} type="button" className="survival-slot survival-equipment-slot" title={type ? `${BLOCK_LABELS[type]}を外す` : `${label}（空）`} aria-label={type ? `${BLOCK_LABELS[type]}を外す` : `${label}装備なし`} disabled={!type}
                             onClick={() => { const sv = survivalRef.current; if (sv && unequip(sv, part)) { tone(280, 0, 0.04); syncSurvivalUI(); saveSurvivalState(sv); } }}>
-                            {type ? <><span className="survival-swatch" style={{ background: BLOCK_STYLES[type].fill, borderTop: BLOCK_STYLES[type].top ? `4px solid ${BLOCK_STYLES[type].top}` : undefined }} /><span className="survival-equipment-label">{label}</span></> : <span className="survival-slot-hint">{label}</span>}
+                            {type ? <><span className="survival-swatch" style={swatchStyle(type)} /><span className="survival-equipment-label">{label}</span></> : <span className="survival-slot-hint">{label}</span>}
                           </button>;
                         })}
                         <span className="survival-armor-points">防御 {survivalArmorPoints}</span>
@@ -1569,14 +1576,14 @@ function ParkourGame() {
                             const label = slot ? BLOCK_LABELS[slot.type] : "クラフト空きマス";
                             return <button key={idx} type="button" data-craft-idx={idx} className="survival-slot survival-craft-slot" title={label} aria-label={label}
                               onPointerDown={(e) => { e.preventDefault(); craftDragRef.current = { kind: "craft", idx, startX: e.clientX, startY: e.clientY, moved: false }; }}>
-                              {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                              {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                             </button>;
                           })}
                         </div>
                         <span className="survival-craft-arrow" aria-hidden="true">→</span>
                         <button type="button" className={`survival-slot survival-craft-result ${craftResult ? "ready" : ""}`} title={craftResult ? BLOCK_LABELS[craftResult.type] : "完成品なし"} aria-label={craftResult ? `${BLOCK_LABELS[craftResult.type]}を${craftResult.count}個作る` : "完成品なし"} disabled={!craftResult}
                           onClick={() => { const sv = survivalRef.current; if (sv && takeCraftResult(sv)) { tone(520, 0, 0.08); syncSurvivalUI(); } }}>
-                          {craftResult && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[craftResult.type].fill, borderTop: BLOCK_STYLES[craftResult.type].top ? `4px solid ${BLOCK_STYLES[craftResult.type].top}` : undefined }} /><span className="survival-count">{craftResult.count}</span></>}
+                          {craftResult && <><span className="survival-swatch" style={swatchStyle(craftResult.type)} /><span className="survival-count">{craftResult.count}</span></>}
                         </button>
                       </div>
                       <div className="survival-recipe-hint">
@@ -1591,11 +1598,11 @@ function ParkourGame() {
                           const label = slot ? BLOCK_LABELS[slot.type] : "空";
                           return <button key={idx} type="button" data-inv-idx={idx} className={`survival-slot survival-drag-slot ${survivalSelected === idx ? "selected" : ""} ${survivalHeldInv === idx ? "held" : ""}`} title={label} aria-label={label}
                             onPointerDown={(e) => { e.preventDefault(); craftDragRef.current = { kind: "inv", idx, startX: e.clientX, startY: e.clientY, moved: false }; }}>
-                            {slot && <><span className="survival-swatch" style={{ background: BLOCK_STYLES[slot.type].fill, borderTop: BLOCK_STYLES[slot.type].top ? `4px solid ${BLOCK_STYLES[slot.type].top}` : undefined }} /><span className="survival-count">{slot.count}</span></>}
+                            {slot && <><span className="survival-swatch" style={swatchStyle(slot.type)} /><span className="survival-count">{slot.count}</span></>}
                           </button>;
                         })}
                       </div>
-                      {craftDragGhost && <span className="survival-drag-ghost" style={{ left: craftDragGhost.x, top: craftDragGhost.y, background: BLOCK_STYLES[craftDragGhost.type].fill, borderTop: BLOCK_STYLES[craftDragGhost.type].top ? `4px solid ${BLOCK_STYLES[craftDragGhost.type].top}` : undefined }} />}
+                      {craftDragGhost && <span className="survival-drag-ghost" style={{ left: craftDragGhost.x, top: craftDragGhost.y, ...swatchStyle(craftDragGhost.type) }} />}
                     </div>
                   );
                 })()}

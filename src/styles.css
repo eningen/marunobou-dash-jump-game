@@ -2826,7 +2826,9 @@ footer button {
 .survival-hud {
   position: absolute;
   left: 50%;
-  bottom: 10px;
+  top: 6px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: 100%;
   transform: translateX(-50%);
   z-index: 25;
   display: flex;
@@ -2854,7 +2856,11 @@ footer button {
   display: flex; align-items: center; justify-content: center; padding: 0; color: #fff;
 }
 .survival-slot.selected { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.35); }
-.survival-swatch { width: 22px; height: 22px; border-radius: 3px; }
+.survival-swatch {
+  width: 22px; height: 22px; border-radius: 3px;
+  background-repeat: no-repeat; background-size: cover; background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.35);
+}
 .survival-count { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 800; text-shadow: 0 1px 2px #000; }
 .survival-inv-btn { font-weight: 800; letter-spacing: -1px; font-size: 12px; }
 .survival-inventory {
@@ -2902,7 +2908,7 @@ footer button {
 .survival-craft-arrow { font-size:18px; font-weight:800; color:rgba(255,255,255,.75); }
 .survival-craft-result { width:44px; height:44px; }
 .survival-craft-result.ready { border-color:#7ee787; background:rgba(78,168,84,.25); box-shadow:0 0 10px rgba(126,231,135,.35); }
-.survival-drag-ghost { position:fixed; width:28px; height:28px; border-radius:4px; transform:translate(-50%,-50%); pointer-events:none; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,.5); opacity:.9; }
+.survival-drag-ghost { position:fixed; width:28px; height:28px; border-radius:4px; background-repeat:no-repeat; background-size:cover; background-position:center; transform:translate(-50%,-50%); pointer-events:none; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,.5); opacity:.9; }
 
 
 .survival-craft-grid.is-3x3 {
@@ -2912,13 +2918,21 @@ footer button {
 
 /* Compact survival inventory/crafting layout for mobile viewport */
 .survival-inventory {
-  width: min(356px, 94vw);
-  max-height: calc(100% - 88px);
+  width: min(356px, calc(100% - 12px));
+  max-height: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 8px;
 }
 .survival-inv-head {
+  position: sticky;
+  top: -6px;
+  z-index: 1;
   margin-bottom: 4px;
+  padding: 4px 0 6px;
+  background: rgba(20, 24, 34, 0.98);
   font-size: 12px;
 }
 .survival-craft-area {
