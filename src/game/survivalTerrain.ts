@@ -1,5 +1,6 @@
 // src/game/survivalTerrain.ts
 import { VILLAGE_REGION_CHUNKS, placeVillage, villageLoot, villageStartChunk } from "./village";
+import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type MineshaftSpan } from "./mineshaft";
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
 export const TILE_SIZE = 40;
@@ -60,7 +61,11 @@ export type BlockType =
   | "nether_wart_block" | "warped_wart_block" | "soul_sand" | "bone_block" | "basalt"
   | "igniter"
   | "bread" | "apple" | "potato" | "wheat" | "emerald"
-  | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank" | "plank_wall";
+  | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank" | "plank_wall"
+  | "granite" | "diorite" | "andesite" | "gravel" | "tuff" | "coarse_dirt"
+  | "cobblestone" | "mossy_cobblestone" | "chiseled_sandstone"
+  | "terracotta" | "orange_terracotta" | "blue_terracotta"
+  | "cobblestone_slab" | "oak_fence" | "rail" | "torch" | "cobweb" | "water" | "string";
 
 export type Dimension = "overworld" | "nether";
 
@@ -146,6 +151,25 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   bone_block: { fill: "#ded9c8", top: "#f0ecde", solid: true, breakable: true },
   basalt: { fill: "#3e4047", top: "#595c66", solid: true, breakable: true },
   igniter: { fill: "#8b9099", top: "#ffb347", solid: false, breakable: false },
+  granite: { fill: "#9a6a5a", top: "#b3857a", solid: true, breakable: true },
+  diorite: { fill: "#c2c2c5", top: "#dcdcde", solid: true, breakable: true },
+  andesite: { fill: "#84868a", top: "#9b9da1", solid: true, breakable: true },
+  gravel: { fill: "#827d79", top: "#9a9591", solid: true, breakable: true },
+  tuff: { fill: "#6d7167", top: "#80857a", solid: true, breakable: true },
+  coarse_dirt: { fill: "#77563b", top: "#8c6a4c", solid: true, breakable: true },
+  cobblestone: { fill: "#737880", top: "#8d929a", solid: true, breakable: true },
+  mossy_cobblestone: { fill: "#687a68", top: "#7e927c", solid: true, breakable: true },
+  chiseled_sandstone: { fill: "#cda96d", top: "#e3c993", solid: true, breakable: true },
+  terracotta: { fill: "#9c6045", top: "#ae7054", solid: true, breakable: true },
+  orange_terracotta: { fill: "#a9582a", top: "#bd6836", solid: true, breakable: true },
+  blue_terracotta: { fill: "#4a3b5b", top: "#5a486e", solid: true, breakable: true },
+  cobblestone_slab: { fill: "#737880", top: "#8d929a", solid: false, breakable: true },
+  oak_fence: { fill: "#6f4f2c", top: "#8a6238", solid: false, breakable: true },
+  rail: { fill: "#8f949c", top: "#c8ccd2", solid: false, breakable: true },
+  torch: { fill: "#8a6238", top: "#ffb347", solid: false, breakable: true },
+  cobweb: { fill: "#d7dbe0", top: "#f4f6f8", solid: false, breakable: true },
+  water: { fill: "#3a6fd8", top: "#5b8ff0", solid: false, breakable: false },
+  string: { fill: "#e5e8ec", top: "#ffffff", solid: false, breakable: false },
 };
 
 const BIOMES: readonly BiomeType[] = ["plains", "forest", "desert", "mountains", "snow"];
@@ -241,6 +265,31 @@ function pickOre(worldX: number, y: number, seed: number): BlockType | null {
   return null;
 }
 
+/** 石の中に塊で混ざる花崗岩・閃緑岩・安山岩・砂利（本家と同じく塊状に分布する） */
+function stoneMixAt(worldX: number, y: number, seed: number): BlockType {
+  const rock = valueNoise2D(worldX * 0.11, y * 0.15, seed + 601);
+  if (rock > 0.74) {
+    const pick = valueNoise2D(worldX * 0.06, y * 0.08, seed + 607);
+    return pick < 0.34 ? "granite" : pick < 0.67 ? "diorite" : "andesite";
+  }
+  if (valueNoise2D(worldX * 0.15, y * 0.19, seed + 613) > 0.83) return "gravel";
+  return "stone";
+}
+
+/** 深層岩の中に塊で混ざる凝灰岩 */
+function deepslateMixAt(worldX: number, y: number, seed: number): BlockType {
+  return valueNoise2D(worldX * 0.13, y * 0.17, seed + 617) > 0.77 ? "tuff" : "deepslate";
+}
+
+/** 地表にできる砂利・荒い土のまだら（本家の地表パッチ） */
+function surfacePatchAt(worldX: number, biome: BiomeType, seed: number): "normal" | "gravel" | "coarse" {
+  if (biome === "desert") return "normal";
+  const n = valueNoise1D(worldX * 0.12, seed + 431);
+  if (n > 0.88) return "gravel";
+  if (biome !== "snow" && n > 0.8) return "coarse";
+  return "normal";
+}
+
 /** 村が建つチャンク（3チャンク分のいずれか）か */
 export function isVillageChunk(cx: number, seed: number): boolean {
   const start = villageStartChunk(Math.floor(cx / VILLAGE_REGION_CHUNKS), seed);
@@ -313,6 +362,40 @@ export function getDesertPyramidInfo(cx: number, seed: number): DesertPyramidInf
   };
 }
 
+function isMineshaftSpanAllowed(span: MineshaftSpan, seed: number): boolean {
+  // 村やピラミッドと重なる区間には掘らない
+  for (let c = span.startChunk; c <= span.endChunk; c++) {
+    if (isVillageChunk(c, seed) || isPyramidChunk(c, seed)) return false;
+  }
+  // 山などで天井が地上に抜けないだけの厚みがあるか
+  for (let c = span.startChunk; c <= span.endChunk; c++) {
+    const biome = getBiomeForChunk(c, seed);
+    for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+      if (surfaceHeightAt(c * CHUNK_WIDTH + lx, seed, biome) + 4 > span.topY) return false;
+    }
+  }
+  return true;
+}
+
+/** このチャンクにかかっている廃坑の区間（なければ null） */
+export function getMineshaftSpanForChunk(cx: number, seed: number): MineshaftSpan | null {
+  return findMineshaftForChunk(cx, seed, (span) => isMineshaftSpanAllowed(span, seed));
+}
+
+/** このチャンクに廃坑がかかっているか */
+export function isMineshaftChunk(cx: number, seed: number): boolean {
+  return getMineshaftSpanForChunk(cx, seed) !== null;
+}
+
+/** (tx, ty) が廃坑のチェストの位置なら true */
+export function isMineshaftChestAt(tx: number, ty: number, seed: number): boolean {
+  if (!Number.isInteger(tx) || !Number.isInteger(ty)) return false;
+  const span = getMineshaftSpanForChunk(Math.floor(tx / CHUNK_WIDTH), seed);
+  if (!span) return false;
+  const chest = getMineshaftChestTile(span, seed);
+  return chest !== null && chest.tx === tx && chest.ty === ty;
+}
+
 function stampDesertPyramid(blocks: BlockType[], surfaceY: number[], info: DesertPyramidInfo): void {
   const { floorY } = info;
   const left = PYRAMID_LEFT;
@@ -329,10 +412,24 @@ function stampDesertPyramid(blocks: BlockType[], surfaceY: number[], info: Deser
     surfaceY[lx] = floorY;
   }
 
-  // 2) 45度の階段状ピラミッド本体（砂岩）
+  // 2) 45度の階段状ピラミッド本体。本家の砂漠の寺院と同じく、砂岩の段にテラコッタの帯を巻き、
+  //    入口の両脇は模様入りの砂岩にする
   for (let layer = 0; layer < PYRAMID_HEIGHT; layer++) {
     const y = floorY - 1 - layer;
-    for (let lx = left + layer; lx <= right - layer; lx++) blocks[idx(lx, y)] = "sandstone";
+    const layerLeft = left + layer;
+    const layerRight = right - layer;
+    for (let lx = layerLeft; lx <= layerRight; lx++) {
+      const edge = lx === layerLeft || lx === layerRight;
+      let type: BlockType = "sandstone";
+      if (layer === 1 && edge) type = "orange_terracotta";
+      else if (layer === 2 && edge) type = "terracotta";
+      else if (layer === 3) {
+        if (lx === layerLeft + 1 || lx === layerRight - 1) type = "orange_terracotta";
+        else if (lx === layerLeft + 2 || lx === layerRight - 2) type = "blue_terracotta";
+      } else if (layer === 4 && !edge) type = "terracotta";
+      else if (layer === 5 && edge) type = "chiseled_sandstone";
+      blocks[idx(lx, y)] = type;
+    }
   }
 
   // 3) 宝物室（内寸 横8×高さ2）と、頂上から宝物室へ続く2マス幅の縦穴
@@ -360,6 +457,9 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
     const worldX = cx * CHUNK_WIDTH + lx;
     const top = surfaceHeightAt(worldX, seed, biome);
     surfaceY[lx] = top;
+    const patch = surfacePatchAt(worldX, biome, seed);
+    // 山の高い所（数値が小さい＝高い）は草が育たず、石や砂利がむき出しになる
+    const rockyPeak = biome === "mountains" && top <= 14;
 
     for (let y = top; y < CHUNK_HEIGHT; y++) {
       if (y === CHUNK_HEIGHT - 1) {
@@ -374,16 +474,25 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
 
       const depth = y - top;
       if (depth === 0) {
-        blocks[idx(lx, y)] = biome === "desert" ? "sand" : biome === "snow" ? "snow" : "grass";
+        if (biome === "desert") blocks[idx(lx, y)] = "sand";
+        else if (biome === "snow") blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : "snow";
+        else if (rockyPeak) blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : "stone";
+        else if (patch === "gravel") blocks[idx(lx, y)] = "gravel";
+        else if (patch === "coarse") blocks[idx(lx, y)] = "coarse_dirt";
+        else blocks[idx(lx, y)] = "grass";
       } else if (depth <= 3) {
-        blocks[idx(lx, y)] = biome === "desert" ? "sand" : "dirt";
+        // 砂漠は砂の下に砂岩の層（本家と同じ）、それ以外は土（砂利・荒い土のパッチあり）
+        if (biome === "desert") blocks[idx(lx, y)] = depth <= 1 ? "sand" : "sandstone";
+        else if (rockyPeak) blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : stoneMixAt(worldX, y, seed);
+        else if (patch === "gravel") blocks[idx(lx, y)] = "gravel";
+        else blocks[idx(lx, y)] = "dirt";
       } else if (y >= 44) {
         const ore = pickOre(worldX, y, seed);
         if (ore) blocks[idx(lx, y)] = ore;
         else if (y >= 50 && hash2(worldX, y, seed + 733) < 0.014) blocks[idx(lx, y)] = "obsidian";
-        else blocks[idx(lx, y)] = "deepslate";
+        else blocks[idx(lx, y)] = deepslateMixAt(worldX, y, seed);
       } else {
-        blocks[idx(lx, y)] = pickOre(worldX, y, seed) ?? "stone";
+        blocks[idx(lx, y)] = pickOre(worldX, y, seed) ?? stoneMixAt(worldX, y, seed);
       }
     }
   }
@@ -432,16 +541,9 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
   const pyramid = getDesertPyramidInfo(cx, seed);
   if (pyramid) stampDesertPyramid(blocks, surfaceY, pyramid);
 
-  // 4) 地下のランダム廃坑足場（木の足場が横穴にかかる）
-  const hasShaft = hash2(cx, 55, seed + 1237) < 0.22;
-  if (hasShaft) {
-    const shaftY = 34 + Math.floor(hash2(cx, 56, seed + 1259) * 14);
-    for (let lx = 2; lx < CHUNK_WIDTH - 2; lx++) {
-      if (blocks[idx(lx, shaftY)] === "air" && blocks[idx(lx, shaftY - 1)] === "air") {
-        blocks[idx(lx, shaftY)] = "plank";
-      }
-    }
-  }
+  // 4) 地下の廃坑（レール・支柱・松明・クモの巣・チェスト）
+  const mineshaft = getMineshaftSpanForChunk(cx, seed);
+  if (mineshaft) stampMineshaft(cx, mineshaft, seed, blocks);
 
   // 5) 村
   placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));

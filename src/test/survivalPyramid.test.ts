@@ -77,14 +77,15 @@ describe("desert pyramid placement (Minecraft Java rules)", () => {
     }
   });
 
-  it("leaves chunks without a pyramid (or village) free of sandstone", () => {
+  it("leaves chunks without a pyramid (or village) free of terracotta and carved sandstone", () => {
     const seed = 777;
     const cx = findPyramidChunk(seed);
+    const pyramidOnly = new Set(["terracotta", "orange_terracotta", "blue_terracotta", "chiseled_sandstone"]);
     let checked = 0;
     for (let other = cx + 1; other < cx + 40 && checked < 10; other++) {
       if (isPyramidChunk(other, seed) || isVillageChunk(other, seed)) continue;
       const chunk = generateChunk(other, seed);
-      expect(chunk.blocks.some((block) => block === "sandstone")).toBe(false);
+      expect(chunk.blocks.some((block) => pyramidOnly.has(block))).toBe(false);
       checked++;
     }
     expect(checked).toBeGreaterThan(0);
@@ -107,26 +108,47 @@ describe("desert pyramid structure", () => {
     // 土台は水平に均され、一部の列だけが浮いたり埋まったりしない
     for (let lx = 1; lx <= 14; lx++) expect(surfaceY[lx]).toBe(P);
 
-    // 最下段は14マスすべて砂岩、その外側は砂岩ではない
+    // 最下段は14マスすべて砂岩
     for (let lx = 1; lx <= 14; lx++) expect(at(lx, P - 1)).toBe("sandstone");
-    expect(at(0, P - 1)).not.toBe("sandstone");
-    expect(at(15, P - 1)).not.toBe("sandstone");
 
-    // 階段状の外形（上に行くほど1マスずつ狭くなる。最上段だけは入口の縦穴になる）
+    // 階段状の外形（上に行くほど1マスずつ狭くなる）。段の縁は砂岩にテラコッタの帯を巻き、
+    // 入口の両脇は模様入りの砂岩にする（本家の砂漠の寺院の配色）
+    const edgeByLayer: Record<number, string> = {
+      0: "sandstone", 1: "orange_terracotta", 2: "terracotta", 3: "sandstone", 4: "sandstone", 5: "chiseled_sandstone",
+    };
     for (let layer = 0; layer < PYRAMID_HEIGHT - 1; layer++) {
       const y = P - 1 - layer;
-      expect(at(1 + layer, y)).toBe("sandstone");
-      expect(at(14 - layer, y)).toBe("sandstone");
-      expect(at(layer, y)).not.toBe("sandstone");
+      expect(at(1 + layer, y)).toBe(edgeByLayer[layer]);
+      expect(at(14 - layer, y)).toBe(edgeByLayer[layer]);
     }
+    // 段の外側は削られて空気のまま（シルエットがはみ出さない）
+    for (let layer = 1; layer < PYRAMID_HEIGHT - 1; layer++) {
+      expect(at(layer, P - 1 - layer)).toBe("air");
+      expect(at(15 - layer, P - 1 - layer)).toBe("air");
+    }
+    expect(at(1, P - 2)).toBe("air");
+    expect(at(14, P - 2)).toBe("air");
 
-    // 頂上の入口: 上端2マスが縦穴として空き、その両脇(6列目・9列目)が砂岩
+    // 宝物室の天井（上から3段目）を横切るテラコッタの帯: 砂岩・橙・青・縦穴・青・橙・砂岩
+    expect(at(4, P - 4)).toBe("sandstone");
+    expect(at(5, P - 4)).toBe("orange_terracotta");
+    expect(at(6, P - 4)).toBe("blue_terracotta");
+    expect(at(9, P - 4)).toBe("blue_terracotta");
+    expect(at(10, P - 4)).toBe("orange_terracotta");
+    expect(at(11, P - 4)).toBe("sandstone");
+    // その1段上は縁が砂岩、内側がテラコッタ
+    expect(at(5, P - 5)).toBe("sandstone");
+    expect(at(6, P - 5)).toBe("terracotta");
+    expect(at(9, P - 5)).toBe("terracotta");
+    expect(at(10, P - 5)).toBe("sandstone");
+
+    // 頂上の入口: 上端2マスが縦穴として空き、その両脇(6列目・9列目)が模様入りの砂岩
     expect(at(7, P - PYRAMID_HEIGHT)).toBe("air");
     expect(at(8, P - PYRAMID_HEIGHT)).toBe("air");
-    expect(at(6, P - PYRAMID_HEIGHT)).not.toBe("sandstone");
-    expect(at(9, P - PYRAMID_HEIGHT)).not.toBe("sandstone");
-    expect(at(6, P - PYRAMID_HEIGHT + 1)).toBe("sandstone");
-    expect(at(9, P - PYRAMID_HEIGHT + 1)).toBe("sandstone");
+    expect(at(6, P - PYRAMID_HEIGHT)).not.toBe("chiseled_sandstone");
+    expect(at(9, P - PYRAMID_HEIGHT)).not.toBe("chiseled_sandstone");
+    expect(at(6, P - PYRAMID_HEIGHT + 1)).toBe("chiseled_sandstone");
+    expect(at(9, P - PYRAMID_HEIGHT + 1)).toBe("chiseled_sandstone");
     for (let y = P - PYRAMID_HEIGHT; y <= P - 4; y++) {
       expect(at(7, y)).toBe("air");
       expect(at(8, y)).toBe("air");
@@ -143,13 +165,13 @@ describe("desert pyramid structure", () => {
     }
 
     // 部屋の左右の壁と天井（縦穴の部分を除く）
-    expect(at(3, P - 3)).toBe("sandstone");
-    expect(at(12, P - 3)).toBe("sandstone");
+    expect(at(3, P - 3)).toBe("terracotta");
+    expect(at(12, P - 3)).toBe("terracotta");
     expect(at(3, P - 2)).toBe("sandstone");
     expect(at(12, P - 2)).toBe("sandstone");
     for (let lx = 4; lx <= 11; lx++) {
       if (lx === 7 || lx === 8) continue;
-      expect(at(lx, P - 4)).toBe("sandstone");
+      expect(at(lx, P - 4)).not.toBe("air");
     }
   });
 });

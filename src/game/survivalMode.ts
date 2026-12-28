@@ -16,6 +16,7 @@ import {
   createRandomSeed,
   getDesertPyramidInfo,
   getVillageLoot,
+  isMineshaftChestAt,
   type BiomeType,
   type NetherBiomeType,
   type BlockType,
@@ -236,6 +237,11 @@ iron_boots: "鉄のブーツ",
   igniter: "火打ち石",
   bread: "パン", apple: "リンゴ", potato: "ジャガイモ", wheat: "小麦", emerald: "エメラルド",
   sandstone: "砂岩", sandstone_wall: "砂岩の壁", snow_wall: "雪の壁", spruce_wall: "トウヒの原木", spruce_plank: "トウヒの板材", plank_wall: "板材の壁",
+  granite: "花崗岩", diorite: "閃緑岩", andesite: "安山岩", gravel: "砂利", tuff: "凝灰岩", coarse_dirt: "荒い土",
+  cobblestone: "丸石", mossy_cobblestone: "苔むした丸石", chiseled_sandstone: "模様入りの砂岩",
+  terracotta: "テラコッタ", orange_terracotta: "橙色のテラコッタ", blue_terracotta: "青色のテラコッタ",
+  cobblestone_slab: "丸石のハーフブロック", oak_fence: "オークのフェンス", rail: "レール", torch: "松明",
+  cobweb: "クモの巣", water: "水", string: "糸",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -519,6 +525,7 @@ const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "diamond_pickaxe",
   "igniter",
   "bread", "apple", "emerald",
+  "string",
 ]);
 
 const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">> = {
@@ -632,12 +639,60 @@ function createPyramidChestLoot(s: SurvivalState, tx: number, ty: number): (Inve
   return slots;
 }
 
+// 廃坑のチェスト（本家のチェスト付きトロッコ）の抽選。無いアイテムは null のハズレ枠にして重みを保つ
+const MINESHAFT_LOOT_TABLE: readonly { type: BlockType | null; min: number; max: number; weight: number }[] = [
+  { type: "apple", min: 1, max: 1, weight: 20 }, // 金のリンゴの枠
+  { type: "rail", min: 4, max: 8, weight: 20 },
+  { type: "torch", min: 1, max: 16, weight: 15 },
+  { type: "bread", min: 1, max: 3, weight: 15 },
+  { type: "iron_ingot", min: 1, max: 5, weight: 10 },
+  { type: "coal_ore", min: 3, max: 8, weight: 10 },
+  { type: "gold_ingot", min: 1, max: 3, weight: 5 },
+  { type: "diamond", min: 1, max: 2, weight: 3 },
+  { type: null, min: 1, max: 1, weight: 10 }, // エンチャント本
+  { type: null, min: 1, max: 1, weight: 10 }, // 名札
+  { type: null, min: 4, max: 9, weight: 5 }, // レッドストーン
+  { type: null, min: 4, max: 9, weight: 5 }, // ラピスラズリ
+  { type: null, min: 4, max: 9, weight: 10 }, // グロウストーンダスト
+  { type: null, min: 2, max: 4, weight: 10 }, // ビートルートの種
+  { type: null, min: 2, max: 4, weight: 10 }, // スイカの種
+  { type: null, min: 2, max: 4, weight: 10 }, // カボチャの種
+];
+
+function fillMineshaftLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 374761393 + ty * 40503) >>> 0);
+  const totalWeight = MINESHAFT_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 4 + Math.floor(rng() * 5);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls && slotIdx < slots.length; i++) {
+    let roll = rng() * totalWeight;
+    let picked = MINESHAFT_LOOT_TABLE[0]!;
+    for (const entry of MINESHAFT_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    if (!picked.type) continue;
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    const existing = slots.find((slot) => slot?.type === picked.type);
+    if (existing) existing.count = Math.min(64, existing.count + count);
+    else slots[slotIdx++] = { type: picked.type, count };
+  }
+  if (slotIdx === 0) slots[0] = { type: "rail", count: 6 };
+}
+
+function createMineshaftChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "overworld" || !isMineshaftChestAt(tx, ty, s.seed)) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillMineshaftLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
   if (!slots) {
     const [tx, ty] = key.split(/[,:_]/).map(Number);
     const loot = s.dimension === "overworld"
-      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!)
+      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!)
       : null;
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
@@ -787,6 +842,11 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     }
     if (target === "diamond_ore") {
       if (held === "iron_pickaxe" || held === "diamond_pickaxe") dropItem("diamond");
+      return true;
+    }
+    // クモの巣は本家と同じく、剣で壊したときだけ糸が手に入る
+    if (target === "cobweb") {
+      if (held === "iron_sword") dropItem("string");
       return true;
     }
     dropItem(target);
@@ -1186,6 +1246,32 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
     rect(lo, 6, 14, 6, 2);
     rect(lo, 28, 14, 6, 2);
   };
+  /** 丸石（石ころを段状に積んだ見た目）。モス付きは緑の斑を足す */
+  const cobbleBase = (mossy: boolean, top = 0, bottom = S) => {
+    rect("#4f535a", 0, top, S, bottom - top);
+    const stones = ["#8a8f97", "#7b8088", "#999ea6", "#6f747c"];
+    let row = 0;
+    for (let y = top; y < bottom; y += 10, row++) {
+      const offset = row % 2 ? 6 : 0;
+      for (let x = -offset; x < S; x += 13) {
+        const w = 11 + Math.floor(rng() * 2);
+        const h = Math.min(8, bottom - y - 1);
+        rect(stones[Math.floor(rng() * stones.length)]!, x + 1, y + 1, w, h);
+        rect("#a9aeb6", x + 2, y + 1, Math.max(2, w - 2), 2);
+        rect("#5d626a", x + 2, y + h, Math.max(2, w - 2), 1);
+      }
+    }
+    if (mossy) {
+      lumps(["#4a7d3f", "#69a457"], 6, 5, 9);
+      speckles(["#3a6732", "#7cb869", "#588f49"], 14, 2, 4);
+    }
+  };
+  /** テラコッタ（焼き固めた粘土の縞模様） */
+  const bakedClay = (main: string, dark: string, light: string) => {
+    rect(main, 0, 0, S, S);
+    for (let i = 0; i < 4; i++) rect(i % 2 ? light : dark, 0, rng() * S, S, 2 + Math.floor(rng() * 3));
+    speckles([light, dark, main], 16, 2, 6);
+  };
 
   if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
   if (paintExtra(block, rect)) return;
@@ -1506,6 +1592,159 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
       rect("#5b6068", 24, 15, 8, 5);
       rect("#ffb347", 26, 6, 4, 7);
       rect("#fff1c9", 27, 7, 2, 4);
+      break;
+    }
+    case "granite": {
+      rect("#9a6a5a", 0, 0, S, S);
+      speckles(["#b08372", "#7e584c", "#c59a88", "#8a5c4f"], 22, 3, 7);
+      speckles(["#d2b3a4"], 6, 1, 3);
+      break;
+    }
+    case "diorite": {
+      rect("#c2c2c5", 0, 0, S, S);
+      speckles(["#dcdcde", "#9c9ca2", "#e9e9ec", "#b0b0b6"], 22, 3, 7);
+      speckles(["#7f7f86"], 5, 1, 3);
+      break;
+    }
+    case "andesite": {
+      rect("#84868a", 0, 0, S, S);
+      speckles(["#9b9da1", "#6f7175", "#8e9095", "#777a7f"], 22, 2, 6);
+      break;
+    }
+    case "gravel": {
+      rect("#7c7773", 0, 0, S, S);
+      lumps(["#9a9591", "#6a6560"], 10, 5, 9);
+      lumps(["#b0aaa4", "#57524e"], 5, 3, 6);
+      speckles(["#4f4b47", "#c2bcb6"], 8, 1, 3);
+      break;
+    }
+    case "tuff": {
+      rect("#6d7167", 0, 0, S, S);
+      lumps(["#7d8176", "#5b5f56"], 9, 5, 9);
+      speckles(["#8a8e82", "#4f5249", "#757a6e"], 12, 2, 5);
+      break;
+    }
+    case "coarse_dirt": {
+      rect("#77563b", 0, 0, S, S);
+      speckles(["#6a4a2c", "#8a6644", "#5a3d26", "#8f7a62"], 26, 2, 5);
+      speckles(["#b0a696", "#4e3620"], 6, 2, 3);
+      break;
+    }
+    case "cobblestone": {
+      cobbleBase(false);
+      break;
+    }
+    case "mossy_cobblestone": {
+      cobbleBase(true);
+      break;
+    }
+    case "cobblestone_slab": {
+      // ハーフブロック：タイルの下半分だけ丸石（上半分は透明）
+      cobbleBase(false, 20, S);
+      rect("#a9aeb6", 0, 20, S, 2);
+      break;
+    }
+    case "chiseled_sandstone": {
+      rect("#cfae72", 0, 0, S, S);
+      speckles(["#c4a165", "#dcbc82", "#b8965c"], 18, 2, 6);
+      rect("#a88a52", 4, 4, S - 8, 3);
+      rect("#a88a52", 4, S - 7, S - 8, 3);
+      rect("#a88a52", 4, 4, 3, S - 8);
+      rect("#a88a52", S - 7, 4, 3, S - 8);
+      rect("#e6cc94", 7, 7, S - 14, 2);
+      rect("#a88a52", 12, 12, 16, 4);
+      rect("#a88a52", 12, 24, 16, 4);
+      rect("#a88a52", 18, 16, 4, 8);
+      rect("#e6cc94", 13, 13, 14, 2);
+      rect("#b08f57", 20, 24, 6, 2);
+      break;
+    }
+    case "terracotta": {
+      bakedClay("#9c6045", "#8f563d", "#a86a4c");
+      break;
+    }
+    case "orange_terracotta": {
+      bakedClay("#a9582a", "#96491f", "#b96532");
+      break;
+    }
+    case "blue_terracotta": {
+      bakedClay("#4a3b5b", "#3f324e", "#57466b");
+      break;
+    }
+    case "oak_fence": {
+      // 柵の支柱（縦の木材に小さな笠木）
+      rect("#7a5630", 16, 0, 9, S);
+      rect("#8f6a3e", 18, 0, 3, S);
+      rect("#5c3f22", 16, 0, 2, S);
+      rect("#5c3f22", 23, 0, 2, S);
+      rect("#6b4a28", 12, 0, 16, 4);
+      rect("#8f6a3e", 14, 0, 12, 2);
+      rect("#6b4a28", 12, S - 5, 16, 5);
+      break;
+    }
+    case "rail": {
+      // 床に敷かれたレール：枕木と2本のレール
+      for (let x = 4; x < S; x += 9) {
+        rect("#6e4a26", x, 29, 4, 10);
+        rect("#8a6034", x, 29, 4, 2);
+      }
+      rect("#9aa0a8", 0, 30, S, 3);
+      rect("#d5dae0", 0, 30, S, 1);
+      rect("#9aa0a8", 0, 35, S, 3);
+      rect("#d5dae0", 0, 35, S, 1);
+      break;
+    }
+    case "torch": {
+      rect("#7a522c", 17, 14, 6, 26);
+      rect("#a67542", 18, 14, 3, 26);
+      rect("#5b3b1e", 21, 16, 2, 24);
+      rect("#ff9d2e", 13, 6, 14, 9);
+      rect("#ffb347", 15, 3, 10, 12);
+      rect("#ffe27a", 17, 5, 6, 7);
+      rect("#fff3b0", 18, 7, 4, 4);
+      break;
+    }
+    case "cobweb": {
+      // 四隅から中心へ張った糸と、菱形の網
+      c.strokeStyle = "rgba(232, 236, 242, 0.9)";
+      c.lineWidth = 2;
+      c.beginPath();
+      for (const [x1, y1] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, 0], [0, S / 2], [S, S / 2], [S / 2, S]] as const) {
+        c.moveTo(S / 2, S / 2);
+        c.lineTo(x1, y1);
+      }
+      c.stroke();
+      c.beginPath();
+      for (const r of [6, 12, 18]) {
+        c.moveTo(S / 2 - r, S / 2);
+        c.lineTo(S / 2, S / 2 - r);
+        c.lineTo(S / 2 + r, S / 2);
+        c.lineTo(S / 2, S / 2 + r);
+        c.closePath();
+      }
+      c.stroke();
+      rect("#f6f8fb", 18, 18, 4, 4);
+      rect("#f6f8fb", 5, 5, 3, 3);
+      rect("#f6f8fb", 32, 32, 3, 3);
+      break;
+    }
+    case "water": {
+      rect("#3a6fd8", 0, 0, S, S);
+      for (let i = 0; i < 4; i++) rect(i % 2 ? "#4f85ea" : "#3565c8", 0, i * 10 + 3, S, 4);
+      speckles(["#6fa0f5", "#8fbcf9", "#2e5bb8"], 12, 2, 6);
+      rect("#a9ccfb", 0, 0, S, 2);
+      break;
+    }
+    case "string": {
+      rect("#dfe3e8", 8, 6, 10, 4);
+      rect("#f7f9fb", 14, 9, 12, 4);
+      rect("#dfe3e8", 22, 13, 10, 4);
+      rect("#f7f9fb", 14, 17, 12, 4);
+      rect("#dfe3e8", 8, 21, 10, 4);
+      rect("#f7f9fb", 10, 25, 12, 4);
+      rect("#dfe3e8", 18, 29, 12, 4);
+      rect("#9aa1ac", 8, 8, 10, 1);
+      rect("#9aa1ac", 22, 15, 10, 1);
       break;
     }
     default: {
