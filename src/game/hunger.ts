@@ -2,7 +2,7 @@
 import type { SurvivalState } from "./survivalMode";
 
 export const FOOD: Partial<Record<string, { hunger: number; sat: number }>> = {
-  bread: { hunger: 5, sat: 6 }, apple: { hunger: 4, sat: 2.4 }, potato: { hunger: 1, sat: 0.6 },
+  bread: { hunger: 5, sat: 6 }, apple: { hunger: 4, sat: 2.4 }, potato: { hunger: 3, sat: 2.4 },
 };
 
 export function eatSelected(s: SurvivalState): void {
@@ -15,9 +15,9 @@ export function eatSelected(s: SurvivalState): void {
 export function stepHunger(s: SurvivalState, dt: number): void {
   // 走った距離（1マス=1m）とジャンプで消耗する
   const moved = Math.abs(s.x - s.lastX) / 40;
-  if (moved < 1) s.exhaustion += moved * 0.1;
+  if (moved < 1) s.exhaustion += moved * 0.03;
   s.lastX = s.x;
-  if (s.jumps > s.lastJumps) s.exhaustion += 0.05;
+  if (s.jumps > s.lastJumps) s.exhaustion += 0.015;
   s.lastJumps = s.jumps;
 
   if (s.eatTimer > 0) {
