@@ -14,8 +14,7 @@ const BEAT = 60 / BPM;
 const BAR = BEAT * 4;
 const LOOP_BARS = 16;
 const LOOP_SECONDS = BAR * LOOP_BARS;
-const SCHEDULE_AHEAD = LOOP_SECONDS * 2 - 5;
-const TICK_MS = 400;
+const TAIL_SECONDS = 2.5;
 const STORAGE_ENABLED = "nighthop.bgm.enabled.v1";
 const STORAGE_VOLUME = "nighthop.bgm.volume.v1";
 const DEFAULT_ENABLED = true;
@@ -104,13 +103,12 @@ function makeNoise(ctx: AudioContext, seconds: number): AudioBuffer {
 class ChristmasBgm {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private dry: GainNode | null = null;
-  private wet: GainNode | null = null;
-  private noise: AudioBuffer | null = null;
   private silent: AudioBuffer | null = null;
-  private timer: number | null = null;
-  private nextLoopStart = 0;
-  private running = false;
+  private loopSource: AudioBufferSourceNode | null = null;
+  private loopBuffer: AudioBuffer | null = null;
+  private rendering = false;
+  private renderToken = 0;
+  private unlocked = false;
   private enabled = DEFAULT_ENABLED;
   private volume = DEFAULT_VOLUME;
   private duck = 1;
@@ -230,43 +228,14 @@ class ChristmasBgm {
       return null;
     }
 
-    if (this.timer !== null) {
-      window.clearInterval(this.timer);
-      this.timer = null;
-    }
-    this.running = false;
-
     const master = ctx.createGain();
     master.gain.value = 0;
-    const bus = ctx.createGain();
-    bus.gain.value = 0.9;
-    const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -16;
-    compressor.knee.value = 20;
-    compressor.ratio.value = 3;
-    compressor.attack.value = 0.006;
-    compressor.release.value = 0.25;
-    bus.connect(compressor);
-    compressor.connect(master);
     master.connect(ctx.destination);
-
-    const dry = ctx.createGain();
-    dry.gain.value = 0.92;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.36;
-    const convolver = ctx.createConvolver();
-    convolver.buffer = makeImpulse(ctx, 2.6, 2.6);
-    dry.connect(bus);
-    wet.connect(convolver);
-    convolver.connect(bus);
 
     this.ctx = ctx;
     this.master = master;
-    this.dry = dry;
-    this.wet = wet;
-    this.noise = makeNoise(ctx, 1);
     this.silent = ctx.createBuffer(1, 1, ctx.sampleRate);
-    this.nextLoopStart = 0;
+    this.unlocked = false;
     this.applyVolume(0.02);
     return ctx;
   }
@@ -279,6 +248,7 @@ class ChristmasBgm {
   private tryStart() {
     const ctx = this.ensureContext();
     if (!ctx) return;
+
     if (ctx.state !== "running") {
       try {
         void ctx.resume().catch(() => {});
@@ -286,85 +256,171 @@ class ChristmasBgm {
         /* ignore */
       }
     }
-    this.startScheduler();
-    // 古い iOS Safari 向け: 無音バッファを1サンプル鳴らしてオーディオ出力を解放する
-    try {
-      const silent = this.silent;
-      if (silent) {
-        const source = ctx.createBufferSource();
-        source.buffer = silent;
-        source.connect(ctx.destination);
-        source.onended = () => source.disconnect();
-        source.start(0);
+
+    // 古い iOS Safari 向け: 最初の1回だけ無音バッファを鳴らして解放する
+    if (!this.unlocked) {
+      try {
+        const silent = this.silent;
+        if (silent) {
+          const source = ctx.createBufferSource();
+          source.buffer = silent;
+          source.connect(ctx.destination);
+          source.onended = () => source.disconnect();
+          source.start(0);
+          this.unlocked = true;
+        }
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
+    }
+
+    if (this.enabled) {
+      this.startLoop(ctx);
     }
   }
 
-  private startScheduler() {
-    const ctx = this.ctx;
-    if (!ctx || this.running || ctx.state === "closed") return;
-    this.running = true;
-    if (this.nextLoopStart <= 0 || this.nextLoopStart < ctx.currentTime - 0.05) {
-      this.nextLoopStart = ctx.currentTime + 0.16;
+  private startLoop(ctx: AudioContext) {
+    if (this.loopSource || this.rendering || ctx.state === "closed") return;
+    if (this.loopBuffer) {
+      this.playLoopBuffer(ctx, this.loopBuffer);
+      return;
     }
-    this.tick();
-    if (this.timer === null) {
-      this.timer = window.setInterval(() => this.tick(), TICK_MS);
+
+    const OfflineCtor: typeof OfflineAudioContext | undefined =
+      window.OfflineAudioContext ??
+      (window as typeof window & { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+        .webkitOfflineAudioContext;
+    if (!OfflineCtor) return;
+
+    const rate = Math.min(ctx.sampleRate, 44100);
+    const loopFrames = Math.max(1, Math.round(LOOP_SECONDS * rate));
+    const totalFrames = Math.max(loopFrames, Math.round((LOOP_SECONDS + TAIL_SECONDS) * rate));
+    const token = ++this.renderToken;
+    this.rendering = true;
+
+    let offline: OfflineAudioContext;
+    try {
+      offline = new OfflineCtor(2, totalFrames, rate);
+    } catch {
+      this.rendering = false;
+      return;
     }
+
+    const master = offline.createGain();
+    master.gain.value = 0.9;
+    const compressor = offline.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 20;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.006;
+    compressor.release.value = 0.25;
+    master.connect(compressor);
+    compressor.connect(offline.destination);
+
+    const dry = offline.createGain();
+    dry.gain.value = 0.92;
+    const wet = offline.createGain();
+    wet.gain.value = 0.3;
+    const convolver = offline.createConvolver();
+    convolver.buffer = makeImpulse(offline as unknown as AudioContext, 1.5, 2.4);
+    dry.connect(master);
+    wet.connect(convolver);
+    convolver.connect(master);
+
+    const noise = makeNoise(offline as unknown as AudioContext, 1);
+    this.scheduleLoop(offline as unknown as AudioContext, dry, wet, noise, 0);
+
+    void offline
+      .startRendering()
+      .then((rendered) => {
+        if (token !== this.renderToken || !this.ctx || this.ctx !== ctx || ctx.state === "closed") {
+          return;
+        }
+        const looped = this.foldLoopBuffer(ctx, rendered, loopFrames);
+        this.loopBuffer = looped;
+        this.rendering = false;
+        if (this.enabled && !this.loopSource) {
+          this.playLoopBuffer(ctx, looped);
+        }
+      })
+      .catch(() => {
+        if (token === this.renderToken) this.rendering = false;
+      });
+  }
+
+  // 後半の残響テールをループ先頭に重ねて、継ぎ目なしでループさせる
+  private foldLoopBuffer(ctx: AudioContext, rendered: AudioBuffer, loopFrames: number): AudioBuffer {
+    const channels = Math.min(2, rendered.numberOfChannels);
+    const out = ctx.createBuffer(channels, loopFrames, rendered.sampleRate);
+    const tailFrames = Math.min(loopFrames, Math.max(0, rendered.length - loopFrames));
+    for (let ch = 0; ch < channels; ch++) {
+      const src = rendered.getChannelData(ch);
+      const dst = out.getChannelData(ch);
+      for (let i = 0; i < loopFrames; i++) {
+        dst[i] = src[i] ?? 0;
+      }
+      for (let i = 0; i < tailFrames; i++) {
+        dst[i] = (dst[i] ?? 0) + (src[loopFrames + i] ?? 0);
+      }
+    }
+    return out;
+  }
+
+  private playLoopBuffer(ctx: AudioContext, buffer: AudioBuffer) {
+    const master = this.master;
+    if (!master || this.loopSource || ctx.state === "closed") return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(master);
+    source.onended = () => {
+      source.disconnect();
+      if (this.loopSource === source) this.loopSource = null;
+    };
+    source.start(ctx.currentTime + 0.04);
+    this.loopSource = source;
+    this.applyVolume(0.08);
   }
 
   // ページを離れるとき・コンポーネント破棄時に完全停止する
   private stop() {
-    if (this.timer !== null) {
-      window.clearInterval(this.timer);
-      this.timer = null;
+    this.renderToken++;
+    this.rendering = false;
+    this.unlocked = false;
+    if (this.loopSource) {
+      try {
+        this.loopSource.stop();
+        this.loopSource.disconnect();
+      } catch {
+        /* ignore */
+      }
+      this.loopSource = null;
     }
-    this.running = false;
-    this.nextLoopStart = 0;
+    this.loopBuffer = null;
     const ctx = this.ctx;
     this.ctx = null;
     this.master = null;
-    this.dry = null;
-    this.wet = null;
-    this.noise = null;
     this.silent = null;
     if (ctx && ctx.state !== "closed") {
       void ctx.close().catch(() => {});
     }
   }
 
-  private tick() {
-    const ctx = this.ctx;
-    if (!ctx || !this.running || ctx.state === "closed") return;
-    const now = ctx.currentTime;
-    // バックグラウンドやスリープでタイマーが止まった後に、過去の時刻へまとめて予約しない
-    if (this.nextLoopStart <= 0 || this.nextLoopStart < now - 0.05) {
-      this.nextLoopStart = now + 0.14;
-    }
-    // 常に約2ループ先まで予約し、タブが裏に回っても途切れにくくする
-    let guard = 0;
-    while (this.nextLoopStart < now + SCHEDULE_AHEAD && guard < 3) {
-      this.scheduleLoop(this.nextLoopStart);
-      this.nextLoopStart += LOOP_SECONDS;
-      guard++;
-    }
-  }
-
-  private scheduleLoop(start: number) {
-    const ctx = this.ctx;
-    const dry = this.dry;
-    const wet = this.wet;
-    if (!ctx || !dry || !wet) return;
-
+  private scheduleLoop(
+    ctx: AudioContext,
+    dry: GainNode,
+    wet: GainNode,
+    noise: AudioBuffer,
+    start: number,
+  ) {
     for (let bar = 0; bar < LOOP_BARS; bar++) {
-      const chord = PROGRESSION[bar]!;
+      const chord = PROGRESSION[bar];
+      if (!chord) continue;
       const barStart = start + bar * BAR;
       this.playPad(ctx, dry, wet, barStart, BAR, chord.pad);
       this.playBass(ctx, dry, barStart, chord.bass);
       this.playPiano(ctx, dry, wet, barStart, chord.bass, chord.pad);
-      this.playJingle(ctx, dry, wet, barStart, bar);
+      this.playJingle(ctx, dry, wet, noise, barStart, bar);
     }
     for (const [beat, midi, beats] of MELODY) {
       this.playBell(ctx, dry, wet, start + beat * BEAT, midi, beats * BEAT);
@@ -593,16 +649,17 @@ class ChristmasBgm {
     ctx: AudioContext,
     dry: GainNode,
     wet: GainNode,
+    noise: AudioBuffer,
     barStart: number,
     bar: number,
   ) {
     for (let i = 0; i < 4; i++) {
       const velocity = i % 2 === 0 ? 0.9 : 0.55;
-      this.jingleTick(ctx, dry, wet, barStart + (i + 0.5) * BEAT, velocity);
+      this.jingleTick(ctx, dry, wet, noise, barStart + (i + 0.5) * BEAT, velocity);
     }
     if (bar % 4 === 3) {
       for (let i = 0; i < 3; i++) {
-        this.jingleTick(ctx, dry, wet, barStart + (3 + i * 0.2) * BEAT, 0.45 + i * 0.12);
+        this.jingleTick(ctx, dry, wet, noise, barStart + (3 + i * 0.2) * BEAT, 0.45 + i * 0.12);
       }
     }
   }
@@ -611,11 +668,10 @@ class ChristmasBgm {
     ctx: AudioContext,
     dry: GainNode,
     wet: GainNode,
+    buffer: AudioBuffer,
     at: number,
     velocity: number,
   ) {
-    const buffer = this.noise;
-    if (!buffer) return;
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     const filter = ctx.createBiquadFilter();
