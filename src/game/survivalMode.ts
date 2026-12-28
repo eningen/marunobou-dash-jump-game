@@ -1544,7 +1544,64 @@ function drawTile(
   }
 }
 
-export function drawSurvivalWorld(
+export interface ChunkRenderCache {
+  version: number;
+  canvas: HTMLCanvasElement;
+  portals: { lx: number; ty: number }[];
+}
+
+const chunkRenderCaches = new WeakMap<
+  import("./survivalTerrain").SurvivalChunk,
+  ChunkRenderCache
+>();
+
+function getChunkRenderCache(
+  chunk: import("./survivalTerrain").SurvivalChunk,
+): ChunkRenderCache | null {
+  if (typeof document === "undefined") return null;
+  const cached = chunkRenderCaches.get(chunk);
+  if (cached && cached.version === chunk.version) return cached;
+
+  const canvas = cached?.canvas ?? document.createElement("canvas");
+  if (canvas.width !== CHUNK_PX) canvas.width = CHUNK_PX;
+  if (canvas.height !== CHUNK_HEIGHT * TILE_SIZE) canvas.height = CHUNK_HEIGHT * TILE_SIZE;
+  const cctx = canvas.getContext("2d");
+  if (!cctx) return null;
+  cctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const portals: { lx: number; ty: number }[] = [];
+  for (let ty = 0; ty < CHUNK_HEIGHT; ty++) {
+    const rowOffset = ty * CHUNK_WIDTH;
+    const py = ty * TILE_SIZE;
+    for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+      const block = chunk.blocks[rowOffset + lx];
+      if (!block || block === "air") continue;
+      if (block === "portal") {
+        portals.push({ lx, ty });
+        continue;
+      }
+      const tx = chunk.cx * CHUNK_WIDTH + lx;
+      const variant = Math.floor(hashUnit(tx, ty, 977) * TEX_VARIANTS);
+      const tex = getTileCanvas(block, variant);
+      if (tex) cctx.drawImage(tex, lx * TILE_SIZE, py);
+      else {
+        const style = BLOCK_STYLES[block];
+        cctx.fillStyle = style.fill;
+        cctx.fillRect(lx * TILE_SIZE, py, TILE_SIZE, TILE_SIZE);
+      }
+    }
+  }
+  const entry: ChunkRenderCache = { version: chunk.version, canvas, portals };
+  chunkRenderCaches.set(chunk, entry);
+  return entry;
+}
+
+let cachedNoticeText = "";
+let cachedNoticeCanvasW = 0;
+let cachedNoticeSize = 14;
+let cachedNoticeW = 0;
+
+function drawSurvivalWorld(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
@@ -1614,18 +1671,32 @@ export function drawSurvivalWorld(
   ctx.translate(-Math.round(s.camX), -Math.round(s.camY));
 
   for (const chunk of chunks) {
-    const baseTx = chunk.cx * CHUNK_WIDTH;
-    const basePx = baseTx * TILE_SIZE;
-    const startLx = Math.max(0, minTx - baseTx);
-    const endLx = Math.min(CHUNK_WIDTH - 1, maxTx - baseTx);
-    if (startLx > endLx) continue;
-    for (let ty = minTy; ty <= maxTy; ty++) {
-      const py = ty * TILE_SIZE;
-      const rowOffset = ty * CHUNK_WIDTH;
-      for (let lx = startLx; lx <= endLx; lx++) {
-        const block = chunk.blocks[rowOffset + lx];
-        if (!block || block === "air") continue;
-        drawTile(ctx, block, basePx + lx * TILE_SIZE, py);
+    const basePx = chunk.cx * CHUNK_PX;
+    const cachedChunk = getChunkRenderCache(chunk);
+    if (cachedChunk) {
+      const srcY = minTy * TILE_SIZE;
+      const srcH = Math.min(CHUNK_HEIGHT * TILE_SIZE - srcY, (maxTy - minTy + 1) * TILE_SIZE);
+      if (srcH > 0) {
+        ctx.drawImage(cachedChunk.canvas, 0, srcY, CHUNK_PX, srcH, basePx, srcY, CHUNK_PX, srcH);
+      }
+      for (const portal of cachedChunk.portals) {
+        if (portal.ty >= minTy && portal.ty <= maxTy) {
+          drawPortalTile(ctx, basePx + portal.lx * TILE_SIZE, portal.ty * TILE_SIZE);
+        }
+      }
+    } else {
+      const baseTx = chunk.cx * CHUNK_WIDTH;
+      const startLx = Math.max(0, minTx - baseTx);
+      const endLx = Math.min(CHUNK_WIDTH - 1, maxTx - baseTx);
+      if (startLx > endLx) continue;
+      for (let ty = minTy; ty <= maxTy; ty++) {
+        const py = ty * TILE_SIZE;
+        const rowOffset = ty * CHUNK_WIDTH;
+        for (let lx = startLx; lx <= endLx; lx++) {
+          const block = chunk.blocks[rowOffset + lx];
+          if (!block || block === "air") continue;
+          drawTile(ctx, block, basePx + lx * TILE_SIZE, py);
+        }
       }
     }
   }
@@ -1699,18 +1770,25 @@ export function drawSurvivalWorld(
   ctx.fillText(label, 10 + padX, 27);
 
   if (s.noticeTimer > 0 && s.notice) {
-    let noticeSize = 14;
-    ctx.font = `700 ${noticeSize}px system-ui, sans-serif`;
-    let noticeW = ctx.measureText(s.notice).width;
-    while (noticeSize > 10 && noticeW + 28 > w - 20) {
-      noticeSize -= 1;
+    if (s.notice !== cachedNoticeText || Math.round(w) !== cachedNoticeCanvasW) {
+      cachedNoticeText = s.notice;
+      cachedNoticeCanvasW = Math.round(w);
+      let noticeSize = 14;
       ctx.font = `700 ${noticeSize}px system-ui, sans-serif`;
-      noticeW = ctx.measureText(s.notice).width;
+      let noticeW = ctx.measureText(s.notice).width;
+      while (noticeSize > 10 && noticeW + 28 > w - 20) {
+        noticeSize -= 1;
+        ctx.font = `700 ${noticeSize}px system-ui, sans-serif`;
+        noticeW = ctx.measureText(s.notice).width;
+      }
+      cachedNoticeSize = noticeSize;
+      cachedNoticeW = noticeW;
     }
-    const nx = Math.max(10, (w - (noticeW + 28)) / 2);
+    ctx.font = `700 ${cachedNoticeSize}px system-ui, sans-serif`;
+    const nx = Math.max(10, (w - (cachedNoticeW + 28)) / 2);
     ctx.globalAlpha = Math.min(1, s.noticeTimer * 2);
     ctx.fillStyle = "rgba(60, 10, 14, 0.85)";
-    ctx.fillRect(nx, 46, noticeW + 28, 32);
+    ctx.fillRect(nx, 46, cachedNoticeW + 28, 32);
     ctx.fillStyle = "#ffe9e9";
     ctx.fillText(s.notice, nx + 14, 67);
     ctx.globalAlpha = 1;
