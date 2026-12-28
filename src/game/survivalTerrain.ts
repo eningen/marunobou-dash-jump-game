@@ -13,6 +13,7 @@ export const SURVIVAL_MAX_CHUNK = Math.floor(SURVIVAL_BORDER_X / CHUNK_PX);
 export const SURVIVAL_MIN_CHUNK = -SURVIVAL_MAX_CHUNK;
 
 export type BiomeType = "plains" | "forest" | "desert" | "mountains" | "snow";
+export type NetherBiomeType = "wastes" | "crimson" | "warped" | "soulsand" | "basalt";
 
 export type BlockType =
   | "air"
@@ -55,6 +56,8 @@ export type BlockType =
   | "glowstone"
   | "portal"
   | "diamond_pickaxe"
+  | "crimson_nylium" | "warped_nylium" | "crimson_stem" | "warped_stem"
+  | "nether_wart_block" | "warped_wart_block" | "soul_sand" | "bone_block" | "basalt"
   | "igniter"
   | "bread" | "apple" | "potato" | "wheat" | "emerald"
   | "sandstone" | "sandstone_wall" | "snow_wall" | "spruce_wall" | "spruce_plank" | "plank_wall";
@@ -65,6 +68,7 @@ export interface SurvivalChunk {
   cx: number;
   seed: number;
   biome: BiomeType;
+  netherBiome?: NetherBiomeType;
   /** [y][x] の順（長さ CHUNK_HEIGHT * CHUNK_WIDTH） */
   blocks: BlockType[];
   /** 各列の最初の地面タイルY（スポーン位置の計算などに使う） */
@@ -130,6 +134,15 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   spruce_wall: { fill: "#4a3220", top: "#6a4a30", solid: false, breakable: true },
   spruce_plank: { fill: "#6f4a2a", top: "#8d6238", solid: true, breakable: true },
   plank_wall: { fill: "#9e7343", solid: false, breakable: true },
+  crimson_nylium: { fill: "#6e2a2a", top: "#a12438", solid: true, breakable: true },
+  warped_nylium: { fill: "#6e2a2a", top: "#1e9e8e", solid: true, breakable: true },
+  crimson_stem: { fill: "#7a2e45", solid: false, breakable: true },
+  warped_stem: { fill: "#1f6f78", solid: false, breakable: true },
+  nether_wart_block: { fill: "#8f1828", top: "#b82438", solid: false, breakable: true },
+  warped_wart_block: { fill: "#177b76", top: "#24a89d", solid: false, breakable: true },
+  soul_sand: { fill: "#4a382b", top: "#5c4637", solid: true, breakable: true },
+  bone_block: { fill: "#ded9c8", top: "#f0ecde", solid: true, breakable: true },
+  basalt: { fill: "#3e4047", top: "#595c66", solid: true, breakable: true },
   igniter: { fill: "#8b9099", top: "#ffb347", solid: false, breakable: false },
 };
 
@@ -326,12 +339,22 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
 export const NETHER_FLOOR_Y = 41;
 export const NETHER_PORTAL_INTERIOR = { minX: 5, maxX: 6, minY: 37, maxY: 40 } as const;
 
+const NETHER_BIOMES: readonly NetherBiomeType[] = ["wastes", "crimson", "warped", "soulsand", "basalt"];
+
+export function getNetherBiomeForChunk(cx: number, seed: number): NetherBiomeType {
+  if (cx === 0) return "wastes";
+  const region = Math.floor(cx / 3);
+  const r = hash2(region, 71, seed + 997);
+  return NETHER_BIOMES[Math.floor(r * NETHER_BIOMES.length)] ?? "wastes";
+}
+
 function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
   const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
   const surfaceY: number[] = new Array<number>(CHUNK_WIDTH).fill(NETHER_FLOOR_Y);
+  const netherBiome = getNetherBiomeForChunk(cx, seed);
 
   if (cx === 0) {
-    // スポーン地点は平らな床＋天上で固定し、帰還用ポータルを建てておく
+    // スポーン地点は平らな床＋天井で固定し、帰還用ポータルを建てておく
     for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
       blocks[idx(lx, 0)] = "bedrock";
       for (let y = 1; y <= 6; y++) blocks[idx(lx, y)] = "netherrack";
@@ -353,7 +376,7 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
         blocks[idx(x, y)] = "portal";
       }
     }
-    return { cx, seed, biome: "plains", blocks, surfaceY };
+    return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY };
   }
 
   for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
@@ -361,11 +384,24 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
     const floorY = Math.max(34, Math.min(45, Math.round(NETHER_FLOOR_Y + (valueNoise1D(worldX * 0.07, seed + 43) - 0.5) * 12)));
     const ceilY = Math.max(3, Math.min(7, Math.round(6 + (valueNoise1D(worldX * 0.09, seed + 71) - 0.5) * 5)));
     surfaceY[lx] = floorY;
+
+    const topBlock: BlockType =
+      netherBiome === "crimson" ? "crimson_nylium"
+      : netherBiome === "warped" ? "warped_nylium"
+      : netherBiome === "soulsand" ? "soul_sand"
+      : netherBiome === "basalt" ? "basalt"
+      : "netherrack";
+    const fillBlock: BlockType =
+      netherBiome === "basalt" ? "basalt"
+      : netherBiome === "soulsand" ? "soul_sand"
+      : "netherrack";
+
     blocks[idx(lx, 0)] = "bedrock";
-    for (let y = 1; y <= ceilY; y++) blocks[idx(lx, y)] = "netherrack";
+    for (let y = 1; y <= ceilY; y++) blocks[idx(lx, y)] = netherBiome === "basalt" ? "basalt" : "netherrack";
     for (let y = floorY; y < CHUNK_HEIGHT; y++) {
-      blocks[idx(lx, y)] = y === CHUNK_HEIGHT - 1 ? "bedrock" : "netherrack";
+      blocks[idx(lx, y)] = y === CHUNK_HEIGHT - 1 ? "bedrock" : y === floorY ? topBlock : fillBlock;
     }
+
     const r = hash2(worldX, 1, seed + 131);
     if (r < 0.14) {
       const gy = ceilY + 1 + Math.floor(hash2(worldX, 2, seed + 149) * 3);
@@ -374,10 +410,41 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
         if (r < 0.05 && gy + 1 < floorY - 6) blocks[idx(lx, gy + 1)] = "glowstone";
       }
     }
-    if (hash2(worldX, 3, seed + 173) < 0.05) blocks[idx(lx, floorY)] = "obsidian";
+
+    const f = hash2(worldX, 5, seed + 211);
+    if ((netherBiome === "crimson" || netherBiome === "warped") && lx >= 2 && lx <= CHUNK_WIDTH - 3 && f < 0.16) {
+      const stem: BlockType = netherBiome === "crimson" ? "crimson_stem" : "warped_stem";
+      const cap: BlockType = netherBiome === "crimson" ? "nether_wart_block" : "warped_wart_block";
+      const h = 4 + Math.floor(hash2(worldX, 6, seed + 223) * 3);
+      for (let y = floorY - h; y < floorY; y++) {
+        if (y > ceilY + 2) blocks[idx(lx, y)] = stem;
+      }
+      for (let dx = -2; dx <= 2; dx++) {
+        for (let dy = -2; dy <= 0; dy++) {
+          const tx = lx + dx;
+          const ty = floorY - h + dy;
+          if (tx >= 0 && tx < CHUNK_WIDTH && ty > ceilY + 1 && Math.abs(dx) + Math.abs(dy) <= 3) {
+            if (blocks[idx(tx, ty)] === "air") blocks[idx(tx, ty)] = cap;
+          }
+        }
+      }
+    } else if (netherBiome === "soulsand" && f < 0.08) {
+      const h = 2 + Math.floor(hash2(worldX, 7, seed + 229) * 3);
+      for (let y = floorY - h; y < floorY; y++) {
+        if (y > ceilY + 2) blocks[idx(lx, y)] = "bone_block";
+      }
+    } else if (netherBiome === "basalt" && f < 0.18) {
+      const h = 2 + Math.floor(hash2(worldX, 8, seed + 233) * 5);
+      for (let y = floorY - h; y < floorY; y++) {
+        if (y > ceilY + 2) blocks[idx(lx, y)] = "basalt";
+      }
+    }
+
+    const obsChance = netherBiome === "basalt" ? 0.12 : 0.05;
+    if (hash2(worldX, 3, seed + 173) < obsChance) blocks[idx(lx, floorY)] = "obsidian";
   }
 
-  return { cx, seed, biome: "plains", blocks, surfaceY };
+  return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY };
 }
 
 /** プレイヤー周辺だけ生成してキャッシュするシンプルなワールド管理 */
