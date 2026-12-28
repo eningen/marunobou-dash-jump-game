@@ -101,7 +101,7 @@ const COYOTE_MAX = 0.11;
 const MAX_FALL = 860;
 /** 体力はMinecraftと同じ20（ハート10個分） */
 export const MAX_HEALTH = 20;
-const FALL_DAMAGE_FREE_BLOCKS = 3;
+const FALL_DAMAGE_FREE_BLOCKS = 5;
 const WORLD_BOTTOM_PX = CHUNK_HEIGHT * TILE_SIZE;
 // コマンドワールドと同じ座標換算（通常速度265で5秒=1）
 const RIGHT_COORD_SCALE = MOVE_SPEED * 5;
@@ -1000,7 +1000,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
     s.vy = 0;
   }
 
-  // 落下ダメージ（落下距離4ブロック以上で「落下ブロック数 - 3」ダメージ）
+  // 落下ダメージ（落下距離6ブロック以上で「落下ブロック数 - 5」ダメージ）
   if (s.grounded) {
     if (s.fallStartY !== null) {
       const fallBlocks = (s.y - s.fallStartY) / TILE_SIZE;
