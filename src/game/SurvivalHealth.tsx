@@ -43,30 +43,38 @@ export default function SurvivalHealth({ health, hunger }: { health: number; hun
     return "empty";
   });
   return (
-    <div className="survival-health" role="img" aria-label={`体力 ${Math.ceil(clamped / 2)} / ${heartCount}`}>
-      <svg
-        className="survival-heartbar"
-        viewBox={`0 0 ${heartCount * 10 - 1} 9`}
-        shapeRendering="crispEdges"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          {(["full", "half", "empty"] as const).map((state) => (
-            <g key={state} id={`survival-heart-${state}`}>
-              {heartPixels(state).map((px) => (
-                <rect key={`${px.x}-${px.y}`} x={px.x} y={px.y} width="1" height="1" fill={px.fill} />
-              ))}
-            </g>
+    <div className="survival-health">
+      <div className="survival-health-row" role="img" aria-label={`体力 ${Math.ceil(clamped / 2)} / ${heartCount}`}>
+        <svg
+          className="survival-heartbar"
+          viewBox={`0 0 ${heartCount * 10 - 1} 9`}
+          shapeRendering="crispEdges"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <defs>
+            {(["full", "half", "empty"] as const).map((state) => (
+              <g key={state} id={`survival-heart-${state}`}>
+                {heartPixels(state).map((px) => (
+                  <rect key={`${px.x}-${px.y}`} x={px.x} y={px.y} width="1" height="1" fill={px.fill} />
+                ))}
+              </g>
+            ))}
+          </defs>
+          {states.map((state, i) => (
+            <use key={i} href={`#survival-heart-${state}`} x={i * 10} y={0} />
           ))}
-        </defs>
-        {states.map((state, i) => (
-          <use key={i} href={`#survival-heart-${state}`} x={i * 10} y={0} />
-        ))}
-      </svg>
-      <div aria-label={`満腹度 ${hunger} / 20`} style={{ fontSize: 14, letterSpacing: 1 }}>
+        </svg>
+      </div>
+      <div className="survival-hungerbar" role="img" aria-label={`満腹度 ${hunger} / 20`}>
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} style={{ opacity: hunger >= i * 2 + 2 ? 1 : hunger === i * 2 + 1 ? 0.6 : 0.2 }}>🍗</span>
+          <span
+            key={i}
+            className="survival-hunger-icon"
+            style={{ opacity: hunger >= i * 2 + 2 ? 1 : hunger === i * 2 + 1 ? 0.55 : 0.22 }}
+          >
+            🍗
+          </span>
         ))}
       </div>
     </div>
