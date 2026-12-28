@@ -16,6 +16,7 @@ import {
   createRandomSeed,
   getVillageLoot,
   type BiomeType,
+  type NetherBiomeType,
   type BlockType,
   type Dimension,
 } from "./survivalTerrain";
@@ -53,6 +54,7 @@ export interface SurvivalState {
   camX: number;
   camY: number;
   biome: BiomeType;
+  netherBiome: NetherBiomeType;
   seed: number;
   depthTiles: number;
   coordRight: number;
@@ -114,6 +116,10 @@ const BIOME_LABELS: Record<BiomeType, string> = {
   snow: "雪原",
 };
 
+const NETHER_BIOME_LABELS: Record<NetherBiomeType, string> = {
+  wastes: "ネザーの荒れ地", crimson: "真紅の森", warped: "歪んだ森", soulsand: "ソウルサンドの谷", basalt: "玄武岩の三角州",
+};
+
 export function createSurvivalState(seed?: number): SurvivalState {
   const world = new SurvivalWorld(seed ?? createRandomSeed());
   const netherWorld = new SurvivalWorld(world.seed, "nether");
@@ -153,6 +159,7 @@ export function createSurvivalState(seed?: number): SurvivalState {
     camX: Math.max(0, spawn.x - 240),
     camY: Math.max(0, spawn.y - 220),
     biome,
+    netherBiome: "wastes",
     seed: world.seed,
     depthTiles: 0,
     coordRight: Number((spawn.x / RIGHT_COORD_SCALE).toFixed(1)),
@@ -220,6 +227,10 @@ iron_boots: "鉄のブーツ",
   netherrack: "ネザーラック",
   glowstone: "グロウストーン",
   portal: "ネザーポータル",
+  crimson_nylium: "深紅のナイリウム", warped_nylium: "歪んだナイリウム",
+  crimson_stem: "深紅の幹", warped_stem: "歪んだ幹",
+  nether_wart_block: "ネザーウォートブロック", warped_wart_block: "歪んだウォートブロック",
+  soul_sand: "ソウルサンド", bone_block: "骨ブロック", basalt: "玄武岩",
   diamond_pickaxe: "ダイヤのツルハシ",
   igniter: "火打ち石",
   bread: "パン", apple: "リンゴ", potato: "ジャガイモ", wheat: "小麦", emerald: "エメラルド",
@@ -345,7 +356,18 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
       Object.entries(items).every(([i, type]) => typeAt(Number(i)) === type) &&
       empty.every((i) => typeAt(i) === null);
 
-    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" })) {
+      // パン：3×3の横1列（上・中・下段どれか）に小麦×3
+    if (
+      size === 3 && filled.length === 3 &&
+      (matches({ 0: "wheat", 1: "wheat", 2: "wheat" }) ||
+       matches({ 3: "wheat", 4: "wheat", 5: "wheat" }) ||
+       matches({ 6: "wheat", 7: "wheat", 8: "wheat" }))
+    ) {
+      const sets = Math.min(...filled.map((f) => f.slot.count));
+      return { type: "bread", count: sets, consumePerSlot: sets };
+    }
+
+  if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" })) {
       const sets = setsOf([0, 1, 2, 4, 7]);
       return { type: "iron_pickaxe", count: sets, consumePerSlot: sets };
     }
@@ -877,7 +899,9 @@ function respawnAtInitialPoint(s: SurvivalState): void {
 /** ダメージを受ける。体力が0になると初期地点へリスポーンする（アイテムは保持） */
 export function damageSurvival(s: SurvivalState, amount: number): void {
   if (amount <= 0 || s.health <= 0) return;
-  s.health = Math.max(0, s.health - amount);
+  const reduction = Math.min(0.8, getArmorPoints(s) * 0.04);
+  const reduced = Math.max(1, Math.round(amount * (1 - reduction)));
+  s.health = Math.max(0, s.health - reduced);
   s.hurtTimer = 0.45;
   if (s.health > 0) return;
   s.deaths += 1;
@@ -1034,6 +1058,7 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
   const lx = footTx - cx * CHUNK_WIDTH;
   const chunk = s.world.getChunk(cx);
   s.biome = chunk.biome;
+  s.netherBiome = chunk.netherBiome ?? "wastes";
   const surf = chunk.surfaceY[Math.max(0, Math.min(CHUNK_WIDTH - 1, lx))] ?? 22;
   s.depthTiles = Math.max(0, footTy - surf);
   s.coordRight = Number((s.x / RIGHT_COORD_SCALE).toFixed(1));
@@ -1535,12 +1560,23 @@ export function drawSurvivalWorld(
   // 背景（バイオーム・洞窟の深さ・高さが変わったときだけ作り直す）
   const isNether = s.dimension === "nether";
   const caveFactor = isNether ? 0 : Math.min(1, s.depthTiles / 14);
-  const bgKey = isNether ? `nether:${Math.round(h)}` : `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
+  const bgKey = isNether
+    ? `nether:${s.netherBiome}:${Math.round(h)}`
+    : `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
   if (!cachedBg || cachedBgKey !== bgKey) {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
     if (isNether) {
-      bg.addColorStop(0, "#1c070d");
-      bg.addColorStop(1, "#4a1620");
+      if (s.netherBiome === "crimson") {
+        bg.addColorStop(0, "#2b0612"); bg.addColorStop(1, "#6b152a");
+      } else if (s.netherBiome === "warped") {
+        bg.addColorStop(0, "#0a1f24"); bg.addColorStop(1, "#164e54");
+      } else if (s.netherBiome === "soulsand") {
+        bg.addColorStop(0, "#121c26"); bg.addColorStop(1, "#2a3c4a");
+      } else if (s.netherBiome === "basalt") {
+        bg.addColorStop(0, "#15161a"); bg.addColorStop(1, "#32343d");
+      } else {
+        bg.addColorStop(0, "#1c070d"); bg.addColorStop(1, "#4a1620");
+      }
     } else if (caveFactor > 0.6) {
       bg.addColorStop(0, "#10131c");
       bg.addColorStop(1, "#1c202e");
@@ -1647,7 +1683,9 @@ export function drawSurvivalWorld(
 
   // 左上のコンパクト情報ラベル（内容が変わったときだけ幅を測る）
   const posLabel = s.coordRight < 0 ? `左 ${Math.abs(s.coordRight)}` : `右 ${s.coordRight}`;
-  const placeLabel = s.dimension === "nether" ? "ネザー" : `サバイバル｜${BIOME_LABELS[s.biome]}`;
+  const placeLabel = s.dimension === "nether"
+    ? `ネザー｜${NETHER_BIOME_LABELS[s.netherBiome]}`
+    : `サバイバル｜${BIOME_LABELS[s.biome]}`;
   const label = `${placeLabel}｜${posLabel}｜地下 ${s.depthTiles}マス｜シード ${s.seed}`;
   ctx.font = "600 12px system-ui, sans-serif";
   const padX = 10;
