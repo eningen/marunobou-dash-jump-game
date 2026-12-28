@@ -73,6 +73,8 @@ export interface SurvivalChunk {
   blocks: BlockType[];
   /** 各列の最初の地面タイルY（スポーン位置の計算などに使う） */
   surfaceY: number[];
+  /** ブロック変更時の描画キャッシュ更新番号 */
+  version: number;
 }
 
 export interface BlockStyle {
@@ -332,7 +334,7 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
   // 4) 村
   placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));
 
-  return { cx, seed, biome, blocks, surfaceY };
+  return { cx, seed, biome, blocks, surfaceY, version: 0 };
 }
 
 /** ネザーの帰還ポータル位置（チャンク0に固定生成） */
@@ -376,7 +378,7 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
         blocks[idx(x, y)] = "portal";
       }
     }
-    return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY };
+    return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
   }
 
   for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
@@ -444,7 +446,7 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
     if (hash2(worldX, 3, seed + 173) < obsChance) blocks[idx(lx, floorY)] = "obsidian";
   }
 
-  return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY };
+  return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
 }
 
 /** プレイヤー周辺だけ生成してキャッシュするシンプルなワールド管理 */
@@ -495,7 +497,17 @@ export class SurvivalWorld {
     const current = chunk.blocks[i];
     if (current && !BLOCK_STYLES[current].breakable && current !== "air") return false;
     chunk.blocks[i] = type;
+    chunk.version += 1;
     return true;
+  }
+
+  /** 遠く離れたチャンクをメモリから解放する（編集履歴は editedTiles に残るため安全） */
+  pruneChunks(centerCx: number, keepRadius = 10): void {
+    const maxKept = keepRadius * 2 + 8;
+    if (this.chunks.size <= maxKept) return;
+    for (const cx of this.chunks.keys()) {
+      if (Math.abs(cx - centerCx) > keepRadius) this.chunks.delete(cx);
+    }
   }
 
   /** スポーン用の安全な地上座標(px)を返す */
