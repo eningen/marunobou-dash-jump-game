@@ -1601,7 +1601,7 @@ let cachedNoticeCanvasW = 0;
 let cachedNoticeSize = 14;
 let cachedNoticeW = 0;
 
-function drawSurvivalWorld(
+export function drawSurvivalWorld(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
