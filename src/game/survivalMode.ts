@@ -12,6 +12,7 @@ import {
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
+  getDesertPyramidInfo,
   type BiomeType,
   type BlockType,
   type Dimension,
@@ -194,7 +195,7 @@ function collides(s: SurvivalState, x: number, y: number, w: number, h: number):
 
 export const BLOCK_LABELS: Record<BlockType, string> = {
   air: "空気", grass: "草ブロック", dirt: "土", stone: "石", deepslate: "深層石",
-  bedrock: "岩盤", sand: "砂", snow: "雪", wood: "原木", leaves: "葉",
+  bedrock: "岩盤", sand: "砂", sandstone: "砂岩", snow: "雪", wood: "原木", leaves: "葉",
   cactus: "サボテン", plank: "板材", coal_ore: "石炭鉱石", iron_ore: "鉄鉱石",
   gold_ore: "金鉱石", diamond_ore: "ダイヤ鉱石", crafting_table: "作業台",
   stick: "棒",
@@ -557,9 +558,56 @@ const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
 };
 
 export const CHEST_SIZE = 27;
+
+// 砂漠のピラミッドの宝物（本家の砂漠の寺院のチェストを意識した中身）
+const PYRAMID_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
+  { type: "diamond", min: 1, max: 2, weight: 2 },
+  { type: "gold_ingot", min: 2, max: 5, weight: 4 },
+  { type: "iron_ingot", min: 2, max: 5, weight: 5 },
+  { type: "raw_gold", min: 1, max: 3, weight: 4 },
+  { type: "raw_iron", min: 1, max: 3, weight: 4 },
+  { type: "coal_ore", min: 2, max: 6, weight: 5 },
+  { type: "stick", min: 2, max: 6, weight: 3 },
+  { type: "plank", min: 4, max: 10, weight: 4 },
+  { type: "iron_pickaxe", min: 1, max: 1, weight: 1 },
+  { type: "iron_chestplate", min: 1, max: 1, weight: 1 },
+];
+
+function fillPyramidLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 374761393 + ty * 668265263) >>> 0);
+  const totalWeight = PYRAMID_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 3 + Math.floor(rng() * 2);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls; i++) {
+    let roll = rng() * totalWeight;
+    let picked = PYRAMID_LOOT_TABLE[0]!;
+    for (const entry of PYRAMID_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    if (slots.some((slot) => slot?.type === picked.type)) continue;
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    slots[slotIdx++] = { type: picked.type, count };
+  }
+  if (slotIdx === 0) slots[0] = { type: "gold_ingot", count: 3 };
+}
+
+/** 未開封のチェストの中身を作る。砂漠のピラミッドのチェストなら宝物が入っている */
+function createChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  const [rawTx, rawTy] = key.split(",");
+  const tx = Number(rawTx), ty = Number(rawTy);
+  if (s.dimension !== "overworld" || !Number.isInteger(tx) || !Number.isInteger(ty)) return slots;
+  const info = getDesertPyramidInfo(Math.floor(tx / CHUNK_WIDTH), s.seed);
+  if (info?.chests.some((chest) => chest.tx === tx && chest.ty === ty)) {
+    fillPyramidLoot(slots, tx, ty, s.seed);
+  }
+  return slots;
+}
+
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
-  if (!slots) { slots = Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots); }
+  if (!slots) { slots = createChestSlots(s, key); s.chestContents.set(key, slots); }
   return slots;
 }
 export function chestKeyAtScreen(s: SurvivalState, sx: number, sy: number): string | null {
@@ -586,7 +634,7 @@ export function takeChestSlot(s: SurvivalState, key: string, slotIdx: number): b
   addToInventory(s, src.type, src.count); slots[slotIdx] = null; s.inventoryVersion++; return true;
 }
 function mineChest(s: SurvivalState, tx: number, ty: number): boolean {
-  const key = tileKey(tx, ty), contents = s.chestContents.get(key);
+  const key = tileKey(tx, ty), contents = s.chestContents.get(key) ?? createChestSlots(s, key);
   const hasItems = !!contents && contents.some((c) => c && c.count > 0);
   if (hasItems && !s.inventory.some((sl) => !sl)) return false;
   if (!s.world.setBlockAtTile(tx, ty, "air")) return false;
@@ -1147,6 +1195,17 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
       rect("#e0c68c", 0, 0, S, S);
       for (let i = 0; i < 4; i++) rect("#d2b87c", 0, rng() * S, S, 2);
       speckles(["#cfb476", "#f0dba6", "#c8a86a"], 26, 1, 4);
+      break;
+    }
+    case "sandstone": {
+      rect("#e3cc95", 0, 0, S, S);
+      for (let row = 0; row < 4; row++) {
+        const y = row * 10;
+        rect("#cfb57d", 0, y, S, 2);
+        const offset = row % 2 === 0 ? 0 : 10;
+        for (let x = offset; x < S; x += 20) rect("#c8ac73", x, y, 2, 10);
+      }
+      speckles(["#ecd9a8", "#d8bf88"], 12, 2, 5);
       break;
     }
     case "snow": {

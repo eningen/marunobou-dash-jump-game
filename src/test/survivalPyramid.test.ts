@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+import {
+  CHUNK_WIDTH,
+  PYRAMID_HEIGHT,
+  PYRAMID_REGION_CHUNKS,
+  PYRAMID_SEPARATION_CHUNKS,
+  generateChunk,
+  getBiomeForChunk,
+  getDesertPyramidInfo,
+  getPyramidCandidateChunk,
+  isPyramidChunk,
+} from "../game/survivalTerrain";
+import {
+  SURVIVAL_ZOOM,
+  createSurvivalState,
+  getChestSlots,
+  interactSurvivalAtScreen,
+} from "../game/survivalMode";
+
+function findPyramidChunk(seed: number): number {
+  for (let cx = 1; cx < 5000; cx++) if (isPyramidChunk(cx, seed)) return cx;
+  throw new Error(`ピラミッドが見つかりません: seed=${seed}`);
+}
+
+describe("desert pyramid placement (Minecraft Java rules)", () => {
+  it("picks one candidate per 32-chunk region inside the 24-chunk spread", () => {
+    const seed = 987654321;
+    for (let region = -40; region <= 40; region++) {
+      const candidate = getPyramidCandidateChunk(region, seed);
+      expect(candidate).toBeGreaterThanOrEqual(region * PYRAMID_REGION_CHUNKS);
+      expect(candidate).toBeLessThan(
+        region * PYRAMID_REGION_CHUNKS + PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS,
+      );
+      // 隣のリージョンの候補までは8チャンク以上離れる
+      expect(getPyramidCandidateChunk(region + 1, seed) - candidate).toBeGreaterThanOrEqual(
+        PYRAMID_SEPARATION_CHUNKS,
+      );
+    }
+  });
+
+  it("only spawns in desert chunks at a 1-per-32-chunk attempt rate", () => {
+    const seed = 20261228;
+    const total = 32000;
+    let candidates = 0;
+    let pyramids = 0;
+    for (let cx = -total / 2; cx < total / 2; cx++) {
+      const region = Math.floor(cx / PYRAMID_REGION_CHUNKS);
+      const isCandidate = getPyramidCandidateChunk(region, seed) === cx;
+      if (isCandidate) candidates++;
+      if (isPyramidChunk(cx, seed)) {
+        pyramids++;
+        expect(isCandidate).toBe(true);
+        expect(getBiomeForChunk(cx, seed)).toBe("desert");
+      }
+    }
+    expect(candidates).toBe(total / PYRAMID_REGION_CHUNKS);
+    // 候補のうち砂漠バイオームのものだけがピラミッドになる（砂漠は全体の約1/5）
+    expect(pyramids / candidates).toBeGreaterThan(0.1);
+    expect(pyramids / candidates).toBeLessThan(0.3);
+  });
+
+  it("never builds a pyramid in the spawn chunk", () => {
+    for (let seed = 1; seed <= 500; seed++) {
+      expect(isPyramidChunk(0, seed)).toBe(false);
+    }
+  });
+
+  it("leaves chunks without a pyramid free of sandstone", () => {
+    const seed = 777;
+    const cx = findPyramidChunk(seed);
+    let checked = 0;
+    for (let other = cx + 1; other < cx + 40 && checked < 10; other++) {
+      if (isPyramidChunk(other, seed)) continue;
+      const chunk = generateChunk(other, seed);
+      expect(chunk.blocks.some((block) => block === "sandstone")).toBe(false);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+});
+
+describe("desert pyramid structure", () => {
+  it("builds a stepped sandstone pyramid with a summit shaft and a treasure room", () => {
+    const seed = 424242;
+    const cx = findPyramidChunk(seed);
+    const info = getDesertPyramidInfo(cx, seed)!;
+    expect(info).not.toBeNull();
+    expect(info.chests).toHaveLength(2);
+    const chunk = generateChunk(cx, seed);
+    expect(chunk.biome).toBe("desert");
+    const { blocks, surfaceY } = chunk;
+    const at = (lx: number, y: number) => blocks[y * CHUNK_WIDTH + lx];
+    const P = info.floorY;
+
+    // 土台は水平に均され、一部の列だけが浮いたり埋まったりしない
+    for (let lx = 1; lx <= 14; lx++) expect(surfaceY[lx]).toBe(P);
+
+    // 最下段は14マスすべて砂岩、その外側は砂岩ではない
+    for (let lx = 1; lx <= 14; lx++) expect(at(lx, P - 1)).toBe("sandstone");
+    expect(at(0, P - 1)).not.toBe("sandstone");
+    expect(at(15, P - 1)).not.toBe("sandstone");
+
+    // 階段状の外形（上に行くほど1マスずつ狭くなる。最上段だけは入口の縦穴になる）
+    for (let layer = 0; layer < PYRAMID_HEIGHT - 1; layer++) {
+      const y = P - 1 - layer;
+      expect(at(1 + layer, y)).toBe("sandstone");
+      expect(at(14 - layer, y)).toBe("sandstone");
+      expect(at(layer, y)).not.toBe("sandstone");
+    }
+
+    // 頂上の入口: 上端2マスが縦穴として空き、その両脇(6列目・9列目)が砂岩
+    expect(at(7, P - PYRAMID_HEIGHT)).toBe("air");
+    expect(at(8, P - PYRAMID_HEIGHT)).toBe("air");
+    expect(at(6, P - PYRAMID_HEIGHT)).not.toBe("sandstone");
+    expect(at(9, P - PYRAMID_HEIGHT)).not.toBe("sandstone");
+    expect(at(6, P - PYRAMID_HEIGHT + 1)).toBe("sandstone");
+    expect(at(9, P - PYRAMID_HEIGHT + 1)).toBe("sandstone");
+    for (let y = P - PYRAMID_HEIGHT; y <= P - 4; y++) {
+      expect(at(7, y)).toBe("air");
+      expect(at(8, y)).toBe("air");
+    }
+
+    // 宝物室（内寸 横8×高さ2）は縦穴の真下にあり、床は砂岩で塞がれている
+    for (let lx = 4; lx <= 11; lx++) {
+      expect(at(lx, P - 3)).toBe("air");
+      expect(at(lx, P - 2)).toBe(lx === 5 || lx === 10 ? "chest" : "air");
+      expect(at(lx, P - 1)).toBe("sandstone");
+    }
+    for (const chest of info.chests) {
+      expect(at(chest.tx - cx * CHUNK_WIDTH, chest.ty)).toBe("chest");
+    }
+
+    // 部屋の左右の壁と天井（縦穴の部分を除く）
+    expect(at(3, P - 3)).toBe("sandstone");
+    expect(at(12, P - 3)).toBe("sandstone");
+    expect(at(3, P - 2)).toBe("sandstone");
+    expect(at(12, P - 2)).toBe("sandstone");
+    for (let lx = 4; lx <= 11; lx++) {
+      if (lx === 7 || lx === 8) continue;
+      expect(at(lx, P - 4)).toBe("sandstone");
+    }
+  });
+});
+
+describe("desert pyramid treasure", () => {
+  it("fills the pyramid chests with loot on first open and leaves normal chests empty", () => {
+    const seed = 20260101;
+    const cx = findPyramidChunk(seed);
+    const info = getDesertPyramidInfo(cx, seed)!;
+    const s = createSurvivalState(seed);
+    const chest = info.chests[0]!;
+    const slots = getChestSlots(s, `${chest.tx},${chest.ty}`);
+    const loot = slots.filter((slot) => slot && slot.count > 0);
+    expect(loot.length).toBeGreaterThanOrEqual(1);
+    // 同じ場所を2回開いても中身は変わらない
+    expect(getChestSlots(s, `${chest.tx},${chest.ty}`)).toBe(slots);
+    // ピラミッド以外の場所のチェストには宝物が入っていない
+    const plain = getChestSlots(s, "10,10");
+    expect(plain.every((slot) => slot === null)).toBe(true);
+  });
+
+  it("keeps the loot when a pyramid chest is mined before being opened", () => {
+    const seed = 20260101;
+    const cx = findPyramidChunk(seed);
+    const info = getDesertPyramidInfo(cx, seed)!;
+    const s = createSurvivalState(seed);
+    const chest = info.chests[1]!;
+    s.camX = 0;
+    s.camY = 0;
+    s.x = chest.tx * 40;
+    s.y = chest.ty * 40;
+    const mined = interactSurvivalAtScreen(
+      s,
+      (chest.tx * 40 + 20) * SURVIVAL_ZOOM,
+      (chest.ty * 40 + 20) * SURVIVAL_ZOOM,
+      "mine",
+    );
+    expect(mined).toBe(true);
+    const carried = s.inventory.find((slot) => slot?.type === "chest");
+    expect(carried?.chestId).toBeTruthy();
+    const stored = s.chestItemContents.get(carried!.chestId!) ?? [];
+    expect(stored.some((slot) => slot && slot.count > 0)).toBe(true);
+  });
+
+  it("lets the player mine sandstone and keep it in the inventory", () => {
+    const seed = 20260101;
+    const cx = findPyramidChunk(seed);
+    const info = getDesertPyramidInfo(cx, seed)!;
+    const s = createSurvivalState(seed);
+    const tx = cx * CHUNK_WIDTH + 2;
+    const ty = info.floorY - 1;
+    s.camX = 0;
+    s.camY = 0;
+    s.x = tx * 40;
+    s.y = ty * 40;
+    expect(
+      interactSurvivalAtScreen(
+        s,
+        (tx * 40 + 20) * SURVIVAL_ZOOM,
+        (ty * 40 + 20) * SURVIVAL_ZOOM,
+        "mine",
+      ),
+    ).toBe(true);
+    expect(s.drops.some((drop) => drop.type === "sandstone")).toBe(true);
+  });
+});

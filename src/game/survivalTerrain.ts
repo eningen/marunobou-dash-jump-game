@@ -21,6 +21,7 @@ export type BlockType =
   | "deepslate"
   | "bedrock"
   | "sand"
+  | "sandstone"
   | "snow"
   | "wood"
   | "leaves"
@@ -83,6 +84,7 @@ export const BLOCK_STYLES: Record<BlockType, BlockStyle> = {
   deepslate: { fill: "#3c4149", solid: true, breakable: true },
   bedrock: { fill: "#1f2228", solid: true, breakable: false },
   sand: { fill: "#dfc58b", solid: true, breakable: true },
+  sandstone: { fill: "#d9bd7f", top: "#eed9a6", solid: true, breakable: true },
   snow: { fill: "#eaf3fb", top: "#ffffff", solid: true, breakable: true },
   wood: { fill: "#6d4828", solid: false, breakable: true },
   leaves: { fill: "#388547", solid: false, breakable: true },
@@ -212,6 +214,97 @@ function pickOre(worldX: number, y: number, seed: number): BlockType | null {
   return null;
 }
 
+// 砂漠のピラミッド（本家Minecraft Java版の砂漠の寺院と同じ配置ルール）
+// 32チャンクごとのリージョンにつき1回だけ候補チャンクを抽選し（隣接リージョンとは8チャンク以上離す）、
+// 候補チャンクが砂漠バイオームのときだけ生成する
+export const PYRAMID_REGION_CHUNKS = 32;
+export const PYRAMID_SEPARATION_CHUNKS = 8;
+export const PYRAMID_WIDTH = 14;
+export const PYRAMID_HEIGHT = 7;
+const PYRAMID_LEFT = 1;
+const PYRAMID_SHAFT_OFFSET = 6; // 頂上の入口になる縦穴（左から6・7列目の2マス幅）
+const PYRAMID_CHAMBER_INSET = 3; // 宝物室は左右の壁から3マス内側
+const PYRAMID_CHEST_INSETS = [4, PYRAMID_WIDTH - 5] as const;
+
+export interface PyramidChestTile {
+  tx: number;
+  ty: number;
+}
+
+export interface DesertPyramidInfo {
+  cx: number;
+  /** 土台にする地面のタイルY（この行の上にピラミッドが建つ） */
+  floorY: number;
+  chests: PyramidChestTile[];
+}
+
+/** リージョンごとの候補チャンク（本家の32チャンク間隔・8チャンクの余白と同じ） */
+export function getPyramidCandidateChunk(region: number, seed: number): number {
+  const spread = PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS;
+  return region * PYRAMID_REGION_CHUNKS + Math.floor(hash2(region, 1337, seed + 2089) * spread);
+}
+
+/** このチャンクに砂漠のピラミッドが生成されるか */
+export function isPyramidChunk(cx: number, seed: number): boolean {
+  // スポーン地点が埋まらないよう、最初のチャンクだけは候補から外す
+  if (cx === 0) return false;
+  const region = Math.floor(cx / PYRAMID_REGION_CHUNKS);
+  if (getPyramidCandidateChunk(region, seed) !== cx) return false;
+  return getBiomeForChunk(cx, seed) === "desert";
+}
+
+/** 砂漠のピラミッドの位置と宝物チェストの座標。生成されないチャンクでは null */
+export function getDesertPyramidInfo(cx: number, seed: number): DesertPyramidInfo | null {
+  if (!isPyramidChunk(cx, seed)) return null;
+  let sum = 0;
+  for (let lx = PYRAMID_LEFT; lx < PYRAMID_LEFT + PYRAMID_WIDTH; lx++) {
+    sum += surfaceHeightAt(cx * CHUNK_WIDTH + lx, seed, "desert");
+  }
+  const floorY = Math.round(sum / PYRAMID_WIDTH);
+  const tx0 = cx * CHUNK_WIDTH;
+  return {
+    cx,
+    floorY,
+    chests: PYRAMID_CHEST_INSETS.map((inset) => ({ tx: tx0 + PYRAMID_LEFT + inset, ty: floorY - 2 })),
+  };
+}
+
+function stampDesertPyramid(blocks: BlockType[], surfaceY: number[], info: DesertPyramidInfo): void {
+  const { floorY } = info;
+  const left = PYRAMID_LEFT;
+  const right = PYRAMID_LEFT + PYRAMID_WIDTH - 1;
+
+  // 1) 土台を平らにし、サボテンや洞窟の穴をならす
+  for (let lx = left; lx <= right; lx++) {
+    const top = surfaceY[lx] ?? floorY;
+    for (let y = 0; y < floorY; y++) blocks[idx(lx, y)] = "air";
+    for (let y = floorY; y < top; y++) blocks[idx(lx, y)] = "sand";
+    for (let y = floorY; y <= floorY + 3 && y < CHUNK_HEIGHT - 1; y++) {
+      if (blocks[idx(lx, y)] === "air") blocks[idx(lx, y)] = "sand";
+    }
+    surfaceY[lx] = floorY;
+  }
+
+  // 2) 45度の階段状ピラミッド本体（砂岩）
+  for (let layer = 0; layer < PYRAMID_HEIGHT; layer++) {
+    const y = floorY - 1 - layer;
+    for (let lx = left + layer; lx <= right - layer; lx++) blocks[idx(lx, y)] = "sandstone";
+  }
+
+  // 3) 宝物室（内寸 横8×高さ2）と、頂上から宝物室へ続く2マス幅の縦穴
+  for (let lx = left + PYRAMID_CHAMBER_INSET; lx <= right - PYRAMID_CHAMBER_INSET; lx++) {
+    for (let y = floorY - 3; y <= floorY - 2; y++) blocks[idx(lx, y)] = "air";
+  }
+  for (let lx = left + PYRAMID_SHAFT_OFFSET; lx <= left + PYRAMID_SHAFT_OFFSET + 1; lx++) {
+    for (let y = floorY - PYRAMID_HEIGHT; y <= floorY - 4; y++) blocks[idx(lx, y)] = "air";
+  }
+
+  // 4) 宝物チェストを左右に1つずつ
+  for (const chest of info.chests) {
+    blocks[idx(chest.tx - info.cx * CHUNK_WIDTH, chest.ty)] = "chest";
+  }
+}
+
 /** 指定チャンク(cx)をシード値から生成 */
 export function generateChunk(cx: number, seed: number): SurvivalChunk {
   const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
@@ -291,7 +384,11 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
     }
   }
 
-  // 3) 地下のランダム廃坑足場（木の足場が横穴にかかる）
+  // 3) 砂漠のピラミッド（本家と同じ低確率）
+  const pyramid = getDesertPyramidInfo(cx, seed);
+  if (pyramid) stampDesertPyramid(blocks, surfaceY, pyramid);
+
+  // 4) 地下のランダム廃坑足場（木の足場が横穴にかかる）
   const hasShaft = hash2(cx, 55, seed + 1237) < 0.22;
   if (hasShaft) {
     const shaftY = 34 + Math.floor(hash2(cx, 56, seed + 1259) * 14);
