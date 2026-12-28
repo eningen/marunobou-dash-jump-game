@@ -214,9 +214,10 @@ function pickOre(worldX: number, y: number, seed: number): BlockType | null {
   return null;
 }
 
-// 砂漠のピラミッド（本家Minecraft Java版の砂漠の寺院と同じ配置ルール）
-// 32チャンクごとのリージョンにつき1回だけ候補チャンクを抽選し（隣接リージョンとは8チャンク以上離す）、
-// 候補チャンクが砂漠バイオームのときだけ生成する
+// 砂漠のピラミッド（本家Minecraft Java版の砂漠の寺院を2Dワールド向けに調整したルール）
+// 32チャンクごとのリージョンにつき1回だけ候補チャンクを抽選し（隣接リージョンとは8チャンク以上離す）。
+// 横一列しか探索できない2Dワールドでは、候補が砂漠を外すと数十チャンク先まで見つからず実質出現しないため、
+// リージョン内に砂漠があればその中の砂漠チャンクを候補にする
 export const PYRAMID_REGION_CHUNKS = 32;
 export const PYRAMID_SEPARATION_CHUNKS = 8;
 export const PYRAMID_WIDTH = 14;
@@ -238,10 +239,19 @@ export interface DesertPyramidInfo {
   chests: PyramidChestTile[];
 }
 
-/** リージョンごとの候補チャンク（本家の32チャンク間隔・8チャンクの余白と同じ） */
+/** リージョンごとの候補チャンク（32チャンク間隔・8チャンクの余白） */
 export function getPyramidCandidateChunk(region: number, seed: number): number {
-  const spread = PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS;
-  return region * PYRAMID_REGION_CHUNKS + Math.floor(hash2(region, 1337, seed + 2089) * spread);
+  const start = region * PYRAMID_REGION_CHUNKS;
+  const end = start + PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS;
+  const fallback = start + Math.floor(hash2(region, 1337, seed + 2089) * (end - start));
+  if (!Number.isFinite(region) || !Number.isFinite(seed)) return fallback;
+  const desertChunks: number[] = [];
+  for (let cx = start; cx < end; cx++) {
+    // チャンク0はスポーン地点が埋まらないよう候補にしない
+    if (cx !== 0 && getBiomeForChunk(cx, seed) === "desert") desertChunks.push(cx);
+  }
+  if (desertChunks.length === 0) return fallback;
+  return desertChunks[Math.floor(hash2(region, 4242, seed + 2089) * desertChunks.length)] ?? fallback;
 }
 
 /** このチャンクに砂漠のピラミッドが生成されるか */

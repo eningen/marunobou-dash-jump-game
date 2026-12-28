@@ -38,25 +38,28 @@ describe("desert pyramid placement (Minecraft Java rules)", () => {
     }
   });
 
-  it("only spawns in desert chunks at a 1-per-32-chunk attempt rate", () => {
+  it("puts one pyramid in every region whose spread window has desert, and only in desert chunks", () => {
     const seed = 20261228;
-    const total = 32000;
-    let candidates = 0;
-    let pyramids = 0;
-    for (let cx = -total / 2; cx < total / 2; cx++) {
-      const region = Math.floor(cx / PYRAMID_REGION_CHUNKS);
-      const isCandidate = getPyramidCandidateChunk(region, seed) === cx;
-      if (isCandidate) candidates++;
-      if (isPyramidChunk(cx, seed)) {
-        pyramids++;
-        expect(isCandidate).toBe(true);
-        expect(getBiomeForChunk(cx, seed)).toBe("desert");
+    const spread = PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS;
+    const regionCount = 1000;
+    let regionsWithDesert = 0;
+    for (let region = -regionCount / 2; region < regionCount / 2; region++) {
+      const start = region * PYRAMID_REGION_CHUNKS;
+      let hasDesert = false;
+      let pyramids = 0;
+      for (let cx = start; cx < start + PYRAMID_REGION_CHUNKS; cx++) {
+        if (cx !== 0 && cx < start + spread && getBiomeForChunk(cx, seed) === "desert") hasDesert = true;
+        if (isPyramidChunk(cx, seed)) {
+          pyramids++;
+          expect(getBiomeForChunk(cx, seed)).toBe("desert");
+          expect(getPyramidCandidateChunk(region, seed)).toBe(cx);
+        }
       }
+      if (hasDesert) regionsWithDesert++;
+      expect(pyramids).toBe(hasDesert ? 1 : 0);
     }
-    expect(candidates).toBe(total / PYRAMID_REGION_CHUNKS);
-    // 候補のうち砂漠バイオームのものだけがピラミッドになる（砂漠は全体の約1/5）
-    expect(pyramids / candidates).toBeGreaterThan(0.1);
-    expect(pyramids / candidates).toBeLessThan(0.3);
+    // 32チャンクのうち1つ、砂漠を含むリージョンに1基だけ建つ（実測 約1/38チャンク）
+    expect(regionsWithDesert / regionCount).toBeGreaterThan(0.75);
   });
 
   it("never builds a pyramid in the spawn chunk", () => {
