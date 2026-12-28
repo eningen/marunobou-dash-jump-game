@@ -675,6 +675,25 @@ function ParkourGame() {
       last = 0,
       accumulator = 0,
       lastUI = 0;
+    const ctx = el.getContext("2d");
+    let viewW = 0;
+    let viewH = 0;
+    let viewDpr = 1;
+    const syncCanvasSize = () => {
+      const rect = el.getBoundingClientRect();
+      viewW = rect.width;
+      viewH = rect.height;
+      viewDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const pw = Math.round(viewW * viewDpr);
+      const ph = Math.round(viewH * viewDpr);
+      if (el.width !== pw || el.height !== ph) {
+        el.width = pw;
+        el.height = ph;
+      }
+    };
+    syncCanvasSize();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncCanvasSize) : null;
+    ro?.observe(el);
     const draw = (now: number) => {
       const dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
       last = now;
@@ -687,16 +706,9 @@ function ParkourGame() {
           input.current.jump = false;
           input.current.dash = false;
         }
-        const rect = el.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (el.width !== Math.round(rect.width * dpr) || el.height !== Math.round(rect.height * dpr)) {
-          el.width = Math.round(rect.width * dpr);
-          el.height = Math.round(rect.height * dpr);
-        }
-        const ctx = el.getContext("2d");
-        if (ctx) {
-          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawSurvivalWorld(ctx, rect.width, rect.height, sv);
+        if (ctx && viewW > 0 && viewH > 0) {
+          ctx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
+          drawSurvivalWorld(ctx, viewW, viewH, sv);
           if (sv.selectedSlot !== lastSurvivalSelRef.current) {
             lastSurvivalSelRef.current = sv.selectedSlot;
             setSurvivalSelected(sv.selectedSlot);
@@ -994,6 +1006,7 @@ function ParkourGame() {
     el.addEventListener("pointercancel", pointerUp);
     raf = requestAnimationFrame(draw);
     return () => {
+      ro?.disconnect();
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
