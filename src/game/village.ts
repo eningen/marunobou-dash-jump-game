@@ -29,9 +29,10 @@ export type ChestKind = "house" | "smith";
 
 function build(biome: BiomeType, g: number, put: Put, chest: (x: number, y: number, k: ChestKind) => void): void {
   const st = STYLE[biome]!;
+  const foundation: BlockType = biome === "desert" ? "sandstone" : "cobblestone";
   const house = (x: number, kind: ChestKind) => {
     const wall: BlockType = st.wall, roof: BlockType = kind === "smith" ? "stone" : st.roof;
-    for (let i = 0; i < 7; i++) put(x + i, g, roof);
+    for (let i = 0; i < 7; i++) put(x + i, g, foundation);
     for (let dy = 2; dy <= 5; dy++) { put(x, g - dy, wall); put(x + 6, g - dy, wall); }
     put(x + 6, g - 1, wall);
     [7, 7, 5, 3, 1].forEach((w, row) => {
@@ -42,11 +43,26 @@ function build(biome: BiomeType, g: number, put: Put, chest: (x: number, y: numb
   const farm = (x: number, crop: BlockType) => {
     for (let i = 0; i < 5; i++) { put(x + i, g - 1, crop); put(x + i, g, "dirt"); }
   };
+  // 井戸（本家の村の井戸＝集会所と同じく、丸石の台座に水を張り、柵の柱で丸石の屋根を支える）
+  const well = (x: number) => {
+    // 屋根：丸石のハーフブロックを2段
+    for (let i = 0; i < 4; i++) put(x + 1 + i, g - 5, "cobblestone_slab");
+    for (let i = 0; i < 6; i++) put(x + i, g - 4, "cobblestone_slab");
+    // 柱：オークのフェンス
+    for (const px of [x + 1, x + 4]) {
+      for (let y = g - 3; y <= g - 1; y++) put(px, y, "oak_fence");
+    }
+    // 丸石の縁と、2マス幅・深さ2マスの水面
+    put(x + 1, g, "cobblestone"); put(x + 4, g, "cobblestone");
+    put(x + 1, g + 1, "cobblestone"); put(x + 4, g + 1, "cobblestone");
+    put(x + 2, g, "water"); put(x + 3, g, "water");
+    put(x + 2, g + 1, "water"); put(x + 3, g + 1, "water");
+    put(x + 1, g + 2, "cobblestone"); put(x + 4, g + 2, "cobblestone");
+    put(x + 2, g + 2, "mossy_cobblestone"); put(x + 3, g + 2, "mossy_cobblestone");
+  };
   house(2, "house");
   farm(10, "wheat");
-  // 井戸
-  put(18, g - 1, "stone"); put(21, g - 1, "stone");
-  for (let i = 18; i <= 21; i++) put(i, g - 4, st.roof);
+  well(17);
   house(25, "smith");
   house(35, "house");
   farm(43, "potato");
