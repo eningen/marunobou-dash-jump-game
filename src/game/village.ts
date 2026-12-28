@@ -1,7 +1,8 @@
 // サバイバルワールドの村（シード値で決まる）
 import type { BiomeType, BlockType } from "./survivalTerrain";
 
-const W = 16, H = 64, REGION = 8;
+const W = 16, H = 64;
+export const VILLAGE_REGION_CHUNKS = 8;
 
 function rand(a: number, b: number, seed: number): number {
   let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(seed, 1442695041)) | 0;
@@ -12,7 +13,7 @@ function rand(a: number, b: number, seed: number): number {
 // 128マスの区画ごとに、70%の確率で村が1つ。場所は区画の中でバラバラ
 export function villageStartChunk(region: number, seed: number): number | null {
   if (rand(region, 1, seed) >= 0.7) return null;
-  return region * REGION + 1 + Math.floor(rand(region, 2, seed) * 4);
+  return region * VILLAGE_REGION_CHUNKS + 1 + Math.floor(rand(region, 2, seed) * 4);
 }
 
 const STYLE: Record<BiomeType, { wall: BlockType; roof: BlockType; flat?: boolean } | null> = {
@@ -55,7 +56,7 @@ export function placeVillage(
   cx: number, seed: number, blocks: BlockType[], surfaceY: number[],
   biomeOf: (cx: number) => BiomeType, heightOf: (x: number, biome: BiomeType) => number,
 ): void {
-  const start = villageStartChunk(Math.floor(cx / REGION), seed);
+  const start = villageStartChunk(Math.floor(cx / VILLAGE_REGION_CHUNKS), seed);
   if (start === null || cx < start || cx > start + 2) return;
   const biome = biomeOf(start + 1);
   if (!STYLE[biome]) return;
@@ -95,7 +96,7 @@ export function villageLoot(
   tx: number, ty: number, seed: number, size: number,
   biomeOf: (cx: number) => BiomeType, heightOf: (x: number, biome: BiomeType) => number,
 ): ({ type: BlockType; count: number } | null)[] | null {
-  const start = villageStartChunk(Math.floor(Math.floor(tx / W) / REGION), seed);
+  const start = villageStartChunk(Math.floor(Math.floor(tx / W) / VILLAGE_REGION_CHUNKS), seed);
   if (start === null) return null;
   const biome = biomeOf(start + 1);
   if (!STYLE[biome]) return null;

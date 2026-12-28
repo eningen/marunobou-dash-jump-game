@@ -14,6 +14,7 @@ import {
   SurvivalWorld,
   TILE_SIZE,
   createRandomSeed,
+  getDesertPyramidInfo,
   getVillageLoot,
   type BiomeType,
   type NetherBiomeType,
@@ -588,11 +589,56 @@ const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
 };
 
 export const CHEST_SIZE = 27;
+
+// 砂漠のピラミッドの宝物（本家の砂漠の寺院のチェストを意識した中身）
+const PYRAMID_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
+  { type: "diamond", min: 1, max: 2, weight: 2 },
+  { type: "gold_ingot", min: 2, max: 5, weight: 4 },
+  { type: "iron_ingot", min: 2, max: 5, weight: 5 },
+  { type: "raw_gold", min: 1, max: 3, weight: 4 },
+  { type: "raw_iron", min: 1, max: 3, weight: 4 },
+  { type: "coal_ore", min: 2, max: 6, weight: 5 },
+  { type: "stick", min: 2, max: 6, weight: 3 },
+  { type: "plank", min: 4, max: 10, weight: 4 },
+  { type: "iron_pickaxe", min: 1, max: 1, weight: 1 },
+  { type: "iron_chestplate", min: 1, max: 1, weight: 1 },
+];
+
+function fillPyramidLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 374761393 + ty * 668265263) >>> 0);
+  const totalWeight = PYRAMID_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 3 + Math.floor(rng() * 2);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls; i++) {
+    let roll = rng() * totalWeight;
+    let picked = PYRAMID_LOOT_TABLE[0]!;
+    for (const entry of PYRAMID_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    if (slots.some((slot) => slot?.type === picked.type)) continue;
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    slots[slotIdx++] = { type: picked.type, count };
+  }
+  if (slotIdx === 0) slots[0] = { type: "gold_ingot", count: 3 };
+}
+
+function createPyramidChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "overworld" || !Number.isInteger(tx) || !Number.isInteger(ty)) return null;
+  const info = getDesertPyramidInfo(Math.floor(tx / CHUNK_WIDTH), s.seed);
+  if (!info?.chests.some((chest) => chest.tx === tx && chest.ty === ty)) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillPyramidLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
   if (!slots) {
     const [tx, ty] = key.split(/[,:_]/).map(Number);
-    const loot = s.dimension === "overworld" ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) : null;
+    const loot = s.dimension === "overworld"
+      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!)
+      : null;
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
   return slots;
