@@ -856,18 +856,8 @@ function ParkourGame() {
           tone(1320, 0.3, 0.35);
         }
       } else accumulator = 0;
-      const rect = el.getBoundingClientRect(),
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (
-        el.width !== Math.round(rect.width * dpr) ||
-        el.height !== Math.round(rect.height * dpr)
-      ) {
-        el.width = Math.round(rect.width * dpr);
-        el.height = Math.round(rect.height * dpr);
-      }
-      const ctx = el.getContext("2d");
-      if (ctx) {
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (ctx && viewW > 0 && viewH > 0) {
+        ctx.setTransform(viewDpr, 0, 0, viewDpr, 0, 0);
         const ghosts: GhostDrawItem[] = [];
         if (!isCommandWorldRef.current) {
           if (showSelfGhostRef.current && selfGhostPathRef.current.length > 0) {
@@ -880,10 +870,10 @@ function ParkourGame() {
             if (p) ghosts.push({ label: worldGhostRef.current.label, kind: "world", point: p });
           }
         }
-        renderGame(ctx, s, l, rect.width, rect.height, zoom.current, anchor.current, skinRef.current, ghosts);
+        renderGame(ctx, s, l, viewW, viewH, zoom.current, anchor.current, skinRef.current, ghosts);
         if (liveChannelRef.current && statusRef.current === "playing" && performance.now() - lastLiveSendRef.current > 80) { lastLiveSendRef.current = performance.now(); void liveChannelRef.current.send({ type: "broadcast", event: "pos", payload: { userId: userRef.current?.id ?? "guest", label: "友達", x: s.x, y: s.y, facing: s.facing, dash: s.dash, grounded: s.grounded } }); }
         if (isCommandWorldRef.current && isBuildingRef.current && showGridRef.current) {
-          ctx.save(); ctx.scale(rect.width / 1100, rect.height / 560);
+          ctx.save(); ctx.scale(viewW / 1100, viewH / 560);
           const camera = Math.max(0, Math.min(l.length - 900, s.x - 260));
           drawBuildGrid(ctx, camera); ctx.restore();
         }
