@@ -2849,11 +2849,46 @@ footer button {
  .survival-vitals {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 5px;
+  align-items: stretch;
+  gap: 4px;
+  max-width: calc(100% - 12px);
 }
-.survival-health { line-height: 0; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,.55)); }
-.survival-heartbar { display: block; height: 18px; width: auto; }
+.survival-health {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0 2px;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.65));
+}
+.survival-health-row {
+  display: flex;
+  align-items: center;
+  line-height: 0;
+}
+.survival-heartbar {
+  display: block;
+  height: 12px;
+  width: auto;
+}
+.survival-hungerbar {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  line-height: 1;
+  font-size: 11px;
+  letter-spacing: -1px;
+}
+.survival-hunger-icon {
+  display: inline-block;
+  line-height: 1;
+}
+@media (min-width: 520px) {
+  .survival-heartbar { height: 15px; }
+  .survival-hungerbar { font-size: 13px; letter-spacing: 0; }
+}
 .survival-hotbar {
   display: flex; gap: 4px; padding: 5px; border-radius: 10px;
   background: rgba(20,24,34,.85); border: 2px solid rgba(255,255,255,.2);
