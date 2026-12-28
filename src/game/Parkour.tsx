@@ -198,6 +198,7 @@ function ParkourGame() {
   const lastSurvivalInvVerRef = useRef(-1);
   const lastSurvivalSelRef = useRef(-1);
   const lastSurvivalHealthRef = useRef(MAX_HEALTH);
+  const lastSurvivalHungerRef = useRef(20);
   const lastSurvivalDeathsRef = useRef(0);
   const [survivalHealth, setSurvivalHealth] = useState(MAX_HEALTH);
   const [survivalHunger, setSurvivalHunger] = useState(20);
@@ -229,6 +230,8 @@ function ParkourGame() {
     setSurvivalSlots(sv.inventory.map((it) => (it ? { ...it } : null)));
     setSurvivalHealth(sv.health);
     lastSurvivalHealthRef.current = sv.health;
+    setSurvivalHunger(sv.hunger);
+    lastSurvivalHungerRef.current = sv.hunger;
     lastSurvivalDeathsRef.current = sv.deaths;
     setSurvivalEquipment({ ...sv.equipment });
     setSurvivalArmorPoints(getArmorPoints(sv));
@@ -698,7 +701,10 @@ function ParkourGame() {
             lastSurvivalSelRef.current = sv.selectedSlot;
             setSurvivalSelected(sv.selectedSlot);
           }
-          setSurvivalHunger(sv.hunger);
+          if (sv.hunger !== lastSurvivalHungerRef.current) {
+            lastSurvivalHungerRef.current = sv.hunger;
+            setSurvivalHunger(sv.hunger);
+          }
           if (sv.health !== lastSurvivalHealthRef.current || sv.deaths !== lastSurvivalDeathsRef.current) {
             if (sv.deaths !== lastSurvivalDeathsRef.current) {
               lastSurvivalDeathsRef.current = sv.deaths;
