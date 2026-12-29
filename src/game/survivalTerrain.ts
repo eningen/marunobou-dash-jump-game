@@ -5,6 +5,8 @@ import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type Mine
 import { getCampsiteLayout, stampCampsite, type CampsiteInfo } from "./campsite";
 import { isNetherFortressChestAt, stampNetherFortress } from "./netherFortress";
 export { isNetherFortressChestAt };
+import { isWoodlandMansionChestAt, stampWoodlandMansion } from "./woodlandMansion";
+export { isWoodlandMansionChestAt };
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
 export const TILE_SIZE = 40;
@@ -834,6 +836,16 @@ export function generateChunk(cx: number, seed: number, protectedChunks?: Readon
   // 7) キャンプ場（テント・焚き火・チェスト）
   const campsite = protectedChunks?.has(cx) ? null : getCampsiteInfo(cx, seed);
   if (campsite) stampCampsite(campsite, seed, blocks, surfaceY, biome);
+
+  // 8) 森の洋館（ダークフォレスト）
+  stampWoodlandMansion(
+    cx,
+    seed,
+    blocks,
+    surfaceY,
+    (c) => getBiomeForChunk(c, seed, protectedChunks?.has(c) ?? false),
+    (c) => (protectedChunks?.has(c) ?? false) || isVillageChunk(c, seed),
+  );
 
   return { cx, seed, biome, blocks, surfaceY, version: 0 };
 }
