@@ -32,7 +32,7 @@ export function canHaveVillage(biome: BiomeType): boolean {
 }
 
 type Put = (x: number, y: number, t: BlockType) => void;
-export type ChestKind = "house" | "smith";
+export type ChestKind = "house" | "smith" | "butcher";
 
 function build(biome: BiomeType, g: number, put: Put, chest: (x: number, y: number, k: ChestKind) => void): void {
   const st = STYLE[biome]!;
@@ -71,7 +71,8 @@ function build(biome: BiomeType, g: number, put: Put, chest: (x: number, y: numb
   farm(10, "wheat");
   well(17);
   house(25, "smith");
-  house(35, "house");
+  house(35, "butcher");
+  put(16, g - 1, "melon"); put(23, g - 1, "pumpkin");
   farm(43, "potato");
 }
 
@@ -116,6 +117,11 @@ const SMITH: Entry[] = [
   ["iron_boots", 5], ["obsidian", 5, 3, 7], [null, 11],
 ];
 
+const BUTCHER: Entry[] = [
+  ["raw_porkchop", 6, 1, 3], ["raw_beef", 6, 1, 3], ["raw_mutton", 6, 1, 3], ["raw_chicken", 6, 1, 3],
+  ["wheat", 6, 1, 3], ["carrot", 4, 1, 4], ["cookie", 3, 1, 4], ["emerald", 1], [null, 3],
+];
+
 // その座標が村のチェストなら中身を作る。違えば null
 export function villageLoot(
   tx: number, ty: number, seed: number, size: number,
@@ -131,7 +137,7 @@ export function villageLoot(
 
   let n = 0;
   const next = () => rand(tx * 64 + ty, ++n, seed + 4099);
-  const table = kind === "smith" ? SMITH : HOUSE[biome]!;
+  const table = kind === "butcher" ? BUTCHER : kind === "smith" ? SMITH : HOUSE[biome]!;
   const total = table.reduce((s, e) => s + e[1], 0);
   const slots: ({ type: BlockType; count: number } | null)[] = Array.from({ length: size }, () => null);
   const rolls = 3 + Math.floor(next() * 6); // 3〜8回抽選
