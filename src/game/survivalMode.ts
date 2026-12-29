@@ -459,12 +459,6 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
       return { type: "chest", count: sets, consumePerSlot: sets };
     }
 
-    const setsOf = (indices: number[]) => Math.min(...indices.map((i) => grid[i]!.count));
-    const matches = (items: Record<number, BlockType>, empty: number[] = []) =>
-      filled.length === Object.keys(items).length &&
-      Object.entries(items).every(([i, type]) => typeAt(Number(i)) === type) &&
-      empty.every((i) => typeAt(i) === null);
-
       // パン：3×3の横1列（上・中・下段どれか）に小麦×3
     if (
       size === 3 && filled.length === 3 &&
