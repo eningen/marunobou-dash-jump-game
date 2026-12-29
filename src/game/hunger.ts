@@ -1,12 +1,15 @@
 // 満腹度（本家Java版に近い仕組み）
 import type { SurvivalState } from "./survivalMode";
 import { FOOD_VALUES } from "./foods";
+import { NEW_FOOD } from "./newItems";
 
 const regen = new WeakMap<SurvivalState, number>();
 
 export const FOOD: Partial<Record<string, { hunger: number; sat: number }>> = {
   bread: { hunger: 5, sat: 6 }, apple: { hunger: 4, sat: 2.4 }, potato: { hunger: 1, sat: 0.6 },
   ...FOOD_VALUES,
+  ...NEW_FOOD,
+  cookie: { hunger: 2, sat: 0.4 },
 };
 
 export function eatSelected(s: SurvivalState): void {
