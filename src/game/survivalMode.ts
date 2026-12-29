@@ -319,14 +319,15 @@ const LOG_TO_PLANKS: Partial<Record<BlockType, BlockType>> = {
 };
 
 export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2): CraftRecipeResult | null {
-  if (filled.length === 1 && filled[0]!.slot.type === "pumpkin") {
-    const sets = filled[0]!.slot.count;
-    return { type: "pumpkin_pie", count: sets, consumePerSlot: sets };
-  }
   const filled: { idx: number; slot: InventorySlot }[] = [];
   for (let i = 0; i < size * size; i++) {
     const slot = grid[i];
     if (slot && slot.count > 0) filled.push({ idx: i, slot });
+  }
+
+  if (filled.length === 1 && filled[0]!.slot.type === "pumpkin") {
+    const sets = filled[0]!.slot.count;
+    return { type: "pumpkin_pie", count: sets, consumePerSlot: sets };
   }
 
   // 1) 原木 → 板材（ちょうど1マスだけ）。木の種類ごとに板材へ
