@@ -7,6 +7,8 @@ import { isNetherFortressChestAt, stampNetherFortress } from "./netherFortress";
 export { isNetherFortressChestAt };
 import { isWoodlandMansionChestAt, stampWoodlandMansion } from "./woodlandMansion";
 export { isWoodlandMansionChestAt };
+import { isJungleTempleChestAt, stampJungleTemple } from "./jungleTemple";
+export { isJungleTempleChestAt };
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
 export const TILE_SIZE = 40;
@@ -839,6 +841,16 @@ export function generateChunk(cx: number, seed: number, protectedChunks?: Readon
 
   // 8) 森の洋館（ダークフォレスト）
   stampWoodlandMansion(
+    cx,
+    seed,
+    blocks,
+    surfaceY,
+    (c) => getBiomeForChunk(c, seed, protectedChunks?.has(c) ?? false),
+    (c) => (protectedChunks?.has(c) ?? false) || isVillageChunk(c, seed),
+  );
+
+  // 9) ジャングル寺院（ジャングル・竹林）
+  stampJungleTemple(
     cx,
     seed,
     blocks,
