@@ -1166,8 +1166,8 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
 
 const PORTAL_MIN_W = 2;
 const PORTAL_MIN_H = 3;
-const PORTAL_MAX_W = 8;
-const PORTAL_MAX_H = 8;
+const PORTAL_MAX_W = 21;
+const PORTAL_MAX_H = 21;
 const NETHER_ARRIVAL = { x: 2 * TILE_SIZE + 8, y: NETHER_FLOOR_Y * TILE_SIZE - 36 };
 
 function floodPortalInterior(s: SurvivalState, sx: number, sy: number): { minX: number; maxX: number; minY: number; maxY: number } | null {
@@ -1183,7 +1183,7 @@ function floodPortalInterior(s: SurvivalState, sx: number, sy: number): { minX: 
     const block = s.world.getBlockAtTile(x, y);
     if (block !== "air" && block !== "portal") continue;
     seen.add(k);
-    if (seen.size > 300) return null;
+    if (seen.size > 441) return null;
     if (x < minX) minX = x;
     if (x > maxX) maxX = x;
     if (y < minY) minY = y;
@@ -1215,7 +1215,8 @@ export function tryIgnitePortal(s: SurvivalState, tx: number, ty: number): boole
     for (let x = box.minX - 1; x <= box.maxX + 1 && ringOk; x++) {
       for (let y = box.minY - 1; y <= box.maxY + 1; y++) {
         const onRing = x === box.minX - 1 || x === box.maxX + 1 || y === box.minY - 1 || y === box.maxY + 1;
-        if (onRing && s.world.getBlockAtTile(x, y) !== "obsidian") { ringOk = false; break; }
+        const corner = (x === box.minX - 1 || x === box.maxX + 1) && (y === box.minY - 1 || y === box.maxY + 1);
+        if (onRing && !corner && s.world.getBlockAtTile(x, y) !== "obsidian") { ringOk = false; break; }
       }
     }
     if (!ringOk) continue;
