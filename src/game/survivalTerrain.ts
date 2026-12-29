@@ -189,6 +189,24 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   ...EXTRA_BLOCK_STYLES,
 };
 
+const LEGACY_BIOME_WEIGHTS: readonly (readonly [BiomeType, number])[] = [
+  ["plains", 12],
+  ["forest", 12],
+  ["desert", 18],
+  ["mountains", 6],
+  ["snow", 6],
+  ["cherry_grove", 4],
+  ["taiga", 7],
+  ["jungle", 4],
+  ["swamp", 4],
+  ["badlands", 4],
+  ["savanna", 5],
+  ["mushroom_fields", 1],
+  ["ice_cave", 4],
+  ["dripstone_cave", 2],
+];
+const LEGACY_BIOME_WEIGHT_TOTAL = LEGACY_BIOME_WEIGHTS.reduce((sum, [, w]) => sum + w, 0);
+
 // 出現しやすさの重み（3チャンク単位の地域ごとに抽選する）
 const BIOME_WEIGHTS: readonly (readonly [BiomeType, number])[] = [
   ["plains", 12],
@@ -255,12 +273,18 @@ export function createRandomSeed(): number {
   return Math.floor(Math.random() * 2_000_000_000) + 1;
 }
 
-/** チャンク単位のランダムバイオーム決定 */
-export function getBiomeForChunk(cx: number, seed: number): BiomeType {
+/** チャンク単位のランダムバイオーム決定（拠点保護区画は旧14種で固定） */
+export function getBiomeForChunk(
+  cx: number,
+  seed: number,
+  legacy = false,
+): BiomeType {
   // 隣り合うチャンクでもたまに切り替わるランダム配置（数チャンクまとまりやすい）
   const region = Math.floor(cx / 3);
-  let roll = hash2(region, 71, seed + 19) * BIOME_WEIGHT_TOTAL;
-  for (const [biome, weight] of BIOME_WEIGHTS) {
+  const table = legacy ? LEGACY_BIOME_WEIGHTS : BIOME_WEIGHTS;
+  const total = legacy ? LEGACY_BIOME_WEIGHT_TOTAL : BIOME_WEIGHT_TOTAL;
+  let roll = hash2(region, 71, seed + 19) * total;
+  for (const [biome, weight] of table) {
     roll -= weight;
     if (roll < 0) return biome;
   }
@@ -738,7 +762,7 @@ function decorateCaveBiome(blocks: BlockType[], surfaceY: number[], biome: Biome
 export function generateChunk(cx: number, seed: number, protectedChunks?: ReadonlySet<number>): SurvivalChunk {
   const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
   const surfaceY: number[] = new Array<number>(CHUNK_WIDTH).fill(22);
-  const biome = getBiomeForChunk(cx, seed);
+  const biome = getBiomeForChunk(cx, seed, protectedChunks?.has(cx) ?? false);
 
   // 1) 地層・洞窟・鉱石
   for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
@@ -803,7 +827,7 @@ export function generateChunk(cx: number, seed: number, protectedChunks?: Readon
   if (mineshaft) stampMineshaft(cx, mineshaft, seed, blocks);
 
   // 6) 村
-  placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));
+  placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed, protectedChunks?.has(c) ?? false), (x, b) => surfaceHeightAt(x, seed, b));
 
   // 7) キャンプ場（テント・焚き火・チェスト）
   const campsite = protectedChunks?.has(cx) ? null : getCampsiteInfo(cx, seed);
