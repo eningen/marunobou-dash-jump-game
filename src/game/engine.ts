@@ -314,7 +314,7 @@ export type GameState = {
   turretStun: Record<number, number>;
   hollows: HollowState[];
 };
-export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean };
+export type Input = { left: boolean; right: boolean; jump: boolean; dash: boolean; jumpHeld?: boolean };
 export const WALL_KICK_VX = 440;
 export const WALL_KICK_VY = -520;
 export const WALL_KICK_LOCK = 0.16;
