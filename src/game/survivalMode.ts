@@ -5,6 +5,7 @@ import type { Input } from "./engine";
 import { EXTRA_BLOCK_LABELS } from "./extraBlocks";
 import { asBasic, extraRecipe } from "./recipes";
 import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
+import { paintDetail } from "./detailArt";
 import { paintShape } from "./shapeArt";
 import { paintFix } from "./fixArt";
 import { paintBlockFix } from "./blockArt";
@@ -1590,6 +1591,7 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
     speckles([light, dark, main], 16, 2, 6);
   };
 
+  if (paintDetail(block, rect)) return;
   if (paintBlockFix(block, rect)) return;
   if (paintFix(block, rect)) return;
   if (paintShape(block, rect)) return;
