@@ -312,7 +312,7 @@ export function canFitInInventory(s: SurvivalState, type: BlockType, amount: num
 }
 
 // 木の種類ごとに原木→板材（本家と同じく1本から板材4枚）
-const LOG_TO_PLANKS: Partial<Record<BlockType, BlockType>> = {
+export const LOG_TO_PLANKS: Partial<Record<BlockType, BlockType>> = {
   wood: "plank",
   spruce_wall: "spruce_plank",
   birch_log: "birch_planks",
@@ -697,7 +697,7 @@ const FUEL_POWER: Partial<Record<BlockType, number>> = {
   hay_block: 3,
 };
 
-const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
+export const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
   ...FOOD_SMELT,
   stone_bricks: "cracked_stone_bricks", sandstone: "smooth_sandstone", basalt: "smooth_basalt",
   raw_iron: "iron_ingot",
