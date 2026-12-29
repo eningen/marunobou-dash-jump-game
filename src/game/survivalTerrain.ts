@@ -879,8 +879,7 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
         blocks[idx(x, y)] = "portal";
       }
     }
-    stampNetherFortress(cx, seed, blocks, surfaceY);
-  return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
+    return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
   }
 
   for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
@@ -953,6 +952,7 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
     if (hash2(worldX, 3, seed + 173) < obsChance) blocks[idx(lx, floorY)] = "obsidian";
   }
 
+  stampNetherFortress(cx, seed, blocks, surfaceY);
   return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
 }
 
