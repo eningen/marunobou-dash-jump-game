@@ -8,6 +8,7 @@ import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
 import { paintGear } from "./gearArt";
 import { stepHunger } from "./hunger";
 import { paintExtra } from "./itemArt";
+import { NEW_IDS, NEW_LABELS, addBonus, newRecipe, paintNewItem } from "./newItems";
 import {
   BLOCK_STYLES,
   CHUNK_HEIGHT,
@@ -269,6 +270,9 @@ iron_boots: "鉄のブーツ",
   cobweb: "クモの巣", water: "水", string: "糸",
   ...EXTRA_BLOCK_LABELS,
   ...FOOD_LABELS,
+  ...NEW_LABELS,
+  cookie: "クッキー",
+  bookshelf: "本棚",
   iron_nugget: "鉄塊",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
@@ -483,6 +487,8 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
   
   }
 
+  const newer = newRecipe(grid, size);
+  if (newer) return newer as CraftRecipeResult;
   const extra = extraRecipe(grid, size);
   if (extra) return extra;
   const basic = asBasic(grid);
@@ -976,7 +982,9 @@ export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | n
     const loot = s.dimension === "overworld"
       ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!) ?? createMansionChestLoot(s, tx!, ty!) ?? createJungleTempleChestLoot(s, tx!, ty!)
       : createNetherFortressChestLoot(s, tx!, ty!);
-    slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
+    slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null);
+    addBonus(slots, key, s.seed);
+    s.chestContents.set(key, slots);
   }
   return slots;
 }
@@ -1294,6 +1302,17 @@ export function damageSurvival(s: SurvivalState, amount: number): void {
   s.health = Math.max(0, s.health - reduced);
   s.hurtTimer = 0.45;
   if (s.health > 0) return;
+  const totem = s.inventory[s.selectedSlot];
+  if (totem?.type === "totem_of_undying" && totem.count > 0) {
+    totem.count -= 1;
+    if (totem.count <= 0) s.inventory[s.selectedSlot] = null;
+    s.inventoryVersion += 1;
+    s.health = 10;
+    s.hurtTimer = 0;
+    s.notice = "不死のトーテムが発動！体力10で復活";
+    s.noticeTimer = 3;
+    return;
+  }
   s.deaths += 1;
   respawnAtInitialPoint(s);
   s.hurtTimer = 0;
@@ -1567,6 +1586,7 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
   };
 
   if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
+  if (paintNewItem(block, rect)) return;
   if (paintGear(block, rect)) return;
   if (paintFood(block, rect)) return;
   if (paintExtra(block, rect)) return;
