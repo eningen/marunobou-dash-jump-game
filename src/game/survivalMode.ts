@@ -2254,7 +2254,9 @@ const BASE_BLOCK_TYPES = new Set<BlockType>(["chest", "furnace", "crafting_table
 function collectProtectedChunks(data: Partial<SurvivalSaveData>): Set<number> {
   const counts = new Map<number, number>();
   const protectedChunks = new Set<number>();
-  const mark = (cx: number) => { protectedChunks.add(cx - 1); protectedChunks.add(cx); protectedChunks.add(cx + 1); };
+  const mark = (cx: number) => {
+    for (let d = -3; d <= 3; d++) protectedChunks.add(cx + d);
+  };
   const edits = Array.isArray(data.overworldEdits) ? data.overworldEdits : data.edits;
   if (Array.isArray(edits)) for (const entry of edits) {
     if (!Array.isArray(entry) || entry.length < 3) continue;
