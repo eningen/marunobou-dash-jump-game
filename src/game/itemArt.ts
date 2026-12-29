@@ -4,6 +4,8 @@ import { getExtraBlockDef, type ExtraBlockDef } from "./extraBlocks";
 type Rect = (color: string, x: number, y: number, w: number, h: number) => void;
 
 const ART: Record<string, [string[], Record<string, string>]> = {
+  iron_nugget: [["............", "............", "............", "....ooo.....", "...oHHLo....", "..oHLLLMoo..", "..oLLMMMMMo.", "...ooMMMMo..", ".....oooo..."],
+    { o: "#1c1410", H: "#ffffff", L: "#d4d4d4", M: "#8e8e96" }],
   potato: [["....ooooo...", "..ooLLLLBo..", ".oLLHHBBBBo.", ".oLHBBdBBBBo", "oLBBBBBBBBBo", "oBBdBBBBdBDo", "oBBBBBBBBBDo", ".oBBBBdBBDo.", "..oDBBBDDo..", "...ooooo...."],
     { o: "#4a2f14", L: "#e8c47a", H: "#f7dfa0", B: "#c99a52", D: "#9c7036", d: "#7a5326" }],
   bread: [["........ooo.", "......ooLHBo", "....ooLHBDBo", "..ooLHBDBBo.", ".oLHBDBBDo..", "oLBDBBDDo...", "oBBBDDoo....", ".oDDoo......", "..oo........"],
