@@ -832,7 +832,7 @@ export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | n
     const [tx, ty] = key.split(/[,:_]/).map(Number);
     const loot = s.dimension === "overworld"
       ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!)
-      : null;
+      : createNetherFortressChestLoot(s, tx!, ty!);
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
   return slots;
