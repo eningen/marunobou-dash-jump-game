@@ -1,6 +1,7 @@
 // src/game/survivalTerrain.ts
 import { EXTRA_BLOCK_STYLES, type ExtraBlockType } from "./extraBlocks";
 import { FOOD_STYLES, type FoodType } from "./foods";
+import { NEW_STYLES, type NewItemId } from "./newItems";
 import { canHaveVillage, VILLAGE_REGION_CHUNKS, placeVillage, villageLoot, villageStartChunk } from "./village";
 import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type MineshaftSpan } from "./mineshaft";
 import { getCampsiteLayout, stampCampsite, type CampsiteInfo } from "./campsite";
@@ -39,6 +40,9 @@ export type BiomeType =
 export type NetherBiomeType = "wastes" | "crimson" | "warped" | "soulsand" | "basalt";
 
 export type BlockType =
+  | NewItemId
+  | "cookie"
+  | "bookshelf"
   | FoodType
   | "iron_nugget"
   | "air"
@@ -229,6 +233,9 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   string: { fill: "#e5e8ec", top: "#ffffff", solid: false, breakable: false },
   ...EXTRA_BLOCK_STYLES,
   ...FOOD_STYLES,
+  ...NEW_STYLES,
+  cookie: { fill: "#b88850", solid: false, breakable: false },
+  bookshelf: { fill: "#8a5a30", solid: true, breakable: true },
   iron_nugget: { fill: "#d4d4d4", solid: false, breakable: false },
 };
 
