@@ -1397,6 +1397,15 @@ export function stepSurvival(s: SurvivalState, input: Input, dt: number): void {
     }
   }
 
+  // はしご：JUMPを押している間は登る。離すとゆっくり下りる
+  const ladderX = Math.floor((s.x + s.w / 2) / TILE_SIZE);
+  const onLadder = [s.y + 4, s.y + s.h - 1].some((py) => s.world.getBlockAtTile(ladderX, Math.floor(py / TILE_SIZE)) === "ladder");
+  if (onLadder && s.dashTimer <= 0) {
+    s.vy = input.jumpHeld ? -160 : Math.min(s.vy, 100);
+    s.jumps = 1; s.coyote = 0;
+    s.fallStartY = null;
+  }
+
   // Y方向移動と衝突解決（穴に入るとそのまま洞窟へ落ちる）
   const nextY = Math.max(0, Math.min(WORLD_BOTTOM_PX - s.h, s.y + s.vy * clampedDt));
   if (!collides(s, s.x, nextY, s.w, s.h)) {
