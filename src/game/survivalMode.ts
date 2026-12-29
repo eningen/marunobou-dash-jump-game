@@ -4,6 +4,7 @@
 import type { Input } from "./engine";
 import { EXTRA_BLOCK_LABELS } from "./extraBlocks";
 import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
+import { paintGear } from "./gearArt";
 import { stepHunger } from "./hunger";
 import { paintExtra } from "./itemArt";
 import {
@@ -1550,6 +1551,7 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
   };
 
   if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
+  if (paintGear(block, rect)) return;
   if (paintFood(block, rect)) return;
   if (paintExtra(block, rect)) return;
   switch (block) {
