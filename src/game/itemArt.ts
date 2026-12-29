@@ -266,6 +266,22 @@ function paintPattern(def: ExtraBlockDef, rect: Rect): void {
       rect(deep, 10, 24, 20, 2);
       break;
     }
+    case "bamboo": {
+      rect("#2f6a24",16,0,8,S);rect("#4f9a3a",17,0,5,S);rect("#8be05c",18,0,2,S);
+      for(const ny of [8,20,32]){rect("#26561d",15,ny,10,2);rect("#a8f078",16,ny-1,4,1);}
+      rect("#3f8a32",24,5,8,3);rect("#6bc748",25,4,5,2);rect("#3f8a32",8,17,8,3);rect("#6bc748",10,16,5,2);break;
+    }
+    case "glow_berries": {
+      rect("#2f6a29",18,0,3,S);rect("#4e9942",19,0,1,S);rect("#3b7d33",12,8,6,3);rect("#3b7d33",21,20,7,3);
+      for(const [bx,by] of [[14,13],[22,24],[15,31]] as const){rect("#b86b18",bx,by,6,6);rect("#ffcf54",bx+1,by+1,4,4);rect("#fff4b8",bx+1,by+1,2,2);}break;
+    }
+    case "mangrove_roots": {
+      const d="#3b2618",m="#5a3d28",l="#755238";rect(d,4,0,6,S);rect(m,5,0,3,S);rect(d,30,0,6,S);rect(l,31,0,2,S);
+      rect(d,16,6,7,34);rect(m,17,8,4,32);rect(m,4,10,32,5);rect(l,6,10,10,2);rect(d,10,24,20,5);rect(m,12,24,12,2);break;
+    }
+    case "sculk": {rect("#09161c",0,0,S,S);rect("#112932",2,2,36,36);speckle(rect,rng,["#051015","#18464d","#29a8a6","#58fff0"],34,2,5);break;}
+    case "sculk_sensor": {rect("#0a2329",2,28,36,12);rect("#124852",4,29,32,4);rect("#07191d",8,33,24,7);for(const tx of [7,15,23,30]){rect("#1f7c82",tx,15,3,13);rect("#55fff2",tx,13,3,4);rect("#b8fff9",tx,13,2,2);}break;}
+    case "sculk_catalyst": {rect("#0a191f",0,0,S,S);rect("#d9d5be",0,0,S,7);rect("#bfb99d",0,5,S,3);rect("#0b2b33",6,8,28,26);speckle(rect,rng,["#15525b","#2ac9c4","#66fff2"],22,2,5);rect("#d9d5be",0,34,S,6);break;}
     case "speckle":
     default: {
       rect(top, 0, 0, S, 4);
