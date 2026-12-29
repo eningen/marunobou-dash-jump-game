@@ -3,6 +3,7 @@
 
 import type { Input } from "./engine";
 import { EXTRA_BLOCK_LABELS } from "./extraBlocks";
+import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
 import { stepHunger } from "./hunger";
 import { paintExtra } from "./itemArt";
 import {
@@ -265,6 +266,7 @@ iron_boots: "鉄のブーツ",
   cobblestone_slab: "丸石のハーフブロック", oak_fence: "オークのフェンス", rail: "レール", torch: "松明",
   cobweb: "クモの巣", water: "水", string: "糸",
   ...EXTRA_BLOCK_LABELS,
+  ...FOOD_LABELS,
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -317,6 +319,10 @@ const LOG_TO_PLANKS: Partial<Record<BlockType, BlockType>> = {
 };
 
 export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2): CraftRecipeResult | null {
+  if (filled.length === 1 && filled[0]!.slot.type === "pumpkin") {
+    const sets = filled[0]!.slot.count;
+    return { type: "pumpkin_pie", count: sets, consumePerSlot: sets };
+  }
   const filled: { idx: number; slot: InventorySlot }[] = [];
   for (let i = 0; i < size * size; i++) {
     const slot = grid[i];
@@ -564,7 +570,8 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
   return s.world.getBlockAtTile(tx, ty) === "crafting_table";
 }
 
-const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
+const NON_PLACEABLE: ReadonlySet<BlockType> = new Set<BlockType>([
+  ...FOOD_ITEM_IDS,
   "stick", "stone_pickaxe", "raw_iron", "iron_ingot", "raw_gold", "gold_ingot", "diamond",
   "wood_pickaxe", "wood_axe", "wood_shovel", "wood_sword", "wood_hoe",
   "stone_axe", "stone_shovel", "stone_sword", "stone_hoe",
@@ -677,6 +684,7 @@ const FUEL_POWER: Partial<Record<BlockType, number>> = {
 };
 
 const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
+  ...FOOD_SMELT,
   raw_iron: "iron_ingot",
   raw_gold: "gold_ingot",
   raw_copper: "copper_ingot",
@@ -720,6 +728,13 @@ function fillPyramidLoot(slots: (InventorySlot | null)[], tx: number, ty: number
     slots[slotIdx++] = { type: picked.type, count };
   }
   if (slotIdx === 0) slots[0] = { type: "gold_ingot", count: 3 };
+  // 金のリンゴ（重み 20/232 で2〜4回抽選）
+  for (let i = 2 + Math.floor(rng() * 3); i > 0; i--) {
+    if (rng() >= 20 / 232) continue;
+    const found = slots.find((sl) => sl?.type === "golden_apple");
+    if (found) found.count++;
+    else slots[slots.findIndex((sl) => !sl)] = { type: "golden_apple", count: 1 };
+  }
 }
 
 function createPyramidChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
@@ -1090,6 +1105,11 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     spawnBlockParticles(s, tx, ty, target);
     const dropItem = (type: BlockType) =>
       s.drops.push({ id: s.nextDropId++, type, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
+    if (target === "melon") {
+      for (let i = 3 + Math.floor(Math.random() * 5); i > 0; i--) dropItem("melon_slice");
+      return true;
+    }
+
     const oreDrop = ORE_DROPS[target];
     if (oreDrop) {
       const canMine =
@@ -1529,6 +1549,7 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
   };
 
   if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
+  if (paintFood(block, rect)) return;
   if (paintExtra(block, rect)) return;
   switch (block) {
     case "grass": {
