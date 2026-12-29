@@ -82,6 +82,42 @@ export function paintShape(id: string, r: Rect): boolean {
     return true;
   }
 
+  if (id === "stick") {
+    for (let i = 0; i < 26; i++) r(O, 5 + i, 28 - i, 9, 9);
+    for (let i = 0; i < 26; i++) { r("#e0b878", 7 + i, 30 - i, 2, 3); r("#b08048", 8 + i, 31 - i, 3, 3); r("#80562c", 10 + i, 32 - i, 2, 3); r(i % 7 < 2 ? "#50341c" : "#9a6c38", 9 + i, 32 - i, 2, 2); }
+    return true;
+  }
+  if (id === "oak_boat") { // 横から見た平たい舟とオール2本
+    for (let i = 0; i < 22; i++) { r(O, 5 + i, 5 + i, 5, 5); r(O, 30 - i, 5 + i, 5, 5); }
+    for (let i = 0; i < 22; i++) { r("#d8b070", 6 + i, 6 + i, 3, 3); r("#d8b070", 31 - i, 6 + i, 3, 3); }
+    for (const x of [2, 31]) { r(O, x, 2, 7, 8); r("#c89858", x + 1, 3, 5, 6); }
+    for (let y = 0; y < 14; y++) { const d = Math.floor(y * y / 24); r(O, d, 20 + y, 40 - d * 2, 2); if (y > 1 && y < 12) r(y < 4 ? "#e0b878" : y < 8 ? "#b0824a" : "#85592e", 2 + d, 20 + y, 36 - d * 2, 1); }
+    r("#5c3a1c", 5, 27, 30, 1); for (const x of [13, 26]) r("#5c3a1c", x, 24, 1, 7);
+    return true;
+  }
+  if (id === "minecart") { // 四角い鉄の箱と車輪
+    r(O, 2, 8, 36, 25); r("#e4e4ec", 4, 10, 32, 4); r("#3c3c44", 7, 12, 26, 3);
+    r("#a8a8b4", 4, 15, 32, 16); r("#c8c8d4", 4, 15, 9, 16); r("#70707c", 29, 15, 7, 16); r("#54545e", 4, 28, 32, 3); r("#ffffff", 6, 16, 3, 11);
+    for (const x of [6, 19, 32]) for (const y of [17, 25]) { r(O, x, y, 3, 3); r("#ffffff", x, y, 1, 1); }
+    for (const x of [6, 25]) { r(O, x, 30, 10, 9); r("#484850", x + 1, 31, 8, 7); r("#c8c8d0", x + 3, 33, 4, 3); }
+    return true;
+  }
+  if (id === "fishing_rod") { // 曲がった竿・糸・ウキ
+    const rodY = (i: number) => Math.round(36 - i * 1.6 + (i * i) / 55);
+    for (let i = 0; i <= 30; i++) r(O, 2 + i, rodY(i) - 1, 5, 5);
+    for (let i = 0; i <= 30; i++) { r(i < 9 ? "#6c4420" : "#b07c40", 3 + i, rodY(i), 3, 3); r("#e8bc7c", 3 + i, rodY(i), 2, 1); }
+    r("#ffffff", 34, 5, 1, 24); r(O, 30, 27, 9, 11); r("#e82820", 31, 28, 7, 5); r("#f4f4f4", 31, 33, 7, 4); r("#ffffff", 32, 29, 2, 2);
+    r("#c8c8d0", 34, 38, 1, 2); r("#c8c8d0", 31, 39, 4, 1);
+    return true;
+  }
+  if (id === "spyglass") { // 銅の筒・金の輪・レンズ
+    const parts: [number, number, number, string[]][] = [[2, 10, 3, ["#f0b080", "#c0704a", "#80442c"]], [10, 19, 4, ["#f8c098", "#c87850", "#884830"]], [19, 25, 6, ["#fff0a0", "#e8b830", "#9c7410"]]];
+    for (const [from, to, h] of parts) for (let i = from; i < to; i++) r(O, 2 + i - h, 30 - i - h, h * 2 + 3, h * 2 + 3);
+    for (const [from, to, h, c] of parts) for (let i = from; i < to; i++) { const x = 3 + i, y = 31 - i; r(c[0]!, x - h + 1, y - h + 1, h, h); r(c[1]!, x, y, h, h); r(c[2]!, x + 2, y + 2, h - 1, h - 1); }
+    r(O, 26, 4, 10, 10); r("#2c6cc0", 27, 5, 8, 8); r("#80d8f8", 27, 5, 5, 5); r("#ffffff", 28, 6, 3, 2);
+    return true;
+  }
+
   // ブロック
   const all = (c: string) => r(c, 0, 0, 40, 40);
   const speck = (c: string, n: number, s: number) => { for (let i = 0; i < n; i++) r(c, (i * 17 + s) % 37, (i * 29 + i * i + s) % 37, 3, 3); };
