@@ -231,6 +231,12 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   stick: "棒",
   stone_pickaxe: "石のツルハシ", raw_iron: "鉄の原石",
   iron_ingot: "鉄インゴット", raw_gold: "金の原石", gold_ingot: "金インゴット", diamond: "ダイヤ", furnace: "かまど",
+  wood_pickaxe: "木のツルハシ", wood_axe: "木の斧", wood_shovel: "木のシャベル", wood_sword: "木の剣", wood_hoe: "木のクワ",
+  stone_axe: "石の斧", stone_shovel: "石のシャベル", stone_sword: "石の剣", stone_hoe: "石のクワ",
+  gold_pickaxe: "金のツルハシ", gold_axe: "金の斧", gold_shovel: "金のシャベル", gold_sword: "金の剣", gold_hoe: "金のクワ",
+  diamond_axe: "ダイヤの斧", diamond_shovel: "ダイヤのシャベル", diamond_sword: "ダイヤの剣", diamond_hoe: "ダイヤのクワ",
+  gold_helmet: "金のヘルメット", gold_chestplate: "金のチェストプレート", gold_leggings: "金のレギンス", gold_boots: "金のブーツ",
+  diamond_helmet: "ダイヤのヘルメット", diamond_chestplate: "ダイヤのチェストプレート", diamond_leggings: "ダイヤのレギンス", diamond_boots: "ダイヤのブーツ",
 iron_pickaxe: "鉄のツルハシ",
 iron_axe: "鉄の斧",
 iron_shovel: "鉄のシャベル",
@@ -470,50 +476,7 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
       return { type: "bread", count: sets, consumePerSlot: sets };
     }
 
-  if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" })) {
-      const sets = setsOf([0, 1, 2, 4, 7]);
-      return { type: "iron_pickaxe", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 0: "diamond", 1: "diamond", 2: "diamond", 4: "stick", 7: "stick" })) {
-      const sets = setsOf([0, 1, 2, 4, 7]);
-      return { type: "diamond_pickaxe", count: sets, consumePerSlot: sets };
-    }
-    const axeA = matches({ 0: "iron_ingot", 1: "iron_ingot", 3: "iron_ingot", 4: "stick", 7: "stick" });
-    const axeB = matches({ 1: "iron_ingot", 2: "iron_ingot", 5: "iron_ingot", 3: "stick", 6: "stick" });
-    if (axeA || axeB) {
-      const sets = setsOf(axeA ? [0, 1, 3, 4, 7] : [1, 2, 5, 3, 6]);
-      return { type: "iron_axe", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 1: "iron_ingot", 4: "stick", 7: "stick" })) {
-      const sets = setsOf([1, 4, 7]);
-      return { type: "iron_shovel", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 1: "iron_ingot", 4: "iron_ingot", 7: "stick" })) {
-      const sets = setsOf([1, 4, 7]);
-      return { type: "iron_sword", count: sets, consumePerSlot: sets };
-    }
-    const hoeA = matches({ 0: "iron_ingot", 1: "iron_ingot", 4: "stick", 7: "stick" });
-    const hoeB = matches({ 1: "iron_ingot", 2: "iron_ingot", 4: "stick", 7: "stick" });
-    if (hoeA || hoeB) {
-      const sets = setsOf(hoeA ? [0, 1, 4, 7] : [1, 2, 4, 7]);
-      return { type: "iron_hoe", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 5: "iron_ingot" })) {
-      const sets = setsOf([0, 1, 2, 3, 5]);
-      return { type: "iron_helmet", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 0: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 4: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 7: "iron_ingot", 8: "iron_ingot" }, [1])) {
-      const sets = setsOf([0, 2, 3, 4, 5, 6, 7, 8]);
-      return { type: "iron_chestplate", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 0: "iron_ingot", 1: "iron_ingot", 2: "iron_ingot", 3: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 8: "iron_ingot" })) {
-      const sets = setsOf([0, 1, 2, 3, 5, 6, 8]);
-      return { type: "iron_leggings", count: sets, consumePerSlot: sets };
-    }
-    if (matches({ 3: "iron_ingot", 5: "iron_ingot", 6: "iron_ingot", 8: "iron_ingot" })) {
-      const sets = setsOf([3, 5, 6, 8]);
-      return { type: "iron_boots", count: sets, consumePerSlot: sets };
-    }
+  
   }
 
   return null;
