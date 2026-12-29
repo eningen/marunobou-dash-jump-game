@@ -24,7 +24,10 @@ import {
   type NetherBiomeType,
   type BlockType,
   type Dimension,
-} from "./survivalTerrain";
+
+  getBiomeForChunk,
+  isVillageChunk,
+  isWoodlandMansionChestAt,} from "./survivalTerrain";
 
 export const SURVIVAL_ZOOM = 0.62;
 export const HOTBAR_SIZE = 7;
@@ -826,12 +829,63 @@ function createCampsiteChestLoot(s: SurvivalState, tx: number, ty: number): (Inv
   return slots;
 }
 
+const MANSION_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
+  { type: "diamond", min: 1, max: 3, weight: 10 },
+  { type: "emerald", min: 2, max: 5, weight: 18 },
+  { type: "gold_ingot", min: 2, max: 6, weight: 16 },
+  { type: "iron_ingot", min: 2, max: 6, weight: 16 },
+  { type: "bookshelf", min: 1, max: 4, weight: 12 },
+  { type: "lantern", min: 1, max: 3, weight: 12 },
+  { type: "iron_chestplate", min: 1, max: 1, weight: 6 },
+  { type: "bread", min: 2, max: 5, weight: 12 },
+  { type: "apple", min: 2, max: 4, weight: 10 },
+];
+
+function fillMansionLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 1597334677 + ty * 3812015801) >>> 0);
+  const totalWeight = MANSION_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 4 + Math.floor(rng() * 4);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls && slotIdx < slots.length; i++) {
+    let roll = rng() * totalWeight;
+    let picked = MANSION_LOOT_TABLE[0]!;
+    for (const entry of MANSION_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    const existing = slots.find((slot) => slot?.type === picked.type);
+    if (existing && picked.type !== "iron_chestplate") {
+      existing.count = Math.min(64, existing.count + count);
+    } else if (slotIdx < slots.length) {
+      slots[slotIdx++] = { type: picked.type, count };
+    }
+  }
+}
+
+function createMansionChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "overworld") return null;
+  const protectedChunks = s.overworldWorld.getProtectedChunks();
+  const hit = isWoodlandMansionChestAt(
+    tx,
+    ty,
+    s.seed,
+    (c) => getBiomeForChunk(c, s.seed, protectedChunks.has(c)),
+    (c) => protectedChunks.has(c) || isVillageChunk(c, s.seed),
+  );
+  if (!hit) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillMansionLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
+
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
   if (!slots) {
     const [tx, ty] = key.split(/[,:_]/).map(Number);
     const loot = s.dimension === "overworld"
-      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!)
+      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!) ?? createMansionChestLoot(s, tx!, ty!)
       : createNetherFortressChestLoot(s, tx!, ty!);
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
