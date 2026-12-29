@@ -2,6 +2,7 @@
 // サバイバルワールドの物理・当たり判定・描画（既存ステージとは完全分離）
 
 import type { Input } from "./engine";
+import { EXTRA_BLOCK_LABELS } from "./extraBlocks";
 import { stepHunger } from "./hunger";
 import { paintExtra } from "./itemArt";
 import {
@@ -16,6 +17,7 @@ import {
   createRandomSeed,
   getDesertPyramidInfo,
   getVillageLoot,
+  isCampsiteChestAt,
   isMineshaftChestAt,
   type BiomeType,
   type NetherBiomeType,
@@ -116,6 +118,15 @@ const BIOME_LABELS: Record<BiomeType, string> = {
   desert: "砂漠",
   mountains: "山岳",
   snow: "雪原",
+  cherry_grove: "桜の林",
+  taiga: "タイガ",
+  jungle: "ジャングル",
+  swamp: "沼地",
+  badlands: "荒地",
+  savanna: "サバンナ",
+  mushroom_fields: "キノコ島",
+  ice_cave: "氷の洞窟",
+  dripstone_cave: "鍾乳洞",
 };
 
 const NETHER_BIOME_LABELS: Record<NetherBiomeType, string> = {
@@ -242,6 +253,7 @@ iron_boots: "鉄のブーツ",
   terracotta: "テラコッタ", orange_terracotta: "橙色のテラコッタ", blue_terracotta: "青色のテラコッタ",
   cobblestone_slab: "丸石のハーフブロック", oak_fence: "オークのフェンス", rail: "レール", torch: "松明",
   cobweb: "クモの巣", water: "水", string: "糸",
+  ...EXTRA_BLOCK_LABELS,
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -279,6 +291,20 @@ export function canFitInInventory(s: SurvivalState, type: BlockType, amount: num
   return false;
 }
 
+// 木の種類ごとに原木→板材（本家と同じく1本から板材4枚）
+const LOG_TO_PLANKS: Partial<Record<BlockType, BlockType>> = {
+  wood: "plank",
+  spruce_wall: "spruce_plank",
+  birch_log: "birch_planks",
+  jungle_log: "jungle_planks",
+  acacia_log: "acacia_planks",
+  dark_oak_log: "dark_oak_planks",
+  cherry_log: "cherry_planks",
+  mangrove_log: "mangrove_planks",
+  crimson_stem: "crimson_planks",
+  warped_stem: "warped_planks",
+};
+
 export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2): CraftRecipeResult | null {
   const filled: { idx: number; slot: InventorySlot }[] = [];
   for (let i = 0; i < size * size; i++) {
@@ -286,10 +312,13 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
     if (slot && slot.count > 0) filled.push({ idx: i, slot });
   }
 
-  // 1) 原木 → 板材（ちょうど1マスだけ）
-  if (filled.length === 1 && filled[0]!.slot.type === "wood") {
-    const c = filled[0]!.slot.count;
-    return { type: "plank", count: c * 4, consumePerSlot: c };
+  // 1) 原木 → 板材（ちょうど1マスだけ）。木の種類ごとに板材へ
+  if (filled.length === 1) {
+    const planks = LOG_TO_PLANKS[filled[0]!.slot.type];
+    if (planks) {
+      const c = filled[0]!.slot.count;
+      return { type: planks, count: c * 4, consumePerSlot: c };
+    }
   }
 
   // 2) 板材 → 棒（同じ列に縦2マスだけ：左でも右でもOK、各2個なら8本）
@@ -324,6 +353,17 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
   ) {
     const sets = Math.min(...filled.map((f) => f.slot.count));
     return { type: "igniter", count: sets, consumePerSlot: sets };
+  }
+
+  // 4.5) 焚き火：棒＋石炭（または石炭鉱石）＋原木（置き場所はどこでもOK）
+  if (
+    filled.length === 3 &&
+    filled.some((f) => f.slot.type === "stick") &&
+    filled.some((f) => f.slot.type === "coal_ore" || f.slot.type === "coal") &&
+    filled.some((f) => LOG_TO_PLANKS[f.slot.type] !== undefined)
+  ) {
+    const sets = Math.min(...filled.map((f) => f.slot.count));
+    return { type: "campfire", count: sets, consumePerSlot: sets };
   }
 
   // 5) 3×3限定レシピ
@@ -526,6 +566,7 @@ const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "igniter",
   "bread", "apple", "emerald",
   "string",
+  "coal", "raw_copper", "copper_ingot", "lapis_lazuli", "redstone", "quartz", "amethyst_shard",
 ]);
 
 const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">> = {
@@ -537,6 +578,26 @@ const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">>
 
 const ARMOR_POINTS: Partial<Record<BlockType, number>> = {
   iron_helmet: 2, iron_chestplate: 6, iron_leggings: 5, iron_boots: 2,
+};
+
+// 鉱石を割ったときのドロップと必要な道具（本家の採取レベルに合わせる）
+const ORE_DROPS: Partial<Record<BlockType, { drop: BlockType; tool: "pickaxe" | "iron_pickaxe" }>> = {
+  iron_ore: { drop: "raw_iron", tool: "pickaxe" },
+  deepslate_iron_ore: { drop: "raw_iron", tool: "pickaxe" },
+  copper_ore: { drop: "raw_copper", tool: "pickaxe" },
+  deepslate_copper_ore: { drop: "raw_copper", tool: "pickaxe" },
+  lapis_ore: { drop: "lapis_lazuli", tool: "pickaxe" },
+  deepslate_lapis_ore: { drop: "lapis_lazuli", tool: "pickaxe" },
+  deepslate_coal_ore: { drop: "coal_ore", tool: "pickaxe" },
+  nether_quartz_ore: { drop: "quartz", tool: "pickaxe" },
+  gold_ore: { drop: "raw_gold", tool: "iron_pickaxe" },
+  deepslate_gold_ore: { drop: "raw_gold", tool: "iron_pickaxe" },
+  diamond_ore: { drop: "diamond", tool: "iron_pickaxe" },
+  deepslate_diamond_ore: { drop: "diamond", tool: "iron_pickaxe" },
+  emerald_ore: { drop: "emerald", tool: "iron_pickaxe" },
+  deepslate_emerald_ore: { drop: "emerald", tool: "iron_pickaxe" },
+  redstone_ore: { drop: "redstone", tool: "iron_pickaxe" },
+  deepslate_redstone_ore: { drop: "redstone", tool: "iron_pickaxe" },
 };
 
 export function isArmorItem(type: BlockType): boolean {
@@ -585,14 +646,22 @@ export function getArmorPoints(s: SurvivalState): number {
 
 const FUEL_POWER: Partial<Record<BlockType, number>> = {
   coal_ore: 8,
+  coal: 8,
   wood: 2,
   plank: 1,
   stick: 1,
+  hay_block: 3,
 };
 
 const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
   raw_iron: "iron_ingot",
   raw_gold: "gold_ingot",
+  raw_copper: "copper_ingot",
+  sand: "glass",
+  red_sand: "glass",
+  cobblestone: "stone",
+  clay: "terracotta",
+  mud: "clay",
 };
 
 export const CHEST_SIZE = 27;
@@ -687,12 +756,56 @@ function createMineshaftChestLoot(s: SurvivalState, tx: number, ty: number): (In
   return slots;
 }
 
+// キャンプ場のチェスト（旅人の食料と焚き火の道具）
+const CAMPSITE_LOOT_TABLE: readonly { type: BlockType | null; min: number; max: number; weight: number }[] = [
+  { type: "bread", min: 1, max: 4, weight: 16 },
+  { type: "apple", min: 1, max: 3, weight: 12 },
+  { type: "potato", min: 1, max: 4, weight: 10 },
+  { type: "stick", min: 2, max: 6, weight: 12 },
+  { type: "plank", min: 2, max: 8, weight: 10 },
+  { type: "coal", min: 1, max: 4, weight: 8 },
+  { type: "torch", min: 1, max: 6, weight: 8 },
+  { type: "raw_copper", min: 1, max: 3, weight: 6 },
+  { type: "string", min: 1, max: 4, weight: 6 },
+  { type: "iron_ingot", min: 1, max: 2, weight: 4 },
+  { type: "emerald", min: 1, max: 1, weight: 2 },
+  { type: null, min: 1, max: 1, weight: 6 },
+];
+
+function fillCampsiteLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 2246822519 + ty * 3266489917) >>> 0);
+  const totalWeight = CAMPSITE_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 3 + Math.floor(rng() * 4);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls && slotIdx < slots.length; i++) {
+    let roll = rng() * totalWeight;
+    let picked = CAMPSITE_LOOT_TABLE[0]!;
+    for (const entry of CAMPSITE_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    if (!picked.type) continue;
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    const existing = slots.find((slot) => slot?.type === picked.type);
+    if (existing) existing.count = Math.min(64, existing.count + count);
+    else slots[slotIdx++] = { type: picked.type, count };
+  }
+  if (slotIdx === 0) slots[0] = { type: "bread", count: 2 };
+}
+
+function createCampsiteChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "overworld" || !isCampsiteChestAt(tx, ty, s.seed)) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillCampsiteLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
   if (!slots) {
     const [tx, ty] = key.split(/[,:_]/).map(Number);
     const loot = s.dimension === "overworld"
-      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!)
+      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!)
       : null;
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
@@ -832,16 +945,13 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
     spawnBlockParticles(s, tx, ty, target);
     const dropItem = (type: BlockType) =>
       s.drops.push({ id: s.nextDropId++, type, x: tcx, y: tcy, vx: (Math.random() - 0.5) * 90, vy: -170, age: 0 });
-    if (target === "iron_ore") {
-      if (hasPickaxe) dropItem("raw_iron");
-      return true;
-    }
-    if (target === "gold_ore") {
-      if (held === "iron_pickaxe" || held === "diamond_pickaxe") dropItem("raw_gold");
-      return true;
-    }
-    if (target === "diamond_ore") {
-      if (held === "iron_pickaxe" || held === "diamond_pickaxe") dropItem("diamond");
+    const oreDrop = ORE_DROPS[target];
+    if (oreDrop) {
+      const canMine =
+        oreDrop.tool === "pickaxe"
+          ? hasPickaxe
+          : held === "iron_pickaxe" || held === "diamond_pickaxe";
+      if (canMine) dropItem(oreDrop.drop);
       return true;
     }
     // クモの巣は本家と同じく、剣で壊したときだけ糸が手に入る
@@ -1904,7 +2014,7 @@ export function drawSurvivalWorld(
   const caveFactor = isNether ? 0 : Math.min(1, s.depthTiles / 14);
   const bgKey = isNether
     ? `nether:${s.netherBiome}:${Math.round(h)}`
-    : `${caveFactor > 0.6 ? "cave" : s.biome}:${Math.round(h)}`;
+    : `${caveFactor > 0.6 ? `cave:${s.biome}` : s.biome}:${Math.round(h)}`;
   if (!cachedBg || cachedBgKey !== bgKey) {
     const bg = ctx.createLinearGradient(0, 0, 0, h);
     if (isNether) {
@@ -1920,14 +2030,43 @@ export function drawSurvivalWorld(
         bg.addColorStop(0, "#1c070d"); bg.addColorStop(1, "#4a1620");
       }
     } else if (caveFactor > 0.6) {
-      bg.addColorStop(0, "#10131c");
-      bg.addColorStop(1, "#1c202e");
+      if (s.biome === "ice_cave") {
+        bg.addColorStop(0, "#0e2436"); bg.addColorStop(1, "#2d5876");
+      } else if (s.biome === "dripstone_cave") {
+        bg.addColorStop(0, "#1a1611"); bg.addColorStop(1, "#3d3327");
+      } else {
+        bg.addColorStop(0, "#10131c"); bg.addColorStop(1, "#1c202e");
+      }
     } else if (s.biome === "desert") {
       bg.addColorStop(0, "#63a9d9");
       bg.addColorStop(1, "#f4d7a1");
-    } else if (s.biome === "snow") {
+    } else if (s.biome === "badlands") {
+      bg.addColorStop(0, "#7fb0d9");
+      bg.addColorStop(1, "#e8b27a");
+    } else if (s.biome === "snow" || s.biome === "dripstone_cave") {
       bg.addColorStop(0, "#759ec9");
       bg.addColorStop(1, "#dcebf7");
+    } else if (s.biome === "ice_cave") {
+      bg.addColorStop(0, "#8db4d9");
+      bg.addColorStop(1, "#e6f3fb");
+    } else if (s.biome === "cherry_grove") {
+      bg.addColorStop(0, "#7fb6e6");
+      bg.addColorStop(1, "#f8d6e4");
+    } else if (s.biome === "jungle") {
+      bg.addColorStop(0, "#3f86c4");
+      bg.addColorStop(1, "#a6d98c");
+    } else if (s.biome === "swamp") {
+      bg.addColorStop(0, "#5a6b4a");
+      bg.addColorStop(1, "#93a17a");
+    } else if (s.biome === "savanna") {
+      bg.addColorStop(0, "#6fa8d8");
+      bg.addColorStop(1, "#e3d29a");
+    } else if (s.biome === "taiga") {
+      bg.addColorStop(0, "#5a8fbd");
+      bg.addColorStop(1, "#cfe0e8");
+    } else if (s.biome === "mushroom_fields") {
+      bg.addColorStop(0, "#5a6fa8");
+      bg.addColorStop(1, "#b7a8d6");
     } else {
       bg.addColorStop(0, "#4f9ad8");
       bg.addColorStop(1, "#b8e1ff");

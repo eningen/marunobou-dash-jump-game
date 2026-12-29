@@ -16,13 +16,20 @@ export function villageStartChunk(region: number, seed: number): number | null {
   return region * VILLAGE_REGION_CHUNKS + 1 + Math.floor(rand(region, 2, seed) * 4);
 }
 
-const STYLE: Record<BiomeType, { wall: BlockType; roof: BlockType; flat?: boolean } | null> = {
+// 本家で村ができるバイオーム（平原・砂漠・雪原・山岳・サバンナ・タイガ）。
+// 森・桜の林・ジャングル・沼地・荒野・キノコ島・洞窟バイオームには村ができない
+const STYLE: Partial<Record<BiomeType, { wall: BlockType; roof: BlockType; flat?: boolean }>> = {
   plains: { wall: "plank_wall", roof: "plank" },
   desert: { wall: "sandstone_wall", roof: "sandstone", flat: true },
   snow: { wall: "snow_wall", roof: "spruce_plank" },
   mountains: { wall: "spruce_wall", roof: "spruce_plank" },
-  forest: null, // 本家と同じく森には村ができない
+  taiga: { wall: "spruce_wall", roof: "spruce_plank" },
+  savanna: { wall: "acacia_planks", roof: "acacia_log", flat: true },
 };
+
+export function canHaveVillage(biome: BiomeType): boolean {
+  return STYLE[biome] !== undefined;
+}
 
 type Put = (x: number, y: number, t: BlockType) => void;
 export type ChestKind = "house" | "smith";
@@ -100,6 +107,8 @@ const HOUSE: Record<string, Entry[]> = {
   desert: [["wheat", 10, 1, 7], ["bread", 10, 1, 4], ["cactus", 10, 1, 4], ["emerald", 1, 1, 3], [null, 5]],
   snow: [["potato", 10, 1, 7], ["bread", 10, 1, 4], ["snow", 4], ["furnace", 1], ["emerald", 1, 1, 4], [null, 27]],
   mountains: [["potato", 10, 1, 7], ["bread", 10, 1, 4], ["emerald", 2, 1, 4], [null, 32]],
+  taiga: [["potato", 10, 1, 7], ["bread", 10, 1, 4], ["apple", 10, 1, 5], ["spruce_plank", 8, 1, 6], ["emerald", 1, 1, 3], [null, 20]],
+  savanna: [["wheat", 10, 1, 7], ["bread", 10, 1, 4], ["acacia_planks", 8, 1, 6], ["emerald", 2, 1, 3], [null, 20]],
 };
 const SMITH: Entry[] = [
   ["diamond", 3, 1, 3], ["iron_ingot", 10, 1, 5], ["gold_ingot", 5, 1, 3], ["bread", 15, 1, 3], ["apple", 15, 1, 3],

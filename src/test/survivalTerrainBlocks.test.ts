@@ -6,7 +6,7 @@ import {
   isPyramidChunk,
   isVillageChunk,
 } from "../game/survivalTerrain";
-import { villageStartChunk } from "../game/village";
+import { canHaveVillage, villageStartChunk } from "../game/village";
 import { getVillageLoot } from "../game/survivalTerrain";
 
 function findChunk(seed: number, pick: (cx: number) => boolean, from = -200, to = 2000): number {
@@ -18,7 +18,7 @@ function findVillageStart(seed: number): number {
   for (let region = -40; region < 200; region++) {
     const start = villageStartChunk(region, seed);
     if (start === null) continue;
-    if (getBiomeForChunk(start + 1, seed) === "forest") continue;
+    if (!canHaveVillage(getBiomeForChunk(start + 1, seed))) continue;
     if (isPyramidChunk(start + 1, seed)) continue;
     return start;
   }
