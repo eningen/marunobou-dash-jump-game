@@ -936,6 +936,10 @@ export class SurvivalWorld {
     this.chunks.clear();
   }
 
+  getProtectedChunks(): ReadonlySet<number> {
+    return this.protectedChunks;
+  }
+
   constructor(seed: number = createRandomSeed(), dimension: Dimension = "overworld") {
     this.seed = seed;
     this.dimension = dimension;
