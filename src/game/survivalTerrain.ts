@@ -389,7 +389,7 @@ export interface DesertPyramidInfo {
 }
 
 /** リージョンごとの候補チャンク（32チャンク間隔・8チャンクの余白） */
-export function getPyramidCandidateChunk(region: number, seed: number): number {
+export function getPyramidCandidateChunk(region: number, seed: number, protectedChunks?: ReadonlySet<number>): number {
   const start = region * PYRAMID_REGION_CHUNKS;
   const end = start + PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS;
   const fallback = start + Math.floor(hash2(region, 1337, seed + 2089) * (end - start));
@@ -397,24 +397,24 @@ export function getPyramidCandidateChunk(region: number, seed: number): number {
   const desertChunks: number[] = [];
   for (let cx = start; cx < end; cx++) {
     // チャンク0はスポーン地点が埋まらないよう候補にしない
-    if (cx !== 0 && getBiomeForChunk(cx, seed) === "desert" && !isVillageChunk(cx, seed)) desertChunks.push(cx);
+    if (cx !== 0 && !protectedChunks?.has(cx) && getBiomeForChunk(cx, seed) === "desert" && !isVillageChunk(cx, seed)) desertChunks.push(cx);
   }
-  if (desertChunks.length === 0) return fallback;
+  if (desertChunks.length === 0) return -1;
   return desertChunks[Math.floor(hash2(region, 4242, seed + 2089) * desertChunks.length)] ?? fallback;
 }
 
 /** このチャンクに砂漠のピラミッドが生成されるか */
-export function isPyramidChunk(cx: number, seed: number): boolean {
+export function isPyramidChunk(cx: number, seed: number, protectedChunks?: ReadonlySet<number>): boolean {
   // スポーン地点が埋まらないよう、最初のチャンクだけは候補から外す
-  if (cx === 0) return false;
+  if (cx === 0 || protectedChunks?.has(cx)) return false;
   const region = Math.floor(cx / PYRAMID_REGION_CHUNKS);
-  if (getPyramidCandidateChunk(region, seed) !== cx) return false;
+  if (getPyramidCandidateChunk(region, seed, protectedChunks) !== cx) return false;
   return getBiomeForChunk(cx, seed) === "desert" && !isVillageChunk(cx, seed);
 }
 
 /** 砂漠のピラミッドの位置と宝物チェストの座標。生成されないチャンクでは null */
-export function getDesertPyramidInfo(cx: number, seed: number): DesertPyramidInfo | null {
-  if (!isPyramidChunk(cx, seed)) return null;
+export function getDesertPyramidInfo(cx: number, seed: number, protectedChunks?: ReadonlySet<number>): DesertPyramidInfo | null {
+  if (!isPyramidChunk(cx, seed, protectedChunks)) return null;
   let sum = 0;
   for (let lx = PYRAMID_LEFT; lx < PYRAMID_LEFT + PYRAMID_WIDTH; lx++) {
     sum += surfaceHeightAt(cx * CHUNK_WIDTH + lx, seed, "desert");
@@ -728,7 +728,7 @@ function decorateCaveBiome(blocks: BlockType[], surfaceY: number[], biome: Biome
 }
 
 /** 指定チャンク(cx)をシード値から生成 */
-export function generateChunk(cx: number, seed: number): SurvivalChunk {
+export function generateChunk(cx: number, seed: number, protectedChunks?: ReadonlySet<number>): SurvivalChunk {
   const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
   const surfaceY: number[] = new Array<number>(CHUNK_WIDTH).fill(22);
   const biome = getBiomeForChunk(cx, seed);
@@ -788,7 +788,7 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
   placeTreesAndPlants(blocks, surfaceY, biome, cx, seed);
 
   // 4) 砂漠のピラミッド
-  const pyramid = getDesertPyramidInfo(cx, seed);
+  const pyramid = getDesertPyramidInfo(cx, seed, protectedChunks);
   if (pyramid) stampDesertPyramid(blocks, surfaceY, pyramid);
 
   // 5) 地下の廃坑（レール・支柱・松明・クモの巣・チェスト）
@@ -799,7 +799,7 @@ export function generateChunk(cx: number, seed: number): SurvivalChunk {
   placeVillage(cx, seed, blocks, surfaceY, (c) => getBiomeForChunk(c, seed), (x, b) => surfaceHeightAt(x, seed, b));
 
   // 7) キャンプ場（テント・焚き火・チェスト）
-  const campsite = getCampsiteInfo(cx, seed);
+  const campsite = protectedChunks?.has(cx) ? null : getCampsiteInfo(cx, seed);
   if (campsite) stampCampsite(campsite, seed, blocks, surfaceY, biome);
 
   return { cx, seed, biome, blocks, surfaceY, version: 0 };
@@ -927,6 +927,14 @@ export class SurvivalWorld {
   readonly seed: number;
   readonly dimension: Dimension;
   private readonly chunks = new Map<number, SurvivalChunk>();
+  private readonly protectedChunks = new Set<number>();
+
+  /** 保存データから検出した拠点周辺を構造物生成から保護する */
+  setProtectedChunks(chunks: Iterable<number>): void {
+    this.protectedChunks.clear();
+    for (const cx of chunks) this.protectedChunks.add(cx);
+    this.chunks.clear();
+  }
 
   constructor(seed: number = createRandomSeed(), dimension: Dimension = "overworld") {
     this.seed = seed;
@@ -941,7 +949,7 @@ export class SurvivalWorld {
     const clamped = this.clampChunkIndex(cx);
     const cached = this.chunks.get(clamped);
     if (cached) return cached;
-    const generated = this.dimension === "nether" ? generateNetherChunk(clamped, this.seed) : generateChunk(clamped, this.seed);
+    const generated = this.dimension === "nether" ? generateNetherChunk(clamped, this.seed) : generateChunk(clamped, this.seed, this.protectedChunks);
     this.chunks.set(clamped, generated);
     return generated;
   }
