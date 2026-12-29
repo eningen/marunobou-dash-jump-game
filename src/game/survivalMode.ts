@@ -7,6 +7,7 @@ import { asBasic, extraRecipe } from "./recipes";
 import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
 import { paintShape } from "./shapeArt";
 import { paintFix } from "./fixArt";
+import { paintBlockFix } from "./blockArt";
 import { paintReal } from "./realArt";
 import { paintGear } from "./gearArt";
 import { stepHunger } from "./hunger";
@@ -1589,6 +1590,7 @@ function paintBlockTexture(c: CanvasRenderingContext2D, block: BlockType, varian
     speckles([light, dark, main], 16, 2, 6);
   };
 
+  if (paintBlockFix(block, rect)) return;
   if (paintFix(block, rect)) return;
   if (paintShape(block, rect)) return;
   if (block === "plank_wall") { paintBlockTexture(c, "plank", variant); return; }
