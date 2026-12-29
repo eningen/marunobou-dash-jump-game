@@ -25,7 +25,8 @@ export type ExtraBlockPattern =
   | "speckle"
   | "hay"
   | "fence"
-  | "item";
+  | "item"
+  | "bamboo" | "glow_berries" | "mangrove_roots" | "sculk" | "sculk_sensor" | "sculk_catalyst";
 
 export interface ExtraBlockDef {
   label: string;
@@ -195,6 +196,12 @@ export const EXTRA_BLOCKS = {
   cyan_terracotta: block("青緑のテラコッタ", "#565b83", "#6b70a0", true, true, "terracotta"),
   pink_terracotta: block("ピンクのテラコッタ", "#a85656", "#bd6c6c", true, true, "terracotta"),
   purple_terracotta: block("紫のテラコッタ", "#764a61", "#8c5c76", true, true, "terracotta"),
+  bamboo: block("竹", "#4f9a3a", "#78c94e", false, true, "bamboo"),
+  glow_berries: block("グロウベリー", "#3d7a36", "#ffcf54", false, true, "glow_berries"),
+  mangrove_roots: block("マングローブの根", "#4d3524", "#6b4b33", false, true, "mangrove_roots"),
+  sculk: block("スカルク", "#0f2027", "#2cd4cf", true, true, "sculk"),
+  sculk_sensor: block("スカルクセンサー", "#0f333a", "#3ef2e6", false, true, "sculk_sensor"),
+  sculk_catalyst: block("スカルクカタリスト", "#0f2027", "#d8d4be", true, true, "sculk_catalyst"),
 } as const satisfies Record<string, ExtraBlockDef>;
 
 export type ExtraBlockType = keyof typeof EXTRA_BLOCKS;
