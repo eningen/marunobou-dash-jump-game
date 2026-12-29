@@ -922,6 +922,7 @@ function ParkourGame() {
       if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = true;
       if (!e.repeat && (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW")) {
         input.current.jump = true;
+        input.current.jumpHeld = true;
         jumpsCountRef.current += 1;
         tone(520);
       }
@@ -937,6 +938,7 @@ function ParkourGame() {
     const up = (e: KeyboardEvent) => {
       if (e.code === "ArrowLeft" || e.code === "KeyA") input.current.left = false;
       if (e.code === "ArrowRight" || e.code === "KeyD") input.current.right = false;
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") input.current.jumpHeld = false;
     };
     const blur = () => {
       if (statusRef.current === "playing") { reportMissionActivity(); changeStatus("paused"); }
