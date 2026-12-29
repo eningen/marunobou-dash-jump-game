@@ -19,6 +19,7 @@ import {
   getVillageLoot,
   isCampsiteChestAt,
   isMineshaftChestAt,
+  isNetherFortressChestAt,
   type BiomeType,
   type NetherBiomeType,
   type BlockType,
@@ -790,6 +791,32 @@ function fillCampsiteLoot(slots: (InventorySlot | null)[], tx: number, ty: numbe
     else slots[slotIdx++] = { type: picked.type, count };
   }
   if (slotIdx === 0) slots[0] = { type: "bread", count: 2 };
+}
+
+const NETHER_FORTRESS_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
+  { type: "diamond", min: 1, max: 3, weight: 10 }, { type: "gold_ingot", min: 2, max: 6, weight: 18 },
+  { type: "iron_ingot", min: 2, max: 6, weight: 16 }, { type: "ancient_debris", min: 1, max: 2, weight: 6 },
+  { type: "obsidian", min: 2, max: 5, weight: 14 }, { type: "glowstone", min: 2, max: 6, weight: 12 },
+  { type: "quartz", min: 3, max: 8, weight: 14 }, { type: "iron_chestplate", min: 1, max: 1, weight: 5 },
+  { type: "iron_helmet", min: 1, max: 1, weight: 5 }, { type: "bread", min: 2, max: 4, weight: 10 },
+];
+function fillNetherFortressLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 2654435761 + ty * 1597334677) >>> 0);
+  const totalWeight = NETHER_FORTRESS_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 4 + Math.floor(rng() * 4); let slotIdx = 0;
+  for (let i = 0; i < rolls && slotIdx < slots.length; i++) {
+    let roll = rng() * totalWeight, picked = NETHER_FORTRESS_LOOT_TABLE[0]!;
+    for (const entry of NETHER_FORTRESS_LOOT_TABLE) { roll -= entry.weight; if (roll <= 0) { picked = entry; break; } }
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    const existing = slots.find((slot) => slot?.type === picked.type);
+    if (existing && picked.type !== "iron_chestplate" && picked.type !== "iron_helmet") existing.count = Math.min(64, existing.count + count);
+    else if (slotIdx < slots.length) slots[slotIdx++] = { type: picked.type, count };
+  }
+}
+function createNetherFortressChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "nether" || !isNetherFortressChestAt(tx, ty, s.seed)) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillNetherFortressLoot(slots, tx, ty, s.seed); return slots;
 }
 
 function createCampsiteChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
