@@ -27,7 +27,9 @@ import {
 
   getBiomeForChunk,
   isVillageChunk,
-  isWoodlandMansionChestAt,} from "./survivalTerrain";
+  isWoodlandMansionChestAt,
+  isJungleTempleChestAt,
+} from "./survivalTerrain";
 
 export const SURVIVAL_ZOOM = 0.62;
 export const HOTBAR_SIZE = 7;
@@ -875,7 +877,53 @@ function createMansionChestLoot(s: SurvivalState, tx: number, ty: number): (Inve
   );
   if (!hit) return null;
   const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
-  fillMansionLoot(slots, tx, ty, s.seed);
+  fillMansionLoot(slots, tx, ty, s
+const JUNGLE_TEMPLE_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
+  { type: "diamond", min: 1, max: 3, weight: 8 },
+  { type: "emerald", min: 2, max: 5, weight: 16 },
+  { type: "gold_ingot", min: 2, max: 7, weight: 18 },
+  { type: "iron_ingot", min: 2, max: 6, weight: 16 },
+  { type: "redstone", min: 2, max: 6, weight: 12 },
+  { type: "bamboo", min: 2, max: 6, weight: 14 },
+  { type: "bone_block", min: 1, max: 3, weight: 10 },
+  { type: "bread", min: 2, max: 5, weight: 12 },
+  { type: "apple", min: 1, max: 3, weight: 10 },
+];
+
+function fillJungleTempleLoot(slots: (InventorySlot | null)[], tx: number, ty: number, seed: number): void {
+  const rng = makeRng((seed + tx * 2246822519 + ty * 3266489917) >>> 0);
+  const totalWeight = JUNGLE_TEMPLE_LOOT_TABLE.reduce((sum, entry) => sum + entry.weight, 0);
+  const rolls = 4 + Math.floor(rng() * 3);
+  let slotIdx = 0;
+  for (let i = 0; i < rolls && slotIdx < slots.length; i++) {
+    let roll = rng() * totalWeight;
+    let picked = JUNGLE_TEMPLE_LOOT_TABLE[0]!;
+    for (const entry of JUNGLE_TEMPLE_LOOT_TABLE) {
+      roll -= entry.weight;
+      if (roll <= 0) { picked = entry; break; }
+    }
+    const count = picked.min + Math.floor(rng() * (picked.max - picked.min + 1));
+    const existing = slots.find((slot) => slot?.type === picked.type);
+    if (existing) existing.count = Math.min(64, existing.count + count);
+    else if (slotIdx < slots.length) slots[slotIdx++] = { type: picked.type, count };
+  }
+}
+
+function createJungleTempleChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
+  if (s.dimension !== "overworld") return null;
+  const protectedChunks = s.overworldWorld.getProtectedChunks();
+  const hit = isJungleTempleChestAt(
+    tx, ty, s.seed,
+    (c) => getBiomeForChunk(c, s.seed, protectedChunks.has(c)),
+    (c) => protectedChunks.has(c) || isVillageChunk(c, s.seed),
+  );
+  if (!hit) return null;
+  const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
+  fillJungleTempleLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
+.seed);
   return slots;
 }
 
@@ -885,7 +933,7 @@ export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | n
   if (!slots) {
     const [tx, ty] = key.split(/[,:_]/).map(Number);
     const loot = s.dimension === "overworld"
-      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!) ?? createMansionChestLoot(s, tx!, ty!)
+      ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!) ?? createMansionChestLoot(s, tx!, ty!) ?? createJungleTempleChestLoot(s, tx!, ty!)
       : createNetherFortressChestLoot(s, tx!, ty!);
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null); s.chestContents.set(key, slots);
   }
