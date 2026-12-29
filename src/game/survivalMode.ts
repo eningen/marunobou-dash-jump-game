@@ -374,14 +374,65 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
   // 5) 3×3限定レシピ
   if (size === 3) {
     const typeAt = (i: number) => (grid[i] && grid[i]!.count > 0 ? grid[i]!.type : null);
-    // 石のツルハシ：上段(0,1,2)=石、中央縦(4,7)=棒、他=空
-    if (
-      filled.length === 5 &&
-      typeAt(0) === "stone" && typeAt(1) === "stone" && typeAt(2) === "stone" &&
-      typeAt(4) === "stick" && typeAt(7) === "stick"
-    ) {
-      const sets = Math.min(...[0, 1, 2, 4, 7].map((i) => grid[i]!.count));
-      return { type: "stone_pickaxe", count: sets, consumePerSlot: sets };
+    const setsOf = (indices: number[]) => Math.min(...indices.map((i) => grid[i]!.count));
+    const matches = (items: Record<number, BlockType>, empty: number[] = []) =>
+      filled.length === Object.keys(items).length &&
+      Object.entries(items).every(([i, type]) => typeAt(Number(i)) === type) &&
+      empty.every((i) => typeAt(i) === null);
+    const TOOL_MATS: { mat: BlockType; prefix: string }[] = [
+      { mat: "plank", prefix: "wood" }, { mat: "stone", prefix: "stone" },
+      { mat: "iron_ingot", prefix: "iron" }, { mat: "gold_ingot", prefix: "gold" },
+      { mat: "diamond", prefix: "diamond" },
+    ];
+    const ARMOR_MATS: { mat: BlockType; prefix: string }[] = [
+      { mat: "iron_ingot", prefix: "iron" }, { mat: "gold_ingot", prefix: "gold" },
+      { mat: "diamond", prefix: "diamond" },
+    ];
+    for (const { mat, prefix } of TOOL_MATS) {
+      const T = (n: string) => `${prefix}_${n}` as BlockType;
+      if (matches({ 0: mat, 1: mat, 2: mat, 4: "stick", 7: "stick" })) {
+        const ix = [0, 1, 2, 4, 7], sets = setsOf(ix);
+        return { type: T("pickaxe"), count: sets, consumePerSlot: sets };
+      }
+      const axeA = matches({ 0: mat, 1: mat, 3: mat, 4: "stick", 7: "stick" });
+      const axeB = matches({ 1: mat, 2: mat, 5: mat, 3: "stick", 6: "stick" });
+      if (axeA || axeB) {
+        const ix = axeA ? [0, 1, 3, 4, 7] : [1, 2, 5, 3, 6], sets = setsOf(ix);
+        return { type: T("axe"), count: sets, consumePerSlot: sets };
+      }
+      if (matches({ 1: mat, 4: "stick", 7: "stick" })) {
+        const ix = [1, 4, 7], sets = setsOf(ix);
+        return { type: T("shovel"), count: sets, consumePerSlot: sets };
+      }
+      if (matches({ 1: mat, 4: mat, 7: "stick" })) {
+        const ix = [1, 4, 7], sets = setsOf(ix);
+        return { type: T("sword"), count: sets, consumePerSlot: sets };
+      }
+      const hoeA = matches({ 0: mat, 1: mat, 4: "stick", 7: "stick" });
+      const hoeB = matches({ 1: mat, 2: mat, 4: "stick", 7: "stick" });
+      if (hoeA || hoeB) {
+        const ix = hoeA ? [0, 1, 4, 7] : [1, 2, 4, 7], sets = setsOf(ix);
+        return { type: T("hoe"), count: sets, consumePerSlot: sets };
+      }
+    }
+    for (const { mat, prefix } of ARMOR_MATS) {
+      const T = (n: string) => `${prefix}_${n}` as BlockType;
+      if (matches({ 0: mat, 1: mat, 2: mat, 3: mat, 5: mat })) {
+        const ix = [0, 1, 2, 3, 5], sets = setsOf(ix);
+        return { type: T("helmet"), count: sets, consumePerSlot: sets };
+      }
+      if (matches({ 0: mat, 2: mat, 3: mat, 4: mat, 5: mat, 6: mat, 7: mat, 8: mat }, [1])) {
+        const ix = [0, 2, 3, 4, 5, 6, 7, 8], sets = setsOf(ix);
+        return { type: T("chestplate"), count: sets, consumePerSlot: sets };
+      }
+      if (matches({ 0: mat, 1: mat, 2: mat, 3: mat, 5: mat, 6: mat, 8: mat })) {
+        const ix = [0, 1, 2, 3, 5, 6, 8], sets = setsOf(ix);
+        return { type: T("leggings"), count: sets, consumePerSlot: sets };
+      }
+      if (matches({ 3: mat, 5: mat, 6: mat, 8: mat })) {
+        const ix = [3, 5, 6, 8], sets = setsOf(ix);
+        return { type: T("boots"), count: sets, consumePerSlot: sets };
+      }
     }
     // かまど：周囲8マス=石、中央(4)=空
     if (
@@ -558,6 +609,12 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
 
 const NON_PLACEABLE: ReadonlySet<BlockType> = new Set([
   "stick", "stone_pickaxe", "raw_iron", "iron_ingot", "raw_gold", "gold_ingot", "diamond",
+  "wood_pickaxe", "wood_axe", "wood_shovel", "wood_sword", "wood_hoe",
+  "stone_axe", "stone_shovel", "stone_sword", "stone_hoe",
+  "gold_pickaxe", "gold_axe", "gold_shovel", "gold_sword", "gold_hoe",
+  "diamond_axe", "diamond_shovel", "diamond_sword", "diamond_hoe",
+  "gold_helmet", "gold_chestplate", "gold_leggings", "gold_boots",
+  "diamond_helmet", "diamond_chestplate", "diamond_leggings", "diamond_boots",
   "iron_pickaxe",
   "iron_axe",
   "iron_shovel",
@@ -579,10 +636,14 @@ const EQUIP_SLOT: Partial<Record<BlockType, "head" | "chest" | "legs" | "feet">>
   iron_chestplate: "chest",
   iron_leggings: "legs",
   iron_boots: "feet",
+  gold_helmet: "head", gold_chestplate: "chest", gold_leggings: "legs", gold_boots: "feet",
+  diamond_helmet: "head", diamond_chestplate: "chest", diamond_leggings: "legs", diamond_boots: "feet",
 };
 
 const ARMOR_POINTS: Partial<Record<BlockType, number>> = {
   iron_helmet: 2, iron_chestplate: 6, iron_leggings: 5, iron_boots: 2,
+  gold_helmet: 2, gold_chestplate: 5, gold_leggings: 3, gold_boots: 1,
+  diamond_helmet: 3, diamond_chestplate: 8, diamond_leggings: 6, diamond_boots: 3,
 };
 
 // 鉱石を割ったときのドロップと必要な道具（本家の採取レベルに合わせる）
@@ -1061,7 +1122,7 @@ export function interactSurvivalAtScreen(s: SurvivalState, sx: number, sy: numbe
   if (Math.hypot(tcx - pcx, tcy - pcy) > REACH_TILES * TILE_SIZE) return false;
   const target = s.world.getBlockAtTile(tx, ty);
   const held = s.inventory[s.selectedSlot]?.type;
-  const hasPickaxe = held === "stone_pickaxe" || held === "iron_pickaxe" || held === "diamond_pickaxe";
+  const hasPickaxe = held === "wood_pickaxe" || held === "stone_pickaxe" || held === "iron_pickaxe" || held === "gold_pickaxe" || held === "diamond_pickaxe";
   if (mode === "mine") {
     if (target === "chest") return mineChest(s, tx, ty);
     // 黒曜石はダイヤのツルハシでしか壊せない（他の道具ではまるで歯が立たない）
@@ -2277,22 +2338,20 @@ export function drawSurvivalWorld(
   const eyeX = s.facing > 0 ? s.x + s.w - 9 : s.x + 4;
   ctx.fillRect(Math.round(eyeX), Math.round(s.y + 9), 5, 6);
 
-  const armorFill = "#cfd4db";
-  if (s.equipment.head) {
-    ctx.fillStyle = armorFill;
-    ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) - 2, s.w + 2, 13);
-  }
-  if (s.equipment.chest) {
-    ctx.fillStyle = armorFill;
-    ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) + 13, s.w + 2, 11);
-  }
-  if (s.equipment.legs) {
-    ctx.fillStyle = armorFill;
-    ctx.fillRect(Math.round(s.x), Math.round(s.y) + 24, s.w, 8);
-  }
-  if (s.equipment.feet) {
-    ctx.fillStyle = armorFill;
-    ctx.fillRect(Math.round(s.x), Math.round(s.y) + 32, s.w, 4);
+  const ARMOR_FILL: Partial<Record<BlockType, string>> = {
+    iron_helmet: "#cfd4db", iron_chestplate: "#cfd4db", iron_leggings: "#cfd4db", iron_boots: "#cfd4db",
+    gold_helmet: "#f2cf45", gold_chestplate: "#f2cf45", gold_leggings: "#f2cf45", gold_boots: "#f2cf45",
+    diamond_helmet: "#4fe0d2", diamond_chestplate: "#4fe0d2", diamond_leggings: "#4fe0d2", diamond_boots: "#4fe0d2",
+  };
+  const ARMOR_RECTS = [
+    { part: "head", ry: -2, rh: 13 }, { part: "chest", ry: 13, rh: 11 },
+    { part: "legs", ry: 24, rh: 8 }, { part: "feet", ry: 32, rh: 4 },
+  ] as const;
+  for (const { part, ry, rh } of ARMOR_RECTS) {
+    const type = s.equipment[part];
+    if (!type) continue;
+    ctx.fillStyle = ARMOR_FILL[type] ?? "#cfd4db";
+    ctx.fillRect(Math.round(s.x) - 1, Math.round(s.y) + ry, s.w + 2, rh);
   }
 
   if (s.hurtTimer > 0) {
