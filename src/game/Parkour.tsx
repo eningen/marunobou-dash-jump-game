@@ -1024,6 +1024,7 @@ function ParkourGame() {
       if (value) input.current.left = false;
     } else {
       input.current[key] = value;
+      if (key === "jump") input.current.jumpHeld = value;
     }
     if (value && key === "jump") jumpsCountRef.current += 1;
     if (value && key === "dash") dashesCountRef.current += 1;
