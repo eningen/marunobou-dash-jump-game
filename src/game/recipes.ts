@@ -2,7 +2,7 @@
 import type { BlockType } from "./survivalTerrain";
 import type { CraftRecipeResult, InventorySlot } from "./survivalMode";
 
-const K: Record<string, string> = {
+export const K: Record<string, string> = {
   P: "plank", S: "stick", I: "iron_ingot", N: "iron_nugget", G: "gold_ingot", C: "coal|coal_ore", T: "torch",
   R: "redstone", A: "amethyst_shard", g: "glass", t: "string", s: "stone", c: "cobblestone", q: "quartz",
   d: "dirt", v: "gravel", u: "soul_sand", L: "wood|birch_log|jungle_log|acacia_log|dark_oak_log|cherry_log|mangrove_log|spruce_wall",
@@ -12,7 +12,7 @@ const K: Record<string, string> = {
 };
 
 // [できるもの, 個数, 形（/で段を区切る）]
-const SHAPED: [BlockType, number, string][] = [
+export const SHAPED: [BlockType, number, string][] = [
   ["torch", 4, "C/S"], ["lantern", 1, "NNN/NTN/NNN"], ["chain", 1, "N/I/N"], ["iron_ingot", 1, "NNN/NNN/NNN"],
   ["soul_campfire", 1, ".S./SuS/LLL"], ["ladder", 3, "S.S/SSS/S.S"], ["oak_fence", 3, "PSP/PSP"],
   ["rail", 16, "I.I/ISI/I.I"], ["note_block", 1, "PPP/PRP/PPP"], ["white_wool", 1, "tt/tt"], ["tinted_glass", 2, ".A./AgA/.A."],
@@ -26,7 +26,7 @@ const SHAPED: [BlockType, number, string][] = [
   ["packed_ice", 1, "iii/iii/iii"], ["blue_ice", 1, "jjj/jjj/jjj"],
 ];
 // 置き場所が自由なレシピ
-const FREE: [BlockType, number, string][] = [
+export const FREE: [BlockType, number, string][] = [
   ["iron_nugget", 9, "I"], ["wheat", 9, "H"], ["granite", 1, "eq"], ["andesite", 2, "ec"],
   ["mossy_stone_bricks", 1, "bo"], ["mossy_cobblestone", 1, "co"], ["packed_mud", 1, "Mw"],
 ];
