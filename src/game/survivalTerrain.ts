@@ -40,6 +40,7 @@ export type NetherBiomeType = "wastes" | "crimson" | "warped" | "soulsand" | "ba
 
 export type BlockType =
   | FoodType
+  | "iron_nugget"
   | "air"
   | "grass"
   | "dirt"
@@ -228,6 +229,7 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   string: { fill: "#e5e8ec", top: "#ffffff", solid: false, breakable: false },
   ...EXTRA_BLOCK_STYLES,
   ...FOOD_STYLES,
+  iron_nugget: { fill: "#d4d4d4", solid: false, breakable: false },
 };
 
 const LEGACY_BIOME_WEIGHTS: readonly (readonly [BiomeType, number])[] = [
