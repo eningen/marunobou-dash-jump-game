@@ -3,6 +3,8 @@ import { EXTRA_BLOCK_STYLES, type ExtraBlockType } from "./extraBlocks";
 import { canHaveVillage, VILLAGE_REGION_CHUNKS, placeVillage, villageLoot, villageStartChunk } from "./village";
 import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type MineshaftSpan } from "./mineshaft";
 import { getCampsiteLayout, stampCampsite, type CampsiteInfo } from "./campsite";
+import { isNetherFortressChestAt, stampNetherFortress } from "./netherFortress";
+export { isNetherFortressChestAt };
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
 export const TILE_SIZE = 40;
@@ -877,7 +879,8 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
         blocks[idx(x, y)] = "portal";
       }
     }
-    return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
+    stampNetherFortress(cx, seed, blocks, surfaceY);
+  return { cx, seed, biome: "plains", netherBiome, blocks, surfaceY, version: 0 };
   }
 
   for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
