@@ -2245,6 +2245,30 @@ interface SurvivalSaveData {
   hunger?: number; saturation?: number;
 }
 
+const BASE_BLOCK_TYPES = new Set<BlockType>(["chest", "furnace", "crafting_table"]);
+
+/** 保存データ内の拠点設備・設置ブロックから拠点チャンクを検出し、隣接チャンクも保護 */
+function collectProtectedChunks(data: Partial<SurvivalSaveData>): Set<number> {
+  const counts = new Map<number, number>();
+  const protectedChunks = new Set<number>();
+  const mark = (cx: number) => { protectedChunks.add(cx - 1); protectedChunks.add(cx); protectedChunks.add(cx + 1); };
+  const edits = Array.isArray(data.overworldEdits) ? data.overworldEdits : data.edits;
+  if (Array.isArray(edits)) for (const entry of edits) {
+    if (!Array.isArray(entry) || entry.length < 3) continue;
+    const [tx, , type] = entry;
+    if (typeof tx === "number" && Number.isFinite(tx) && BASE_BLOCK_TYPES.has(type as BlockType)) mark(Math.floor(tx / CHUNK_WIDTH));
+  }
+  if (Array.isArray(data.placedSolidTiles)) for (const key of data.placedSolidTiles) {
+    if (typeof key !== "string") continue;
+    const tx = Number(key.split(",")[0]);
+    if (!Number.isFinite(tx)) continue;
+    const cx = Math.floor(tx / CHUNK_WIDTH), next = (counts.get(cx) ?? 0) + 1;
+    counts.set(cx, next);
+    if (next >= 5) mark(cx);
+  }
+  return protectedChunks;
+}
+
 function encodeEdits(map: Map<string, BlockType>): [number, number, BlockType][] {
   const edits: [number, number, BlockType][] = [];
   for (const [k, type] of map.entries()) {
@@ -2324,6 +2348,7 @@ export function loadSurvivalState(): SurvivalState | null {
       }
     }
     if (Array.isArray(data.placedSolidTiles)) s.placedSolidTiles = new Set(data.placedSolidTiles.filter((k) => typeof k === "string"));
+    s.overworldWorld.setProtectedChunks(collectProtectedChunks(data));
     applyEdits(s.overworldWorld, s.overworldEdits, Array.isArray(data.overworldEdits) ? data.overworldEdits : data.edits);
     applyEdits(s.netherWorld, s.netherEdits, data.netherEdits);
     if (data.overworldReturn && typeof data.overworldReturn.x === "number" && typeof data.overworldReturn.y === "number") {
