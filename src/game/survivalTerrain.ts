@@ -1,5 +1,6 @@
 // src/game/survivalTerrain.ts
 import { EXTRA_BLOCK_STYLES, type ExtraBlockType } from "./extraBlocks";
+import { FOOD_STYLES, type FoodType } from "./foods";
 import { canHaveVillage, VILLAGE_REGION_CHUNKS, placeVillage, villageLoot, villageStartChunk } from "./village";
 import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type MineshaftSpan } from "./mineshaft";
 import { getCampsiteLayout, stampCampsite, type CampsiteInfo } from "./campsite";
@@ -38,6 +39,7 @@ export type BiomeType =
 export type NetherBiomeType = "wastes" | "crimson" | "warped" | "soulsand" | "basalt";
 
 export type BlockType =
+  | FoodType
   | "air"
   | "grass"
   | "dirt"
@@ -225,6 +227,7 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   water: { fill: "#3a6fd8", top: "#5b8ff0", solid: false, breakable: false },
   string: { fill: "#e5e8ec", top: "#ffffff", solid: false, breakable: false },
   ...EXTRA_BLOCK_STYLES,
+  ...FOOD_STYLES,
 };
 
 const LEGACY_BIOME_WEIGHTS: readonly (readonly [BiomeType, number])[] = [
