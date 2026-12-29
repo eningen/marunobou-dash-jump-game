@@ -28,8 +28,7 @@ export type BiomeType =
   | "badlands"
   | "savanna"
   | "mushroom_fields"
-  | "ice_cave"
-  | "dripstone_cave";
+  | "ice_cave" | "dripstone_cave" | "dark_forest" | "bamboo_jungle" | "mangrove_swamp" | "lush_caves" | "deep_dark";
 export type NetherBiomeType = "wastes" | "crimson" | "warped" | "soulsand" | "basalt";
 
 export type BlockType =
@@ -204,11 +203,10 @@ const BIOME_WEIGHTS: readonly (readonly [BiomeType, number])[] = [
   ["badlands", 4],
   ["savanna", 5],
   ["mushroom_fields", 1],
-  ["ice_cave", 4],
-  ["dripstone_cave", 2],
+  ["ice_cave", 4], ["dripstone_cave", 2], ["dark_forest", 6], ["bamboo_jungle", 4], ["mangrove_swamp", 4], ["lush_caves", 3], ["deep_dark", 2],
 ];
 const BIOME_WEIGHT_TOTAL = BIOME_WEIGHTS.reduce((sum, [, w]) => sum + w, 0);
-const CAVE_BIOMES: ReadonlySet<BiomeType> = new Set(["ice_cave", "dripstone_cave"]);
+const CAVE_BIOMES: ReadonlySet<BiomeType> = new Set(["ice_cave", "dripstone_cave", "lush_caves", "deep_dark"]);
 
 export function isCaveBiome(biome: BiomeType): boolean {
   return CAVE_BIOMES.has(biome);
@@ -282,8 +280,8 @@ const BIOME_HEIGHTS: Record<BiomeType, { base: number; amp: number }> = {
   badlands: { base: 22, amp: 5 },
   savanna: { base: 21, amp: 4 },
   mushroom_fields: { base: 22, amp: 3 },
-  ice_cave: { base: 21, amp: 5 },
-  dripstone_cave: { base: 21, amp: 5 },
+  ice_cave: { base: 21, amp: 5 }, dripstone_cave: { base: 21, amp: 5 },
+  dark_forest: { base: 21, amp: 4 }, bamboo_jungle: { base: 21, amp: 5 }, mangrove_swamp: { base: 23, amp: 2 }, lush_caves: { base: 21, amp: 5 }, deep_dark: { base: 21, amp: 4 },
 };
 
 function surfaceHeightAt(worldX: number, seed: number, biome: BiomeType): number {
@@ -573,7 +571,7 @@ const BIOME_TREES: Partial<Record<BiomeType, { kind: TreeKind; chance: number }>
   jungle: { kind: "jungle", chance: 0.2 },
   savanna: { kind: "acacia", chance: 0.11 },
   swamp: { kind: "dark_oak", chance: 0.1 },
-  mushroom_fields: { kind: "mushroom", chance: 0.11 },
+  mushroom_fields: { kind: "mushroom", chance: 0.11 }, dark_forest: { kind: "dark_oak", chance: 0.28 }, bamboo_jungle: { kind: "jungle", chance: 0.08 }, mangrove_swamp: { kind: "mangrove", chance: 0.2 },
 };
 
 const TREE_BLOCKS: Record<TreeKind, { trunk: BlockType; leaves: BlockType }> = {
@@ -647,10 +645,12 @@ function placeTreesAndPlants(blocks: BlockType[], surfaceY: number[], biome: Bio
 
     const r = hash2(worldX, top, seed + 887);
 
-    // 桜の花びら・苔の地表飾り
+    // 桜の花びら・苔・竹林の竹
     if (blocks[idx(lx, top - 1)] === "air") {
       if (biome === "cherry_grove" && r < 0.22) blocks[idx(lx, top - 1)] = "pink_petals";
-      else if ((biome === "taiga" || biome === "forest") && r < 0.12) blocks[idx(lx, top - 1)] = "moss_carpet";
+      else if ((biome === "taiga" || biome === "forest" || biome === "lush_caves") && r < 0.12) blocks[idx(lx, top - 1)] = "moss_carpet";
+      else if (biome === "bamboo_jungle" && r < 0.42) {const h=4+Math.floor(hash2(worldX,31,seed+1201)*7);for(let k=1;k<=h&&top-k>=1;k++){if(blocks[idx(lx,top-k)]!=="air")break;blocks[idx(lx,top-k)]="bamboo";}continue;}
+      else if (biome === "mangrove_swamp" && r < 0.25) blocks[idx(lx, top - 1)] = "mangrove_roots";
     }
 
     if (tree && r < tree.chance) {
@@ -677,6 +677,8 @@ function placeTreesAndPlants(blocks: BlockType[], surfaceY: number[], biome: Bio
 function decorateCaveBiome(blocks: BlockType[], surfaceY: number[], biome: BiomeType, worldX0: number, seed: number): void {
   if (!CAVE_BIOMES.has(biome)) return;
   const icy = biome === "ice_cave";
+  const lush = biome === "lush_caves";
+  const deepDark = biome === "deep_dark";
   const isSolidAt = (lx: number, y: number): boolean => {
     if (lx < 0 || lx >= CHUNK_WIDTH || y < 0 || y >= CHUNK_HEIGHT) return true;
     const b = blocks[idx(lx, y)]!;
@@ -690,6 +692,11 @@ function decorateCaveBiome(blocks: BlockType[], surfaceY: number[], biome: Biome
       const r = hash2(worldX, y, seed + 1777);
       const solidBelow = isSolidAt(lx, y + 1);
       const solidAbove = isSolidAt(lx, y - 1);
+      if (lush) {
+        if(solidBelow&&!solidAbove){if(r<0.55)blocks[idx(lx,y+1)]="moss_block";if(r<0.28)blocks[idx(lx,y)]="moss_carpet";else if(r<0.36)blocks[idx(lx,y)]="flowering_azalea_leaves";}
+        else if(solidAbove&&!solidBelow&&r<0.24){const len=1+Math.floor(hash2(worldX,y+11,seed+1811)*4);for(let k=0;k<len&&y+k<CHUNK_HEIGHT-3;k++){if(blocks[idx(lx,y+k)]!=="air")break;blocks[idx(lx,y+k)]="glow_berries";}}continue;
+      }
+      if(deepDark){if(y<36)continue;if(solidBelow&&!solidAbove){if(r<0.65)blocks[idx(lx,y+1)]="sculk";if(r<0.09)blocks[idx(lx,y)]="sculk_sensor";else if(r<0.13)blocks[idx(lx,y)]="sculk_catalyst";}else if(solidAbove&&!solidBelow&&r<0.35)blocks[idx(lx,y-1)]="sculk";continue;}
       if (icy) {
         if (solidBelow && !solidAbove) {
           if (r < 0.6) blocks[idx(lx, y)] = r < 0.18 ? "blue_ice" : r < 0.5 ? "packed_ice" : "ice";
