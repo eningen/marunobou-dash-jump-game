@@ -877,7 +877,10 @@ function createMansionChestLoot(s: SurvivalState, tx: number, ty: number): (Inve
   );
   if (!hit) return null;
   const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
-  fillMansionLoot(slots, tx, ty, s
+  fillMansionLoot(slots, tx, ty, s.seed);
+  return slots;
+}
+
 const JUNGLE_TEMPLE_LOOT_TABLE: readonly { type: BlockType; min: number; max: number; weight: number }[] = [
   { type: "diamond", min: 1, max: 3, weight: 8 },
   { type: "emerald", min: 2, max: 5, weight: 16 },
