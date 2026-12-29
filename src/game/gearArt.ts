@@ -22,6 +22,24 @@ export function paintGear(block: string, rect: (c: string, x: number, y: number,
   const [mat = "", kind = ""] = block.split("_");
   const m = MATS[mat], shape = SHAPES[kind];
   if (!m || !shape) return false;
+  if (kind === "chestplate") {
+    // 肩を広くした16×16の絵（W:つや K:こいかげ）
+    const art = [
+      ".oooo......oooo.", "oWWLLo....oLLMMo", "oWWLLMooooMMMDDo", "oWLLMMMKKMMMDDDo", "oLLMMMMMMMMMDDDo",
+      "oLMMMWLLMMMMMDDo", "oKKKoWLMKMMMoKKo", "ooooWWLMKMMMoooo", "..oWLLLMKMMDDo..", "..oLLMMMKMMDDo..",
+      "..oKKKKKKKKKKo..", "..oWLMMWWMMDDo..", "..oLMMMLMMDDKo..", "..oMDDDMMDDDKo..", "...oooooooooo...", "................",
+    ];
+    const paint: Record<string, string> = { o: "#140c0c", W: "#ffffff", L: m[0], M: m[1], D: m[2], K: m[2] };
+    const p = (n: number) => Math.round(n * 2.5);
+    art.forEach((row, y) => [...row].forEach((ch, x) => {
+      const c = paint[ch];
+      if (!c) return;
+      rect(c, p(x), p(y), p(x + 1) - p(x), p(y + 1) - p(y));
+      if (ch === "K") rect("rgba(0,0,0,.35)", p(x), p(y), p(x + 1) - p(x), p(y + 1) - p(y));
+    }));
+    return true;
+  }
+
   const colors: Record<string, string> = { o: "#1c1410", L: m[0], M: m[1], D: m[2], h: "#6b4423", H: "#a0703a" };
   shape.split("/").forEach((row, y) => [...row].forEach((ch, x) => { const c = colors[ch]; if (c) rect(c, 2 + x * 3, 2 + y * 3, 3, 3); }));
   return true;
