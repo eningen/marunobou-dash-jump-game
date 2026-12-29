@@ -113,7 +113,7 @@ export function paintNewItem(block: string, rect: (c: string, x: number, y: numb
 }
 
 // レシピ（段は / で区切る。+ は置き場所が自由）
-const R: [NewItemId | "cookie" | "bookshelf", number, string][] = [
+export const R: [NewItemId | "cookie" | "bookshelf", number, string][] = [
   ["sugar", 1, "sugar_cane"], ["paper", 3, "sugar_cane sugar_cane sugar_cane"], ["book", 1, "paper+paper+paper+leather"],
   ["bookshelf", 1, "plank plank plank/book book book/plank plank plank"], ["writable_book", 1, "book+feather+ink_sac"],
   ["compass", 1, ". iron_ingot ./iron_ingot redstone iron_ingot/. iron_ingot ."], ["clock", 1, ". gold_ingot ./gold_ingot redstone gold_ingot/. gold_ingot ."],
