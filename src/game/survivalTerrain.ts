@@ -77,6 +77,12 @@ export type BlockType =
   | "netherrack"
   | "glowstone"
   | "portal"
+  | "wood_pickaxe" | "wood_axe" | "wood_shovel" | "wood_sword" | "wood_hoe"
+  | "stone_axe" | "stone_shovel" | "stone_sword" | "stone_hoe"
+  | "gold_pickaxe" | "gold_axe" | "gold_shovel" | "gold_sword" | "gold_hoe"
+  | "diamond_axe" | "diamond_shovel" | "diamond_sword" | "diamond_hoe"
+  | "gold_helmet" | "gold_chestplate" | "gold_leggings" | "gold_boots"
+  | "diamond_helmet" | "diamond_chestplate" | "diamond_leggings" | "diamond_boots"
   | "diamond_pickaxe"
   | "crimson_nylium" | "warped_nylium" | "crimson_stem" | "warped_stem"
   | "nether_wart_block" | "warped_wart_block" | "soul_sand" | "bone_block" | "basalt"
@@ -151,6 +157,32 @@ iron_boots: { fill: "#cfd4db", top: "#9aa1ac", solid: false, breakable: false },
   netherrack: { fill: "#6e2a2a", top: "#8a3535", solid: true, breakable: true },
   glowstone: { fill: "#d9a13b", top: "#ffe27a", solid: true, breakable: true },
   portal: { fill: "#7b2fbe", top: "#c58cff", solid: false, breakable: false },
+  wood_pickaxe: { fill: "#9a6b39", top: "#7a5230", solid: false, breakable: false },
+  wood_axe: { fill: "#9a6b39", top: "#7a5230", solid: false, breakable: false },
+  wood_shovel: { fill: "#9a6b39", top: "#7a5230", solid: false, breakable: false },
+  wood_sword: { fill: "#a5753f", top: "#7a5230", solid: false, breakable: false },
+  wood_hoe: { fill: "#9a6b39", top: "#7a5230", solid: false, breakable: false },
+  stone_axe: { fill: "#9d9d9d", top: "#7c7c7c", solid: false, breakable: false },
+  stone_shovel: { fill: "#9d9d9d", top: "#7c7c7c", solid: false, breakable: false },
+  stone_sword: { fill: "#a8a8a8", top: "#7c7c7c", solid: false, breakable: false },
+  stone_hoe: { fill: "#9d9d9d", top: "#7c7c7c", solid: false, breakable: false },
+  gold_pickaxe: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_axe: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_shovel: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_sword: { fill: "#f6da5e", top: "#c9a422", solid: false, breakable: false },
+  gold_hoe: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  diamond_axe: { fill: "#5ce0d8", top: "#3bb8b0", solid: false, breakable: false },
+  diamond_shovel: { fill: "#5ce0d8", top: "#3bb8b0", solid: false, breakable: false },
+  diamond_sword: { fill: "#7cebe4", top: "#3bb8b0", solid: false, breakable: false },
+  diamond_hoe: { fill: "#5ce0d8", top: "#3bb8b0", solid: false, breakable: false },
+  gold_helmet: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_chestplate: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_leggings: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  gold_boots: { fill: "#f2cf45", top: "#c9a422", solid: false, breakable: false },
+  diamond_helmet: { fill: "#4fe0d2", top: "#2f9a90", solid: false, breakable: false },
+  diamond_chestplate: { fill: "#4fe0d2", top: "#2f9a90", solid: false, breakable: false },
+  diamond_leggings: { fill: "#4fe0d2", top: "#2f9a90", solid: false, breakable: false },
+  diamond_boots: { fill: "#4fe0d2", top: "#2f9a90", solid: false, breakable: false },
   diamond_pickaxe: { fill: "#35c9dc", top: "#c9fcff", solid: false, breakable: false },
   bread: { fill: "#c48a3a", top: "#e8bc6a", solid: false, breakable: false },
   apple: { fill: "#d33a32", top: "#5fae4a", solid: false, breakable: false },
