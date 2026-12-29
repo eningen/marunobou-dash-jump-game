@@ -701,7 +701,7 @@ function fillPyramidLoot(slots: (InventorySlot | null)[], tx: number, ty: number
 
 function createPyramidChestLoot(s: SurvivalState, tx: number, ty: number): (InventorySlot | null)[] | null {
   if (s.dimension !== "overworld" || !Number.isInteger(tx) || !Number.isInteger(ty)) return null;
-  const info = getDesertPyramidInfo(Math.floor(tx / CHUNK_WIDTH), s.seed);
+  const info = getDesertPyramidInfo(Math.floor(tx / CHUNK_WIDTH), s.seed, s.overworldWorld.getProtectedChunks());
   if (!info?.chests.some((chest) => chest.tx === tx && chest.ty === ty)) return null;
   const slots: (InventorySlot | null)[] = Array.from({ length: CHEST_SIZE }, () => null);
   fillPyramidLoot(slots, tx, ty, s.seed);
