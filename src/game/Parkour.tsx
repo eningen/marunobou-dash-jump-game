@@ -80,6 +80,7 @@ import { renderGame } from "./renderer";
 import { bgm } from "./bgm";
 import Joystick from "./Joystick";
 import SurvivalHealth from "./SurvivalHealth";
+import RecipeBook from "./RecipeBook";
 import { FOOD, eatSelected } from "./hunger";
 import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed, characterJumpVy, characterGravity } from "./characters";
 import type { CharacterId } from "./characters";
@@ -202,6 +203,7 @@ function ParkourGame() {
   const lastSurvivalDeathsRef = useRef(0);
   const [survivalHealth, setSurvivalHealth] = useState(MAX_HEALTH);
   const [survivalHunger, setSurvivalHunger] = useState(20);
+  const [showRecipes, setShowRecipes] = useState(false);
   const [survivalTool, setSurvivalTool] = useState<"mine" | "place">("mine");
   const [survivalInvOpen, setSurvivalInvOpen] = useState(false);
   const [survivalSelected, setSurvivalSelected] = useState(0);
@@ -1596,7 +1598,10 @@ function ParkourGame() {
                       }}
                       onPointerUp={finishDrag}
                       onPointerCancel={() => { craftDragRef.current = null; setCraftDragGhost(null); }}>
-                      <div className="survival-inv-head"><span>{survivalCraftMode === 3 ? "作業台（3×3）" : "インベントリ・クラフト"}</span><button type="button" onClick={closeSurvivalInv}>閉じる</button></div>
+                      <div className="survival-inv-head"><span>{survivalCraftMode === 3 ? "作業台（3×3）" : "インベントリ・クラフト"}</span>
+                        {survivalCraftMode === 3 && <button type="button" onClick={() => setShowRecipes(true)}>📖 レシピ本</button>}
+                        <button type="button" onClick={closeSurvivalInv}>閉じる</button></div>
+                      {showRecipes && <RecipeBook onClose={() => setShowRecipes(false)} />}
                                             <div className="survival-equipment-panel" aria-label="装備中の防具">
                         <span className="survival-equipment-title">装備</span>
                         {(["head", "chest", "legs", "feet"] as const).map((part) => {
