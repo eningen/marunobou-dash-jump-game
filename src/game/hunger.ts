@@ -1,13 +1,17 @@
 // 満腹度（本家Java版に近い仕組み）
 import type { SurvivalState } from "./survivalMode";
+import { FOOD_VALUES } from "./foods";
+
+const regen = new WeakMap<SurvivalState, number>();
 
 export const FOOD: Partial<Record<string, { hunger: number; sat: number }>> = {
-  bread: { hunger: 5, sat: 6 }, apple: { hunger: 4, sat: 2.4 }, potato: { hunger: 3, sat: 2.4 },
+  bread: { hunger: 5, sat: 6 }, apple: { hunger: 4, sat: 2.4 }, potato: { hunger: 1, sat: 0.6 },
+  ...FOOD_VALUES,
 };
 
 export function eatSelected(s: SurvivalState): void {
   const slot = s.inventory[s.selectedSlot];
-  if (!slot || !FOOD[slot.type] || s.eatTimer > 0 || s.hunger >= 20) return;
+  if (!slot || !FOOD[slot.type] || s.eatTimer > 0 || (s.hunger >= 20 && slot.type !== "golden_apple")) return;
   s.eatTimer = 1.6; s.eatSlot = s.selectedSlot;
   s.notice = "もぐもぐ…"; s.noticeTimer = 1.6;
 }
@@ -25,6 +29,7 @@ export function stepHunger(s: SurvivalState, dt: number): void {
     else if ((s.eatTimer -= dt) <= 0) {
       const slot = s.inventory[s.eatSlot], food = slot ? FOOD[slot.type] : undefined;
       if (slot && food) {
+        if (slot.type === "golden_apple") regen.set(s, 5);
         s.hunger = Math.min(20, s.hunger + food.hunger);
         s.saturation = Math.min(s.hunger, s.saturation + food.sat);
         if (--slot.count <= 0) s.inventory[s.eatSlot] = null;
@@ -32,6 +37,9 @@ export function stepHunger(s: SurvivalState, dt: number): void {
       }
     }
   }
+
+  const left = regen.get(s) ?? 0;
+  if (left > 0) { s.health = Math.min(20, s.health + 0.8 * dt); regen.set(s, left - dt); }
 
   // 回復：満腹なら速く、18以上なら2.5秒で1。17以下は回復しない
   const hurt = s.health < 20;
