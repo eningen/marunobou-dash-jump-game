@@ -3,6 +3,7 @@
 
 import type { Input } from "./engine";
 import { EXTRA_BLOCK_LABELS } from "./extraBlocks";
+import { asBasic, extraRecipe } from "./recipes";
 import { FOOD_ITEM_IDS, FOOD_LABELS, FOOD_SMELT, paintFood } from "./foods";
 import { paintGear } from "./gearArt";
 import { stepHunger } from "./hunger";
@@ -268,6 +269,7 @@ iron_boots: "鉄のブーツ",
   cobweb: "クモの巣", water: "水", string: "糸",
   ...EXTRA_BLOCK_LABELS,
   ...FOOD_LABELS,
+  iron_nugget: "鉄塊",
 };
 export function addToInventory(s: SurvivalState, type: BlockType, amount = 1): boolean {
   if (type === "air" || type === "bedrock" || amount <= 0) return false;
@@ -481,7 +483,10 @@ export function getCraftResult(grid: (InventorySlot | null)[], size: 2 | 3 = 2):
   
   }
 
-  return null;
+  const extra = extraRecipe(grid, size);
+  if (extra) return extra;
+  const basic = asBasic(grid);
+  return basic ? getCraftResult(basic, size) : null;
 }
 
 export function setCraftMode(s: SurvivalState, mode: 2 | 3): void {
@@ -574,6 +579,7 @@ export function isCraftingTableAtScreen(s: SurvivalState, sx: number, sy: number
 
 const NON_PLACEABLE: ReadonlySet<BlockType> = new Set<BlockType>([
   ...FOOD_ITEM_IDS,
+  "iron_nugget",
   "stick", "stone_pickaxe", "raw_iron", "iron_ingot", "raw_gold", "gold_ingot", "diamond",
   "wood_pickaxe", "wood_axe", "wood_shovel", "wood_sword", "wood_hoe",
   "stone_axe", "stone_shovel", "stone_sword", "stone_hoe",
@@ -687,6 +693,7 @@ const FUEL_POWER: Partial<Record<BlockType, number>> = {
 
 const SMELT_RESULT: Partial<Record<BlockType, BlockType>> = {
   ...FOOD_SMELT,
+  stone_bricks: "cracked_stone_bricks", sandstone: "smooth_sandstone", basalt: "smooth_basalt",
   raw_iron: "iron_ingot",
   raw_gold: "gold_ingot",
   raw_copper: "copper_ingot",
