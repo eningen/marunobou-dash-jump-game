@@ -926,10 +926,6 @@ function createJungleTempleChestLoot(s: SurvivalState, tx: number, ty: number): 
   return slots;
 }
 
-.seed);
-  return slots;
-}
-
 
 export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | null)[] {
   let slots = s.chestContents.get(key);
