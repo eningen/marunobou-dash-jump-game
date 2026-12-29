@@ -125,8 +125,7 @@ const BIOME_LABELS: Record<BiomeType, string> = {
   badlands: "荒地",
   savanna: "サバンナ",
   mushroom_fields: "キノコ島",
-  ice_cave: "氷の洞窟",
-  dripstone_cave: "鍾乳洞",
+  ice_cave: "氷の洞窟", dripstone_cave: "鍾乳洞", dark_forest: "ダークフォレスト", bamboo_jungle: "竹林", mangrove_swamp: "マングローブの沼地", lush_caves: "繁茂した洞窟", deep_dark: "ディープダーク",
 };
 
 const NETHER_BIOME_LABELS: Record<NetherBiomeType, string> = {
@@ -2065,8 +2064,12 @@ export function drawSurvivalWorld(
       bg.addColorStop(0, "#5a8fbd");
       bg.addColorStop(1, "#cfe0e8");
     } else if (s.biome === "mushroom_fields") {
-      bg.addColorStop(0, "#5a6fa8");
-      bg.addColorStop(1, "#b7a8d6");
+      bg.addColorStop(0, "#5a6fa8"); bg.addColorStop(1, "#b7a8d6");
+    } else if (s.biome === "dark_forest") { bg.addColorStop(0, "#24332a"); bg.addColorStop(1, "#4e6652");
+    } else if (s.biome === "bamboo_jungle") { bg.addColorStop(0, "#4e9ec4"); bg.addColorStop(1, "#b8e09e");
+    } else if (s.biome === "mangrove_swamp") { bg.addColorStop(0, "#485947"); bg.addColorStop(1, "#7c9178");
+    } else if (s.biome === "deep_dark") { bg.addColorStop(0, "#071014"); bg.addColorStop(1, "#122932");
+    } else if (s.biome === "lush_caves") { bg.addColorStop(0, "#2d4c3e"); bg.addColorStop(1, "#5c8c64");
     } else {
       bg.addColorStop(0, "#4f9ad8");
       bg.addColorStop(1, "#b8e1ff");
