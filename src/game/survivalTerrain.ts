@@ -7,9 +7,9 @@ import { findMineshaftForChunk, getMineshaftChestTile, stampMineshaft, type Mine
 import { getCampsiteLayout, stampCampsite, type CampsiteInfo } from "./campsite";
 import { isNetherFortressChestAt, stampNetherFortress } from "./netherFortress";
 export { isNetherFortressChestAt };
-import { isWoodlandMansionChestAt, stampWoodlandMansion } from "./woodlandMansion";
+import { getWoodlandMansionInfo, isWoodlandMansionChestAt, stampWoodlandMansion } from "./woodlandMansion";
 export { isWoodlandMansionChestAt };
-import { isJungleTempleChestAt, stampJungleTemple } from "./jungleTemple";
+import { getJungleTempleInfo, isJungleTempleChestAt, stampJungleTemple } from "./jungleTemple";
 export { isJungleTempleChestAt };
 // サバイバルワールド用：Minecraft式のシード付き・チャンク分割ランダム地形生成
 
@@ -411,12 +411,16 @@ function stoneMixAt(worldX: number, y: number, seed: number): BlockType {
     return pick < 0.34 ? "granite" : pick < 0.67 ? "diorite" : "andesite";
   }
   if (valueNoise2D(worldX * 0.15, y * 0.19, seed + 613) > 0.83) return "gravel";
+  // 深層石へ移り変わる手前の層には凝灰岩のまだらが混じる（本家の深層への移行帯）
+  if (y >= 38 && valueNoise2D(worldX * 0.13, y * 0.17, seed + 619) > 0.8) return "tuff";
   return "stone";
 }
 
-/** 深層岩の中に塊で混ざる凝灰岩 */
+/** 深層岩の中に塊で混ざる凝灰岩と方解石 */
 function deepslateMixAt(worldX: number, y: number, seed: number): BlockType {
-  return valueNoise2D(worldX * 0.13, y * 0.17, seed + 617) > 0.77 ? "tuff" : "deepslate";
+  const rock = valueNoise2D(worldX * 0.13, y * 0.17, seed + 617);
+  if (rock > 0.87) return "calcite";
+  return rock > 0.77 ? "tuff" : "deepslate";
 }
 
 /** 地表にできる砂利・荒い土のまだら（本家の地表パッチ） */
@@ -623,14 +627,58 @@ function surfaceTopAt(worldX: number, biome: BiomeType, patch: "normal" | "grave
   if (biome === "snow" || biome === "ice_cave") return patch === "gravel" ? "gravel" : "snow";
   if (biome === "dripstone_cave") return patch === "gravel" ? "gravel" : "stone";
   if (biome === "mushroom_fields") return "mycelium";
-  if (biome === "taiga") return valueNoise2D(worldX * 0.3, 7, seed + 823) > 0.55 ? "podzol" : "grass";
+  if (biome === "taiga" || biome === "dark_forest") {
+    const floor = valueNoise2D(worldX * 0.27, 7, seed + 823);
+    return floor > 0.64 ? "podzol" : floor > 0.46 ? "moss_block" : "grass";
+  }
+  if (biome === "mangrove_swamp") {
+    const m = valueNoise2D(worldX * 0.23, 5, seed + 829);
+    return m > 0.63 ? "mud" : m > 0.5 ? "packed_mud" : m > 0.42 ? "clay" : "grass";
+  }
   if (biome === "swamp") {
     const m = valueNoise2D(worldX * 0.25, 3, seed + 827);
-    return m > 0.62 ? "mud" : m > 0.55 ? "clay" : "grass";
+    return m > 0.62 ? "mud" : m > 0.52 ? "clay" : "grass";
   }
   if (patch === "gravel") return "gravel";
   if (patch === "coarse") return "coarse_dirt";
+  if (biome === "forest" || biome === "lush_caves" || biome === "jungle" || biome === "bamboo_jungle") {
+    if (valueNoise2D(worldX * 0.21, 11, seed + 831) > 0.78) return "moss_block";
+  }
   return "grass";
+}
+
+/** 地表のすぐ下（深さ1〜3）の土層。砂漠は砂岩、荒野は赤い砂岩、沼は泥や固めた泥、森は根付いた土など */
+function subsurfaceAt(
+  worldX: number,
+  y: number,
+  depth: number,
+  biome: BiomeType,
+  patch: "normal" | "gravel" | "coarse",
+  rockyPeak: boolean,
+  seed: number,
+): BlockType {
+  if (biome === "desert") return depth <= 1 ? "sand" : "sandstone";
+  if (biome === "badlands") return depth <= 1 ? "red_sand" : "red_sandstone";
+  if (rockyPeak) return patch === "gravel" ? "gravel" : stoneMixAt(worldX, y, seed);
+  const rooty = valueNoise2D(worldX * 0.2, y * 0.35, seed + 857);
+  if (biome === "swamp") {
+    if (depth <= 2) return "mud";
+    return rooty > 0.6 ? "clay" : "dirt";
+  }
+  if (biome === "mangrove_swamp") {
+    if (depth <= 2) return valueNoise2D(worldX * 0.26, 5, seed + 829) > 0.5 ? "mud" : "packed_mud";
+    return rooty > 0.55 ? "clay" : "dirt";
+  }
+  if (biome === "taiga" || biome === "dark_forest") {
+    if (depth === 1 && rooty > 0.5) return "rooted_dirt";
+    if (patch === "coarse" && depth <= 2) return "coarse_dirt";
+    return "dirt";
+  }
+  const rootyBiome = biome === "forest" || biome === "lush_caves" || biome === "jungle" || biome === "bamboo_jungle" || biome === "cherry_grove";
+  if (rootyBiome && depth <= 2 && rooty > 0.72) return "rooted_dirt";
+  if (patch === "coarse" && depth <= 2) return "coarse_dirt";
+  if (patch === "gravel") return "gravel";
+  return "dirt";
 }
 
 type TreeKind = "oak" | "birch" | "spruce" | "cherry" | "jungle" | "acacia" | "dark_oak" | "mangrove" | "mushroom";
@@ -709,6 +757,162 @@ function placeTree(blocks: BlockType[], lx: number, top: number, kind: TreeKind,
   }
 }
 
+/** 森や草原に転がる苔むした岩。地形になじむよう地面の高さに合わせて埋め込む */
+function placeSurfaceBoulder(blocks: BlockType[], surfaceY: number[], biome: BiomeType, cx: number, seed: number): void {
+  // スポーン地点（チャンク0の左寄り）に岩が被らないようにする
+  if (cx === 0) return;
+  const boulderBiomes: ReadonlySet<BiomeType> = new Set(["plains", "forest", "taiga", "dark_forest", "cherry_grove", "jungle", "bamboo_jungle", "savanna"]);
+  if (!boulderBiomes.has(biome)) return;
+  if (hash2(cx, 4011, seed + 2003) > 0.22) return;
+  const lx0 = 2 + Math.floor(hash2(cx, 4001, seed + 2003) * 7); // 2..8
+  const width = 3 + Math.floor(hash2(cx, 4003, seed + 2003) * 3); // 3..5
+  if (lx0 + width > CHUNK_WIDTH - 1) return;
+  let baseY = CHUNK_HEIGHT;
+  for (let lx = lx0; lx < lx0 + width; lx++) baseY = Math.min(baseY, surfaceY[lx] ?? 22);
+  const height = 2 + Math.floor(hash2(cx, 4007, seed + 2003) * 2); // 2..3
+  for (let dx = 0; dx < width; dx++) {
+    const lx = lx0 + dx;
+    const edge = dx === 0 || dx === width - 1;
+    const colTop = baseY - (edge ? Math.max(1, height - 1) : height);
+    const groundTop = surfaceY[lx] ?? 22;
+    for (let y = Math.max(1, colTop); y < groundTop; y++) {
+      const r = hash2(cx * CHUNK_WIDTH + lx, y, seed + 2011);
+      if (y === colTop) blocks[idx(lx, y)] = r < 0.55 ? "mossy_cobblestone" : r < 0.68 ? "moss_block" : r < 0.86 ? "cobblestone" : "stone";
+      else blocks[idx(lx, y)] = r < 0.3 ? "mossy_cobblestone" : r < 0.85 ? "cobblestone" : "stone";
+    }
+    if (colTop > 1 && blocks[idx(lx, colTop - 1)] === "air" && hash2(lx, colTop, seed + 2017) < 0.35) {
+      blocks[idx(lx, colTop - 1)] = "moss_carpet";
+    }
+  }
+}
+
+/** 本家のアメジストの洞窟（ジオード）：外側から滑らかな玄武岩・方解石・アメジスト・芽生えたアメジストの順に重なる */
+function stampAmethystGeode(cx: number, seed: number, blocks: BlockType[]): void {
+  if (cx === 0) return;
+  const GEODE_REGION_CHUNKS = 12;
+  const region = Math.floor(cx / GEODE_REGION_CHUNKS);
+  if (hash2(region, 7717, seed + 3001) > 0.6) return;
+  const offset = Math.floor(hash2(region, 7723, seed + 3001) * GEODE_REGION_CHUNKS);
+  if (cx !== region * GEODE_REGION_CHUNKS + offset) return;
+
+  const cxRand = (k: number) => hash2(region, k, seed + 3011);
+  const centerLx = 5 + Math.floor(cxRand(1) * 5); // 5..9
+  const centerY = 52 + Math.floor(cxRand(2) * 4); // 52..55
+  const rx = 3.2 + cxRand(3) * 1.4;
+  const ry = 2.8 + cxRand(4) * 1.2;
+
+  // 洞窟に大きく削られた場所には作らない（欠けたジオードを避ける）
+  let solidCells = 0;
+  for (let lx = 1; lx < CHUNK_WIDTH - 1; lx++) {
+    for (let y = 46; y <= 61; y++) {
+      if (Math.hypot((lx - centerLx) / rx, (y - centerY) / ry) > 1) continue;
+      const existing = blocks[idx(lx, y)]!;
+      if (existing !== "air" && existing !== "bedrock") solidCells++;
+    }
+  }
+  if (solidCells < 24) return;
+
+  for (let lx = 1; lx < CHUNK_WIDTH - 1; lx++) {
+    for (let y = 46; y <= 61; y++) {
+      const d = Math.hypot((lx - centerLx) / rx, (y - centerY) / ry);
+      if (d > 1) continue;
+      const i = idx(lx, y);
+      const existing = blocks[i]!;
+      if (existing === "air" || existing === "bedrock") continue;
+      const r = hash2(cx * CHUNK_WIDTH + lx, y, seed + 3023);
+      if (d <= 0.42) blocks[i] = "air";
+      else if (d <= 0.68) blocks[i] = r < 0.28 ? "budding_amethyst" : "amethyst_block";
+      else if (d <= 0.84) blocks[i] = "calcite";
+      else blocks[i] = "smooth_basalt";
+    }
+  }
+
+  // 空洞の内壁にアメジストの塊をぶら下げる
+  const isGem = (b: BlockType | undefined) => b === "amethyst_block" || b === "budding_amethyst";
+  for (let lx = 1; lx < CHUNK_WIDTH - 1; lx++) {
+    for (let y = 47; y <= 60; y++) {
+      const i = idx(lx, y);
+      if (blocks[i] !== "air") continue;
+      const inside = Math.hypot((lx - centerLx) / rx, (y - centerY) / ry) <= 0.48;
+      if (!inside) continue;
+      const touchingGem = isGem(blocks[idx(lx - 1, y)]) || isGem(blocks[idx(lx + 1, y)]) || isGem(blocks[idx(lx, y - 1)]) || isGem(blocks[idx(lx, y + 1)]);
+      if (touchingGem && hash2(cx * CHUNK_WIDTH + lx, y, seed + 3037) < 0.4) blocks[i] = "amethyst_cluster";
+    }
+  }
+}
+
+/** 砂漠・沼地の地下に眠る骨の化石（本家の化石） */
+function stampFossil(cx: number, seed: number, biome: BiomeType, blocks: BlockType[]): void {
+  if (biome !== "desert" && biome !== "swamp" && biome !== "mangrove_swamp") return;
+  if (cx === 0) return;
+  const FOSSIL_REGION_CHUNKS = 6;
+  const region = Math.floor(cx / FOSSIL_REGION_CHUNKS);
+  if (hash2(region, 5501, seed + 3101) > 0.65) return;
+  const offset = Math.floor(hash2(region, 5507, seed + 3101) * (FOSSIL_REGION_CHUNKS - 1));
+  if (cx !== region * FOSSIL_REGION_CHUNKS + offset) return;
+
+  const x0 = 3 + Math.floor(hash2(region, 5511, seed + 3101) * 6); // 3..8
+  const spineY = 31 + Math.floor(hash2(region, 5513, seed + 3101) * 7); // 31..37
+  const bones: [number, number][] = [];
+  for (let dx = 0; dx < 6; dx++) bones.push([x0 + dx, spineY]);
+  for (const rib of [1, 3, 5]) {
+    for (let k = 1; k <= 2; k++) {
+      bones.push([x0 + rib, spineY - k]);
+      bones.push([x0 + rib, spineY + k]);
+    }
+  }
+  bones.push([x0 - 1, spineY - 1], [x0 - 1, spineY]);
+
+  const isRock = (lx: number, y: number) => {
+    if (lx < 0 || lx >= CHUNK_WIDTH || y < 1 || y >= CHUNK_HEIGHT - 1) return false;
+    const cur = blocks[idx(lx, y)]!;
+    return cur !== "air" && cur !== "bedrock";
+  };
+  // 洞窟で欠けた化石にならないよう、岩の中に収まる場所だけに置く
+  if (bones.filter(([lx, y]) => isRock(lx, y)).length < bones.length - 4) return;
+  for (const [lx, y] of bones) if (isRock(lx, y)) blocks[idx(lx, y)] = "bone_block";
+}
+
+/** 通常の洞窟の床に砂・砂利・粘土・苔などのまだらを作る（本家の洞窟の床） */
+function decorateCaveFloors(blocks: BlockType[], surfaceY: number[], biome: BiomeType, worldX0: number, seed: number): void {
+  if (biome === "deep_dark" || biome === "mushroom_fields") return;
+  const mossy = biome === "forest" || biome === "taiga" || biome === "dark_forest" || biome === "jungle" || biome === "bamboo_jungle" || biome === "lush_caves" || biome === "cherry_grove";
+  const sandy = biome === "desert" || biome === "badlands" || biome === "savanna";
+  const clayey = biome === "swamp" || biome === "mangrove_swamp" || biome === "ice_cave" || biome === "dripstone_cave";
+  for (let lx = 0; lx < CHUNK_WIDTH; lx++) {
+    const worldX = worldX0 + lx;
+    const top = surfaceY[lx] ?? 22;
+    for (let y = Math.max(3, top + 3); y < CHUNK_HEIGHT - 3; y++) {
+      if (blocks[idx(lx, y)] !== "air") continue;
+      if (blocks[idx(lx, y - 1)] !== "air") continue; // 天井ではなく床だけ
+      const below = blocks[idx(lx, y + 1)]!;
+      if (below === "air" || below === "bedrock" || !BLOCK_STYLES[below].solid) continue;
+      const r = hash2(worldX, y, seed + 1901);
+      let floorBlock: BlockType | null = null;
+      if (y >= 44) {
+        if (r < 0.08) floorBlock = "gravel";
+        else if (r < 0.12) floorBlock = "tuff";
+        else if (r < 0.142) floorBlock = "calcite";
+      } else if (sandy) {
+        if (r < 0.1) floorBlock = "sand";
+        else if (r < 0.14) floorBlock = "sandstone";
+        else if (r < 0.18) floorBlock = "gravel";
+      } else if (clayey) {
+        if (r < 0.08) floorBlock = "clay";
+        else if (r < 0.15) floorBlock = "gravel";
+        else if (r < 0.18) floorBlock = "sand";
+      } else {
+        if (r < 0.06) floorBlock = "clay";
+        else if (r < 0.14) floorBlock = "gravel";
+        else if (mossy && r < 0.2) floorBlock = "moss_block";
+      }
+      if (!floorBlock) continue;
+      blocks[idx(lx, y + 1)] = floorBlock;
+      if (floorBlock === "moss_block" && hash2(worldX, y, seed + 1907) < 0.35) blocks[idx(lx, y)] = "moss_carpet";
+    }
+  }
+}
+
 function placeTreesAndPlants(blocks: BlockType[], surfaceY: number[], biome: BiomeType, cx: number, seed: number): void {
   const tree = BIOME_TREES[biome];
   for (let lx = 2; lx < CHUNK_WIDTH - 2; lx++) {
@@ -717,11 +921,16 @@ function placeTreesAndPlants(blocks: BlockType[], surfaceY: number[], biome: Bio
     const ground = blocks[idx(lx, top)];
     if (ground === "air") continue;
 
+    // 岩の上には木や草を生やさない
+    const aboveGround = blocks[idx(lx, top - 1)]!;
+    if (aboveGround === "cobblestone" || aboveGround === "mossy_cobblestone" || aboveGround === "stone" || aboveGround === "moss_block") continue;
+
     const r = hash2(worldX, top, seed + 887);
 
-    // 桜の花びら・苔・竹林の竹
+    // 雪原の粉雪・桜の花びら・苔・竹林の竹
     if (blocks[idx(lx, top - 1)] === "air") {
-      if (biome === "cherry_grove" && r < 0.22) blocks[idx(lx, top - 1)] = "pink_petals";
+      if ((biome === "snow" || biome === "ice_cave") && r < 0.3) blocks[idx(lx, top - 1)] = "powder_snow";
+      else if (biome === "cherry_grove" && r < 0.22) blocks[idx(lx, top - 1)] = "pink_petals";
       else if ((biome === "taiga" || biome === "forest" || biome === "lush_caves") && r < 0.12) blocks[idx(lx, top - 1)] = "moss_carpet";
       else if (biome === "bamboo_jungle" && r < 0.42) {const h=4+Math.floor(hash2(worldX,31,seed+1201)*7);for(let k=1;k<=h&&top-k>=1;k++){if(blocks[idx(lx,top-k)]!=="air")break;blocks[idx(lx,top-k)]="bamboo";}continue;}
       else if (biome === "mangrove_swamp" && r < 0.25) blocks[idx(lx, top - 1)] = "mangrove_roots";
@@ -767,13 +976,24 @@ function decorateCaveBiome(blocks: BlockType[], surfaceY: number[], biome: Biome
       const solidBelow = isSolidAt(lx, y + 1);
       const solidAbove = isSolidAt(lx, y - 1);
       if (lush) {
-        if(solidBelow&&!solidAbove){if(r<0.55)blocks[idx(lx,y+1)]="moss_block";if(r<0.28)blocks[idx(lx,y)]="moss_carpet";else if(r<0.36)blocks[idx(lx,y)]="flowering_azalea_leaves";}
-        else if(solidAbove&&!solidBelow&&r<0.24){const len=1+Math.floor(hash2(worldX,y+11,seed+1811)*4);for(let k=0;k<len&&y+k<CHUNK_HEIGHT-3;k++){if(blocks[idx(lx,y+k)]!=="air")break;blocks[idx(lx,y+k)]="glow_berries";}}continue;
+        if (solidBelow && !solidAbove) {
+          if (r < 0.58) blocks[idx(lx, y + 1)] = r < 0.1 ? "rooted_dirt" : "moss_block";
+          if (r < 0.24) blocks[idx(lx, y)] = "moss_carpet";
+          else if (r < 0.38) blocks[idx(lx, y)] = r < 0.31 ? "azalea_leaves" : "flowering_azalea_leaves";
+        } else if (solidAbove && !solidBelow && r < 0.26) {
+          const len = 1 + Math.floor(hash2(worldX, y + 11, seed + 1811) * 4);
+          for (let k = 0; k < len && y + k < CHUNK_HEIGHT - 3; k++) {
+            if (blocks[idx(lx, y + k)] !== "air") break;
+            blocks[idx(lx, y + k)] = "glow_berries";
+          }
+        }
+        continue;
       }
       if(deepDark){if(y<36)continue;if(solidBelow&&!solidAbove){if(r<0.65)blocks[idx(lx,y+1)]="sculk";if(r<0.09)blocks[idx(lx,y)]="sculk_sensor";else if(r<0.13)blocks[idx(lx,y)]="sculk_catalyst";}else if(solidAbove&&!solidBelow&&r<0.35)blocks[idx(lx,y-1)]="sculk";continue;}
       if (icy) {
         if (solidBelow && !solidAbove) {
-          if (r < 0.6) blocks[idx(lx, y)] = r < 0.18 ? "blue_ice" : r < 0.5 ? "packed_ice" : "ice";
+          if (r < 0.12) blocks[idx(lx, y)] = "snow";
+          else if (r < 0.68) blocks[idx(lx, y)] = r < 0.3 ? "blue_ice" : r < 0.62 ? "packed_ice" : "ice";
         } else if (solidAbove && !solidBelow && r < 0.34) {
           // 天井からぶら下がるつらら
           const len = 1 + Math.floor(hash2(worldX, y + 9, seed + 1783) * 3);
@@ -836,19 +1056,13 @@ export function generateChunk(cx: number, seed: number, protectedChunks?: Readon
 
       const depth = y - top;
       if (depth === 0) {
-        if (rockyPeak) blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : "stone";
-        else blocks[idx(lx, y)] = surfaceTopAt(worldX, biome, patch, seed);
+        // 山の高い所は草が育たず、石や安山岩・石炭鉱石・砂利がむき出しになる
+        if (rockyPeak) {
+          const r = hash2(worldX, top, seed + 773);
+          blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : r < 0.07 ? "coal_ore" : r < 0.2 ? "andesite" : stoneMixAt(worldX, y, seed);
+        } else blocks[idx(lx, y)] = surfaceTopAt(worldX, biome, patch, seed);
       } else if (depth <= 3) {
-        // 砂漠は砂の下に砂岩、荒野は赤い砂の下に赤い砂岩（本家と同じ）。
-        // それ以外は土（沼地は泥、タイガの荒い土パッチは荒い土のまま）
-        if (biome === "desert") blocks[idx(lx, y)] = depth <= 1 ? "sand" : "sandstone";
-        else if (biome === "badlands") blocks[idx(lx, y)] = depth <= 1 ? "red_sand" : "red_sandstone";
-        else if (rockyPeak) blocks[idx(lx, y)] = patch === "gravel" ? "gravel" : stoneMixAt(worldX, y, seed);
-        else if (biome === "swamp" && depth <= 2) blocks[idx(lx, y)] = "mud";
-        else if (biome === "taiga" && patch === "coarse") blocks[idx(lx, y)] = "coarse_dirt";
-        else if (biome === "cherry_grove" && depth === 1 && patch === "coarse") blocks[idx(lx, y)] = "rooted_dirt";
-        else if (patch === "gravel") blocks[idx(lx, y)] = "gravel";
-        else blocks[idx(lx, y)] = "dirt";
+        blocks[idx(lx, y)] = subsurfaceAt(worldX, y, depth, biome, patch, rockyPeak, seed);
       } else if (biome === "badlands" && depth <= 9) {
         blocks[idx(lx, y)] = badlandsBandAt(worldX, y, seed);
       } else if (y >= 44) {
@@ -862,10 +1076,24 @@ export function generateChunk(cx: number, seed: number, protectedChunks?: Readon
     }
   }
 
-  // 2) 氷の洞窟・鍾乳洞の装飾（洞窟の床・天井を氷や鍾乳石にする）
+  // 2) 洞窟の床のまだら（砂・砂利・粘土・苔）と、氷の洞窟・鍾乳洞などの装飾
+  decorateCaveFloors(blocks, surfaceY, biome, cx * CHUNK_WIDTH, seed);
   decorateCaveBiome(blocks, surfaceY, biome, cx * CHUNK_WIDTH, seed);
 
-  // 3) 地上の木・サボテン・花びら
+  // 2.5) アメジストの洞窟（ジオード）と地下の化石
+  stampAmethystGeode(cx, seed, blocks);
+  stampFossil(cx, seed, biome, blocks);
+
+  // 3) 地上の岩・木・サボテン・花びら
+  const biomeAt = (c: number) => getBiomeForChunk(c, seed, protectedChunks?.has(c) ?? false);
+  const blockedForStructure = (c: number) => (protectedChunks?.has(c) ?? false) || isVillageChunk(c, seed);
+  const hasStructure =
+    blockedForStructure(cx) ||
+    isPyramidChunk(cx, seed, protectedChunks) ||
+    getCampsiteInfo(cx, seed) !== null ||
+    getWoodlandMansionInfo(cx, seed, biomeAt, blockedForStructure) !== null ||
+    getJungleTempleInfo(cx, seed, biomeAt, blockedForStructure) !== null;
+  if (!hasStructure) placeSurfaceBoulder(blocks, surfaceY, biome, cx, seed);
   placeTreesAndPlants(blocks, surfaceY, biome, cx, seed);
 
   // 4) 砂漠のピラミッド
@@ -919,6 +1147,30 @@ export function getNetherBiomeForChunk(cx: number, seed: number): NetherBiomeTyp
   return NETHER_BIOMES[Math.floor(r * NETHER_BIOMES.length)] ?? "wastes";
 }
 
+/** ネザーの地層：玄武岩・黒石・砂利・ソウルソイル・マグマブロックなどをまだらに混ぜる */
+function netherStrataAt(worldX: number, y: number, biome: NetherBiomeType, seed: number): BlockType {
+  const blob = valueNoise2D(worldX * 0.16, y * 0.24, seed + 2611);
+  const patch = hash2(worldX, y, seed + 2609);
+  if (biome === "basalt") {
+    if (blob > 0.7) return "blackstone";
+    if (blob < 0.24) return "gravel";
+    if (y >= 50 && blob > 0.64 && patch < 0.3) return "magma_block";
+    return "basalt";
+  }
+  if (biome === "soulsand") {
+    if (blob > 0.66) return "soul_soil";
+    if (blob < 0.2) return "basalt";
+    if (y >= 50 && blob > 0.58 && patch < 0.18) return "bone_block";
+    return "soul_sand";
+  }
+  if (patch < 0.06) return "nether_quartz_ore";
+  if (y >= 50 && patch > 0.986) return "ancient_debris";
+  if (blob > 0.84) return biome === "wastes" ? (patch < 0.5 ? "blackstone" : "gravel") : "soul_soil";
+  if (blob < 0.13) return biome === "wastes" ? "soul_sand" : "gravel";
+  if (biome === "wastes" && y >= 52 && blob > 0.76) return "magma_block";
+  return "netherrack";
+}
+
 function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
   const blocks: BlockType[] = new Array<BlockType>(CHUNK_WIDTH * CHUNK_HEIGHT).fill("air");
   const surfaceY: number[] = new Array<number>(CHUNK_WIDTH).fill(NETHER_FLOOR_Y);
@@ -956,26 +1208,33 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
     const ceilY = Math.max(3, Math.min(7, Math.round(6 + (valueNoise1D(worldX * 0.09, seed + 71) - 0.5) * 5)));
     surfaceY[lx] = floorY;
 
-    const topBlock: BlockType =
+    let topBlock: BlockType =
       netherBiome === "crimson" ? "crimson_nylium"
       : netherBiome === "warped" ? "warped_nylium"
       : netherBiome === "soulsand" ? "soul_sand"
       : netherBiome === "basalt" ? "basalt"
       : "netherrack";
-    const fillBlock: BlockType =
-      netherBiome === "basalt" ? "basalt"
-      : netherBiome === "soulsand" ? "soul_sand"
-      : "netherrack";
+    // 地表もまだらに：荒れた荒地は砂利やソウルソイル、玄武岩地帯は黒石やマグマブロック
+    const surfaceNoise = valueNoise2D(worldX * 0.22, 1.5, seed + 2621);
+    if (netherBiome === "wastes") {
+      if (surfaceNoise > 0.78) topBlock = hash2(worldX, 2, seed + 2623) < 0.5 ? "soul_sand" : "soul_soil";
+      else if (surfaceNoise < 0.2) topBlock = "gravel";
+      else if (surfaceNoise > 0.68) topBlock = "magma_block";
+    } else if (netherBiome === "soulsand") {
+      if (surfaceNoise > 0.62) topBlock = "soul_soil";
+      else if (surfaceNoise < 0.25) topBlock = "basalt";
+    } else if (netherBiome === "basalt") {
+      if (surfaceNoise > 0.75) topBlock = "blackstone";
+      else if (surfaceNoise < 0.22) topBlock = "gravel";
+      else if (surfaceNoise > 0.64) topBlock = "magma_block";
+    }
 
     blocks[idx(lx, 0)] = "bedrock";
     for (let y = 1; y <= ceilY; y++) blocks[idx(lx, y)] = netherBiome === "basalt" ? "basalt" : "netherrack";
     for (let y = floorY; y < CHUNK_HEIGHT; y++) {
       if (y === CHUNK_HEIGHT - 1) { blocks[idx(lx, y)] = "bedrock"; continue; }
       if (y === floorY) { blocks[idx(lx, y)] = topBlock; continue; }
-      const rq = hash2(worldX, y, seed + 2609);
-      if (fillBlock === "netherrack" && rq < 0.07) blocks[idx(lx, y)] = "nether_quartz_ore";
-      else if (y >= 50 && rq > 0.986) blocks[idx(lx, y)] = "ancient_debris";
-      else blocks[idx(lx, y)] = fillBlock;
+      blocks[idx(lx, y)] = netherStrataAt(worldX, y, netherBiome, seed);
     }
 
     const r = hash2(worldX, 1, seed + 131);
@@ -1004,15 +1263,32 @@ function generateNetherChunk(cx: number, seed: number): SurvivalChunk {
           }
         }
       }
+      // かさの下に光るシュルームライト
+      const lightY = floorY - h + 1;
+      if (lightY > ceilY + 2) {
+        blocks[idx(lx, lightY)] = "shroomlight";
+        setAirOnly(blocks, lx + 1, lightY, "shroomlight");
+        setAirOnly(blocks, lx - 1, lightY, "shroomlight");
+      }
     } else if (netherBiome === "soulsand" && f < 0.08) {
       const h = 2 + Math.floor(hash2(worldX, 7, seed + 229) * 3);
       for (let y = floorY - h; y < floorY; y++) {
         if (y > ceilY + 2) blocks[idx(lx, y)] = "bone_block";
       }
+      // 肋骨のように左右へ張り出す骨
+      const armY = floorY - h + 1;
+      const armLen = 1 + Math.floor(hash2(worldX, 9, seed + 237) * 2);
+      if (armY > ceilY + 2) {
+        for (let dx = 1; dx <= armLen; dx++) {
+          setAirOnly(blocks, lx + dx, armY, "bone_block");
+          setAirOnly(blocks, lx - dx, armY, "bone_block");
+        }
+      }
     } else if (netherBiome === "basalt" && f < 0.18) {
       const h = 2 + Math.floor(hash2(worldX, 8, seed + 233) * 5);
+      const pillar: BlockType = hash2(worldX, 10, seed + 241) < 0.3 ? "blackstone" : "basalt";
       for (let y = floorY - h; y < floorY; y++) {
-        if (y > ceilY + 2) blocks[idx(lx, y)] = "basalt";
+        if (y > ceilY + 2) blocks[idx(lx, y)] = pillar;
       }
     }
 
