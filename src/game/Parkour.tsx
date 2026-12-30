@@ -81,6 +81,7 @@ import { bgm } from "./bgm";
 import Joystick from "./Joystick";
 import SurvivalHealth from "./SurvivalHealth";
 import RecipeBook from "./RecipeBook";
+import Zukan from "./Zukan";
 import { FOOD, eatSelected } from "./hunger";
 import { STAGE7_INDEX, CHARACTERS, CHARACTER_CATEGORIES, characterMoveSpeed, characterJumpVy, characterGravity } from "./characters";
 import type { CharacterId } from "./characters";
@@ -323,7 +324,7 @@ function ParkourGame() {
     diamonds: 0,
   });
   const [completed, setCompleted] = useState<Record<number, number>>({});
-  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | "command" | null>(null);
+  const [help, setHelp] = useState<"help" | "ranking" | "rewards" | "hints" | "command" | "zukan" | null>(null);
   const [isCommandWorld, setIsCommandWorld] = useState(false);
   const [commandInput, setCommandInput] = useState("");
   const [customSpeed, setCustomSpeed] = useState<number | null>(null);
@@ -1075,6 +1076,16 @@ function ParkourGame() {
             遊び方
           </button>
           <button
+            className={help === "zukan" ? "nav-active" : ""}
+            aria-haspopup="dialog"
+            onClick={() => {
+              if (statusRef.current === "playing") changeStatus("paused");
+              setHelp("zukan");
+            }}
+          >
+            📚 ずかん
+          </button>
+          <button
             className="icon-button nav-sound"
             aria-pressed={sound}
             aria-label={sound ? "効果音をオフ" : "効果音をオン"}
@@ -1599,8 +1610,11 @@ function ParkourGame() {
                       onPointerUp={finishDrag}
                       onPointerCancel={() => { craftDragRef.current = null; setCraftDragGhost(null); }}>
                       <div className="survival-inv-head"><span>{survivalCraftMode === 3 ? "作業台（3×3）" : "インベントリ・クラフト"}</span>
-                        {survivalCraftMode === 3 && <button type="button" onClick={() => setShowRecipes(true)}>📖 レシピ本</button>}
-                        <button type="button" onClick={closeSurvivalInv}>閉じる</button></div>
+                        <span className="survival-inv-actions">
+                          <button type="button" onClick={() => { closeSurvivalInv(); if (statusRef.current === "playing") changeStatus("paused"); setHelp("zukan"); }}>📚 ずかん</button>
+                          {survivalCraftMode === 3 && <button type="button" onClick={() => setShowRecipes(true)}>📖 レシピ本</button>}
+                          <button type="button" onClick={closeSurvivalInv}>閉じる</button>
+                        </span></div>
                       {showRecipes && <RecipeBook onClose={() => setShowRecipes(false)} />}
                                             <div className="survival-equipment-panel" aria-label="装備中の防具">
                         <span className="survival-equipment-title">装備</span>
@@ -2082,21 +2096,23 @@ function ParkourGame() {
         <div className="modal-backdrop" onClick={() => setHelp(null)}>
           <section
             ref={helpRef}
-            className="help-modal"
+            className={`help-modal${help === "zukan" ? " is-zukan" : ""}`}
             role="dialog"
             aria-modal="true"
-            aria-label={help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : help === "hints" ? "ゲームのヒント" : help === "command" ? "コマンド入力" : "遊び方"}
+            aria-label={help === "zukan" ? "ずかん" : help === "ranking" ? "RTAランキング" : help === "rewards" ? "ログインボーナス＆ガチャ" : help === "hints" ? "ゲームのヒント" : help === "command" ? "コマンド入力" : "遊び方"}
             onClick={(e) => e.stopPropagation()}
           >
             <button
               className="modal-close icon-button"
-              aria-label={help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : help === "hints" ? "ヒントを閉じる" : help === "command" ? "コマンドを閉じる" : "遊び方を閉じる"}
+              aria-label={help === "zukan" ? "ずかんを閉じる" : help === "ranking" ? "ランキングを閉じる" : help === "rewards" ? "ガチャを閉じる" : help === "hints" ? "ヒントを閉じる" : help === "command" ? "コマンドを閉じる" : "遊び方を閉じる"}
               autoFocus
               onClick={() => setHelp(null)}
             >
               <X size={20} />
             </button>
-            {help === "ranking" ? (
+            {help === "zukan" ? (
+              <Zukan />
+            ) : help === "ranking" ? (
               <Ranking
                 stage={rankingStage}
                 onStage={setRankingStage}

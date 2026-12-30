@@ -83,7 +83,8 @@ export function paintDetail(id: string, r: Rect): boolean {
     if (y0) { for (let x = 0; x < 40; x += 3) { const h = 2 + rnd(x, 4, 5); r("#6c8c2c", x, y0 - h + 1, 2, h); r("#a0c04c", x, y0 - h + 1, 1, 2); } r("#2c4010", 0, 38, 40, 2); }
   } else if (id === "leaves" || id.endsWith("_leaves")) {
     const c = (id.startsWith("spruce") ? "1c3828:2c5438:447454" : id.startsWith("birch") ? "48682c:6c9440:94bc5c" : id.startsWith("cherry") ? "b85c88:e890b8:fcc4dc"
-      : id.startsWith("jungle") ? "186018:2c9420:58c034" : id.startsWith("acacia") ? "4c5c14:788c24:a0b43c" : id.startsWith("dark_oak") ? "143c10:245c18:3c8028" : "1c5420:30802c:54ac40").split(":").map((v) => "#" + v);
+      : id.startsWith("jungle") ? "186018:2c9420:58c034" : id.startsWith("acacia") ? "4c5c14:788c24:a0b43c" : id.startsWith("dark_oak") ? "143c10:245c18:3c8028"
+      : id.includes("mangrove") ? "1a4034:2c6648:4c8c68" : id.includes("azalea") ? "20501c:3a7a2e:62a648" : "1c5420:30802c:54ac40").split(":").map((v) => "#" + v);
     all(c[0]!);
     for (let i = 0; i < 46; i++) {
       const x = (i % 7) * 6 + rnd(i, 3, 4) - 2, y = Math.floor(i / 7) * 6 + rnd(i, 5, 4) - 2, col = c[1 + (rnd(i, 1, 5) > 2 ? 1 : 0)]!;
