@@ -28,14 +28,15 @@ describe("desert pyramid placement (Minecraft Java rules)", () => {
     const seed = 987654321;
     for (let region = -40; region <= 40; region++) {
       const candidate = getPyramidCandidateChunk(region, seed);
+      // 砂漠チャンクが候補ウィンドウに無いリージョンは -1
+      if (candidate === -1) continue;
       expect(candidate).toBeGreaterThanOrEqual(region * PYRAMID_REGION_CHUNKS);
       expect(candidate).toBeLessThan(
         region * PYRAMID_REGION_CHUNKS + PYRAMID_REGION_CHUNKS - PYRAMID_SEPARATION_CHUNKS,
       );
       // 隣のリージョンの候補までは8チャンク以上離れる
-      expect(getPyramidCandidateChunk(region + 1, seed) - candidate).toBeGreaterThanOrEqual(
-        PYRAMID_SEPARATION_CHUNKS,
-      );
+      const next = getPyramidCandidateChunk(region + 1, seed);
+      if (next !== -1) expect(next - candidate).toBeGreaterThanOrEqual(PYRAMID_SEPARATION_CHUNKS);
     }
   });
 

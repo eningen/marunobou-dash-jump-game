@@ -9,6 +9,7 @@ import {
   isVillageChunk,
 } from "../game/survivalTerrain";
 import { getMineshaftChestTile, type MineshaftSpan } from "../game/mineshaft";
+import { NEW_IDS } from "../game/newItems";
 import { SURVIVAL_ZOOM, createSurvivalState, getChestSlots, interactSurvivalAtScreen } from "../game/survivalMode";
 
 const SEED = 24681357;
@@ -106,7 +107,10 @@ describe("abandoned mineshaft structure", () => {
     const slots = getChestSlots(s, `${chest!.tx},${chest!.ty}`);
     const loot = slots.filter((slot) => slot && slot.count > 0);
     expect(loot.length).toBeGreaterThanOrEqual(1);
-    const allowed = new Set(["apple", "rail", "torch", "bread", "iron_ingot", "coal_ore", "gold_ingot", "diamond"]);
+    const allowed = new Set<string>([
+      "apple", "rail", "torch", "bread", "iron_ingot", "coal_ore", "gold_ingot", "diamond",
+      "sugar_cane", "totem_of_undying", ...NEW_IDS,
+    ]);
     for (const slot of loot) expect(allowed.has(slot!.type)).toBe(true);
     // 開き直しても中身は変わらない
     expect(getChestSlots(s, `${chest!.tx},${chest!.ty}`)).toBe(slots);

@@ -988,7 +988,7 @@ export function getChestSlots(s: SurvivalState, key: string): (InventorySlot | n
       ? getVillageLoot(tx!, ty!, s.seed, CHEST_SIZE) ?? createPyramidChestLoot(s, tx!, ty!) ?? createMineshaftChestLoot(s, tx!, ty!) ?? createCampsiteChestLoot(s, tx!, ty!) ?? createMansionChestLoot(s, tx!, ty!) ?? createJungleTempleChestLoot(s, tx!, ty!)
       : createNetherFortressChestLoot(s, tx!, ty!);
     slots = loot ?? Array.from({ length: CHEST_SIZE }, () => null);
-    addBonus(slots, key, s.seed);
+    if (loot) addBonus(slots, key, s.seed);
     s.chestContents.set(key, slots);
   }
   return slots;
