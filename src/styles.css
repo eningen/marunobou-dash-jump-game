@@ -3279,3 +3279,163 @@ footer button {
   font-size: 11px;
   font-weight: 800;
 }
+
+/* New Year red theme */
+body:has(.app-shell.newyear-theme) {
+  background-color: #4a0e12;
+}
+
+.app-shell.newyear-theme {
+  background: linear-gradient(180deg, #5e1116 0%, #7a161d 45%, #4a0e12 100%);
+  color: #fff6e8;
+  transition: background-color 0.5s ease;
+  position: relative;
+  overflow-x: hidden;
+  --paper: #561015;
+  --ink: #fff6e8;
+  --soft-ink: #f0d2c8;
+  --line: #9a3940;
+  --white: #6c171d;
+  --soft-coral: #8c262d;
+  --soft-mint: #6f1c22;
+}
+
+.app-shell.newyear-theme .site-header {
+  border-bottom: 1px solid rgba(255, 224, 150, 0.28);
+}
+
+.app-shell.newyear-theme .brand {
+  color: #fff6e8;
+}
+
+.app-shell.newyear-theme .site-header nav button {
+  color: #fbe5cf;
+}
+
+.app-shell.newyear-theme .site-header nav button:hover {
+  background: rgba(255, 215, 130, 0.14);
+  color: #ffffff;
+}
+
+.app-shell.newyear-theme .site-header nav .nav-active {
+  background: #8a1f26;
+  color: #ffd97d;
+}
+
+.app-shell.newyear-theme .game-column,
+.app-shell.newyear-theme .run-panel,
+.app-shell.newyear-theme .stage-card,
+.app-shell.newyear-theme .help-modal,
+.app-shell.newyear-theme .daily-card,
+.app-shell.newyear-theme .inventory-item,
+.app-shell.newyear-theme .reward-summary > div,
+.app-shell.newyear-theme .ranking-empty,
+.app-shell.newyear-theme .controls-strip,
+.app-shell.newyear-theme .touch-mode-switch,
+.app-shell.newyear-theme .touch-controls,
+.app-shell.newyear-theme .zukan-card,
+.app-shell.newyear-theme .zukan-detail {
+  background-color: #6c171d;
+  color: #fff6e8;
+  border-color: #9a3940;
+}
+
+.app-shell.newyear-theme .game-toolbar,
+.app-shell.newyear-theme .game-bottom {
+  background-color: #4d0e13;
+  color: #f0d2c8;
+}
+
+.app-shell.newyear-theme .game-column p,
+.app-shell.newyear-theme .game-column span,
+.app-shell.newyear-theme .run-panel span,
+.app-shell.newyear-theme .run-panel p,
+.app-shell.newyear-theme .stage-card p,
+.app-shell.newyear-theme .help-modal p,
+.app-shell.newyear-theme .help-modal li,
+.app-shell.newyear-theme .daily-card,
+.app-shell.newyear-theme .inventory-item p,
+.app-shell.newyear-theme .reward-summary span,
+.app-shell.newyear-theme .touch-mode-switch > span,
+.app-shell.newyear-theme .touch-controls button span,
+.app-shell.newyear-theme .key-group > span,
+.app-shell.newyear-theme .progress-label,
+.app-shell.newyear-theme .time-stat > span,
+.app-shell.newyear-theme .small-stats > div > span,
+.app-shell.newyear-theme .zukan-lead,
+.app-shell.newyear-theme .zukan-total,
+.app-shell.newyear-theme .zukan-facts dt,
+.app-shell.newyear-theme .zukan-empty {
+  color: #f0d2c8;
+}
+
+.app-shell.newyear-theme .game-column h2,
+.app-shell.newyear-theme .run-panel strong,
+.app-shell.newyear-theme .stage-card h3,
+.app-shell.newyear-theme .help-modal h2,
+.app-shell.newyear-theme .daily-card strong,
+.app-shell.newyear-theme .inventory-item h4,
+.app-shell.newyear-theme .reward-summary strong,
+.app-shell.newyear-theme .time-stat strong,
+.app-shell.newyear-theme .small-stats strong,
+.app-shell.newyear-theme .progress-label strong,
+.app-shell.newyear-theme .zukan-name,
+.app-shell.newyear-theme .zukan-facts dd {
+  color: #fff6e8;
+}
+
+.app-shell.newyear-theme .touch-controls button,
+.app-shell.newyear-theme .touch-mode-switch button,
+.app-shell.newyear-theme kbd,
+.app-shell.newyear-theme .ranking-course select,
+.app-shell.newyear-theme .nickname-row input,
+.app-shell.newyear-theme .nickname-row button,
+.app-shell.newyear-theme .zukan-search {
+  background-color: #4d0e13;
+  border-color: #b4535a;
+  color: #fff6e8;
+}
+
+.app-shell.newyear-theme .zukan-card[aria-pressed="true"] {
+  border-color: #ffd97d;
+  box-shadow: 0 0 0 2px #ffd97d;
+}
+
+.app-shell.newyear-theme .zukan-tab {
+  border-color: #9a3940;
+  color: #f0d2c8;
+}
+
+.app-shell.newyear-theme .zukan-tab[aria-pressed="true"] {
+  background: #ffd97d;
+  border-color: #ffd97d;
+  color: #4a0e12;
+}
+
+.app-shell.newyear-theme .bgm-bar {
+  background: linear-gradient(90deg, #561015, #7d1a20);
+  border-color: #b4535a;
+  color: #fff6e8;
+}
+
+.app-shell.newyear-theme .bgm-label svg {
+  color: #ffd97d;
+}
+
+.app-shell.newyear-theme .bgm-label small,
+.app-shell.newyear-theme .bgm-slider,
+.app-shell.newyear-theme .bgm-slider output {
+  color: #f0d2c8;
+}
+
+.app-shell.newyear-theme .bgm-toggle {
+  background: #d4a017;
+  color: #3a0b0e;
+  border-color: #ffd97d;
+}
+
+.app-shell.newyear-theme .bgm-toggle[aria-checked="false"] {
+  background: #4d0e13;
+  color: #f0d2c8;
+  border-color: #9a3940;
+}
