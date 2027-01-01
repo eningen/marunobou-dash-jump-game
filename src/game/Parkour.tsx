@@ -1018,6 +1018,7 @@ function ParkourGame() {
     };
   }, []);
   const isXmas = isSantaEventActive();
+  const isNewYear = !isXmas;
   const touch = (key: keyof Input, value: boolean) => {
     if (key === "left") {
       input.current.left = value;
@@ -1034,7 +1035,7 @@ function ParkourGame() {
     if (value && (key === "jump" || key === "dash")) tone(key === "jump" ? 520 : 320);
   };
   return (
-    <div className={`app-shell ${isXmas ? "xmas-theme" : ""}`}>
+    <div className={`app-shell ${isXmas ? "xmas-theme" : isNewYear ? "newyear-theme" : ""}`}>
       {isXmas && <div className="xmas-snow-layer" aria-hidden="true" />}
       <header className="site-header">
         <a href="#" className="brand" aria-label="NIGHT HOP ホーム">
